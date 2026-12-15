@@ -36,6 +36,7 @@ export function openProto(p, view) {
   pillBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === view));
   $('#nVersions').textContent = versionsOf(p).length;
   $('#nScreens').textContent = realScreens(p).length;
+  paintNotes();
   if (view === 'live') renderLive();
   if (view === 'history') enterHistory();
   if (view === 'screens') enterScreens();
@@ -62,7 +63,7 @@ export function renderLive(opts = {}) {
   // The version pill: always shown, even for one version, so people learn where history lives.
   $('#verBtn').innerHTML = `<span class="vt">Version ${v.n} of ${n}<span class="vd"> · ${esc(v.date)}</span></span>${icon('chev')}`;
   $('#reload').hidden = !path; paintDevice();
-  $('#winBranch').textContent = p.branch; $('#winBranch').title = p.branch;
+  $('#winBranch').textContent = p.branch;
   if (path) {
     const src = path;
     if (!frame || frame.dataset.src !== src) {
@@ -87,8 +88,8 @@ export function renderLive(opts = {}) {
     pins.appendChild(b);
   }
   wview.appendChild(pins);
-  renderNotes();
-  sizeWin();
+  renderNotes(); paintNotes();
+  sizeWin(); fitBranch();
   setDetent(det);
 }
 // The capture for the chosen device, since there is no live page to resize.
@@ -121,6 +122,28 @@ function sizeWin() {
   if (frame) { frame.style.width = vw + 'px'; frame.style.height = vh + 'px'; frame.style.transform = `scale(${W / vw})`; }
   placePins();
 }
+// The branch shows whole or not at all, never cut to "prototype-c…"; the version menu always names it.
+function fitBranch() {
+  const b = $('#winBranch'); b.classList.remove('cut');
+  b.classList.toggle('cut', b.scrollWidth > b.clientWidth + 1);
+}
+
+// ---------------- The notes column on a wide screen ----------------
+// From 700px up the notes can be put away, so the prototype takes the whole panel. They start open from
+// 1100px wide and closed below that, until the person chooses; the choice holds for the visit.
+const nToggle = $('#notesToggle'), pLive = $('#pLive');
+let notesChoice = null;
+const notesOpen = () => (notesChoice ?? innerWidth >= 1100);
+function paintNotes() {
+  const open = notesOpen(), n = S.p ? (S.p.notes || []).length : 0;
+  pLive.classList.toggle('nonotes', !open);
+  nToggle.setAttribute('aria-expanded', open);
+  nToggle.innerHTML = `${icon('sidebar')}<span>Notes</span>${n ? `<span class="n">${n}</span>` : ''}`;
+  nToggle.hidden = S.view !== 'live';
+}
+function showNotes(open) { notesChoice = open; paintNotes(); sizeWin(); fitBranch(); }
+nToggle.addEventListener('click', () => { showNotes(!notesOpen()); announce(notesOpen() ? 'Notes shown' : 'Notes put away'); });
+addEventListener('resize', () => { if (notesChoice === null && S.p) { paintNotes(); sizeWin(); fitBranch(); } });
 
 // ---------------- Pins that stay on what they are about ----------------
 // On a live screen a note is anchored to an element inside the prototype: a selector (an id, or a
@@ -218,7 +241,7 @@ const dseg = $('#device');
 dseg.insertAdjacentHTML('beforeend', Object.entries(DEVICES).map(([k, d]) => `<button type="button" data-d="${k}" aria-pressed="false" aria-label="${d.label}" title="${d.label}"><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.svg}</svg></button>`).join(''));
 function paintDevice() {
   const d = device();
-  dseg.querySelectorAll('button').forEach((b, i) => { const on = b.dataset.d === d; b.setAttribute('aria-pressed', on); if (on) dseg.style.setProperty('--dx', i * 32 + 'px'); });
+  dseg.querySelectorAll('button').forEach((b) => { const on = b.dataset.d === d; b.setAttribute('aria-pressed', on); if (on) dseg.style.setProperty('--dx', b.offsetLeft - 2 + 'px'); });
 }
 dseg.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.d === device()) return;
@@ -227,7 +250,7 @@ dseg.addEventListener('click', (e) => {
   wview.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   sizeWin();
 });
-new ResizeObserver(() => { sizeWin(); setDetent(det); if (S.view === 'history') placeHistory(); }).observe(area.parentElement);
+new ResizeObserver(() => { sizeWin(); fitBranch(); setDetent(det); if (S.view === 'history') placeHistory(); }).observe(area.parentElement);
 
 function renderNotes() {
   const p = S.p, notes = p.notes || [], s = screenOf(p, S.screen), v = versionsOf(p)[S.shown];
@@ -303,7 +326,8 @@ wview.addEventListener('click', (e) => {
   const b = e.target.closest('.pin'); if (!b) return;
   S.activeNote = b.dataset.id; wview.querySelectorAll('.pin').forEach((x) => x.classList.toggle('on', x === b)); renderNotes();
   if (narrow() && det < 1) setDetent(1);
-  const n = $(`#noteList .note[data-id="${b.dataset.id}"]`); if (n) { n.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); n.focus({ preventScroll: true }); }
+  else if (!narrow() && !notesOpen()) showNotes(true);
+  const n = $(`#noteList .note[data-id="${b.dataset.id}"]`); if (n) { n.scrollIntoView({ block: 'nearest', behavior: reduce() ? 'auto' : 'smooth' }); n.focus({ preventScroll: true }); }
 });
 // ---------------- Add a note: place first, then type ----------------
 // Add a note (or N) arms the view: the next click drops a pin there and a composer pops beside it.
@@ -338,7 +362,7 @@ placer.addEventListener('click', (e) => {
 function openComposer() {
   const s = screenOf(S.p, S.screen), v = versionsOf(S.p)[S.shown];
   $('#cWhere').textContent = draft.whole ? `On the whole of ${s.title}, version ${v.n}` : `On ${s.title}, version ${v.n}`;
-  $('#cErr').hidden = true; noteIn.value = ''; composer.hidden = false;
+  clearNoteError(); noteIn.value = ''; composer.hidden = false;
   const ar = area.getBoundingClientRect(), wr = wview.getBoundingClientRect(), cw = composer.offsetWidth, ch = composer.offsetHeight;
   const pad = narrow() ? 16 : 12, floor = ar.height - (narrow() ? 104 : 12) - ch;
   let x, y, ox, oy;
@@ -363,7 +387,10 @@ function closeComposer(refocus) {
 composer.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = noteIn.value.trim();
-  if (!text) { const m = 'The note is empty. Write something, then press Enter.'; $('#cErr').textContent = m; $('#cErr').hidden = false; announce(m); noteIn.focus(); return; }
+  if (!text) {
+    const m = 'The note is empty. Write something, then press Enter.'; $('#cErr').textContent = m; $('#cErr').hidden = false;
+    noteIn.setAttribute('aria-invalid', 'true'); noteIn.setAttribute('aria-describedby', 'cErr'); announce(m); noteIn.focus(); return;
+  }
   const p = S.p, v = versionsOf(p)[S.shown], s = screenOf(p, S.screen), whole = draft.whole;
   const note = { id: newNoteId(), screen: s.id, who: 'JL', name: 'Jordan', when: 'just now', text, version: v.n, x: null, y: null };
   if (!whole) { note.x = draft.vx / wview.clientWidth * 100; note.y = draft.vy / wview.clientHeight * 100; anchorAt(note, draft.vx, draft.vy); }
@@ -375,6 +402,9 @@ composer.addEventListener('submit', (e) => {
   const pin = wview.querySelector(`.pin[data-id="${note.id}"]`);
   (pin && !pin.hidden ? pin : $(`#noteList .note[data-id="${note.id}"]`))?.focus({ preventScroll: true });
 });
+// The error is tied to the field while it shows, and goes as soon as the person types.
+function clearNoteError() { $('#cErr').hidden = true; noteIn.removeAttribute('aria-invalid'); noteIn.removeAttribute('aria-describedby'); }
+noteIn.addEventListener('input', () => { if (noteIn.hasAttribute('aria-invalid')) clearNoteError(); });
 noteIn.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); composer.requestSubmit(); }
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeComposer(true); }
@@ -432,6 +462,7 @@ $('#verBtn').addEventListener('click', (e) => {
     { sep: true },
     n > 1 ? { label: 'Compare in History', icon: 'history', run: () => { compareNext = true; go(`#/p/${S.p.id}/history`); } }
       : { label: 'Open History', icon: 'history', run: () => go(`#/p/${S.p.id}/history`) },
+    { sep: true }, { note: `Branch <code>${esc(S.p.branch)}</code>` },
   ], b, b, 'Versions', { cls: 'wide' });
 });
 $('#toNewest').addEventListener('click', () => { S.shown = versionsOf(S.p).length - 1; renderLive(); $('#hProto').focus({ preventScroll: true }); });
@@ -530,8 +561,8 @@ function placeHistory() {
   $('#cmpBtn').setAttribute('aria-pressed', H.mode === 'compare');
   const pair = H.pinned != null ? [vs[H.pinned].n, v.n].sort((x, y) => x - y) : null;
   $('#hcapV').innerHTML = H.mode === 'compare' && pair ? `<b>Version ${pair[0]}</b> and <b>version ${pair[1]}</b>`
-    : `<b>Version ${v.n} of ${n}</b>, ${v.date}, ${esc(v.who)}, from ${esc(v.from)}${i === n - 1 ? ', the newest' : ''}`;
-  $('#hcapCh').textContent = v.change;
+    : `<b>Version ${v.n} of ${n}</b> · ${v.date} · ${esc(v.who)}${i === n - 1 ? ' · newest' : ''}`;
+  $('#hcapCh').textContent = H.mode === 'compare' && pair ? v.change : `${v.change} From ${v.from}.`;
   // The solid action only shows when it does something: on the newest, Live already shows it.
   const ov = $('#openVer'); ov.hidden = i === n - 1; ov.innerHTML = `Open version ${v.n} <kbd>Enter</kbd>`;
 }
@@ -585,7 +616,7 @@ function draw() {
   const t = Math.round(cam.z * 100) + '%'; if (zlvl.textContent !== t) { zlvl.textContent = t; zlvl.setAttribute('aria-label', `Zoom ${t}. Reset to 100%`); }
 }
 function glideTo(t, d = 360) {
-  cancelAnimationFrame(camRaf); if (reduce) { Object.assign(cam, t); return draw(); }
+  cancelAnimationFrame(camRaf); if (reduce()) { Object.assign(cam, t); return draw(); }
   const f = { ...cam }, t0 = performance.now();
   const step = (now) => { const k = Math.min(1, (now - t0) / d), e = ease(k); for (const q of ['x', 'y', 'z']) cam[q] = f[q] + (t[q] - f[q]) * e; draw(); if (k < 1) camRaf = requestAnimationFrame(step); };
   camRaf = requestAnimationFrame(step);
