@@ -131,3 +131,31 @@ export function whenLabel(t: number, now = Date.now()): string {
   const label = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
   return d.getFullYear() === new Date(now).getFullYear() ? label : `${label} ${d.getFullYear()}`;
 }
+
+/* ── Home as folders ───────────────────────────────────────────────────── */
+/** How many prototypes the Recent row on Home holds. */
+export const RECENT_MAX = 8;
+
+/** Home's Recent row: the prototypes changed last, newest first. Archived ones never show. */
+export function recentCards(cards: Card[], max = RECENT_MAX): Card[] {
+  return cards.filter((c) => !c.archived).sort(byUpdated).slice(0, max);
+}
+
+const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/**
+ * The line under a project folder: "2 projects, 4 prototypes · 8 notes".
+ * Child projects and notes show only when there are some; a project with
+ * nothing in it says so.
+ */
+export function folderMeta({ projects = 0, prototypes, notes = 0 }: { projects?: number; prototypes: number; notes?: number }): string {
+  const held = projects || prototypes
+    ? [projects ? counted(projects, 'project') : '', counted(prototypes, 'prototype')].filter(Boolean).join(', ')
+    : 'No prototypes yet';
+  return notes ? `${held} · ${counted(notes, 'note')}` : held;
+}
+
+/** Past this many projects, Home's folders shrink into a denser grid so more fit on a screen. */
+export const DENSE_AFTER = 12;
+export type FolderLayout = 'empty' | 'roomy' | 'dense';
+export const folderLayout = (projects: number): FolderLayout => (projects === 0 ? 'empty' : projects > DENSE_AFTER ? 'dense' : 'roomy');
