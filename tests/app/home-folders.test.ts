@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'preact/test-utils';
 import { HomeBody, useHomeView, type HomeBodyProps } from '../../src/app/home';
 import { DENSE_AFTER, RECENT_MAX, cardsOf, folderLayout, folderMeta, recentCards, scopeCards, tagCounts } from '../../src/app/lib/home';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { clear, fifty, frame, key, mount, nameOf, project, unnamed } from './helpers/dom';
+
+const css = readFileSync(resolve(process.cwd(), 'src/app/app.css'), 'utf8');
 
 afterEach(() => { clear(); localStorage.clear(); });
 
@@ -131,21 +135,40 @@ describe('Home as folders', () => {
     expect(opened).toEqual(['Empty state screen 49']);
   });
 
-  it('offers Folders only on Home, and shows the list elsewhere when folders were chosen', async () => {
+  it('offers Folders and List on Home, and no switch elsewhere, where the list shows', async () => {
     const home = await mount(HomeBody, props());
-    expect(Array.from(home.querySelectorAll('.bar .seg button')).map((b) => b.textContent)).toEqual(['Folders', 'List', 'Shelf']);
+    expect(Array.from(home.querySelectorAll('.bar .seg button')).map((b) => b.textContent)).toEqual(['Folders', 'List']);
     clear();
     const starred = await mount(HomeBody, props({ scope: { kind: 'starred' } }));
-    expect(Array.from(starred.querySelectorAll('.bar .seg button')).map((b) => b.textContent)).toEqual(['List', 'Shelf']);
+    expect(starred.querySelector('.bar .seg')).toBeNull();
     expect(starred.querySelector('.fhome')).toBeNull();
     expect(starred.querySelector('.prow')).not.toBeNull();
-    expect(starred.querySelector('.seg [aria-pressed="true"]')!.textContent).toBe('List');
+  });
+
+  it('keeps a long project name to two lines on the card, and the whole name in reach', async () => {
+    const long = 'Fieldwork research for the new onboarding flow and the pricing page, round two';
+    const cards = cardsOf([frame({ id: 'x', projectId: 'p1' })]);
+    const box = await mount(HomeBody, props({ cards, projects: [project('p1', long)] }));
+    const open = box.querySelector<HTMLAnchorElement>('.folder .fopen')!;
+    expect(nameOf(open)).toBe(long);
+    expect(open.title).toBe(long);
+    await act(() => { box.querySelector<HTMLButtonElement>('.folder .more')!.click(); });
+    expect(box.querySelector('.fmenu-name')!.textContent).toBe(long);
+    expect(Array.from(box.querySelectorAll('.fmenu [role="menuitem"]')).map((b) => b.textContent)).toEqual(['Open', 'Pin to top']);
+  });
+
+  it('clamps folder names in the styles and keeps every front one height', () => {
+    const h3 = /\.ffront h3 \{([^}]*)\}/.exec(css)![1];
+    expect(h3).toMatch(/-webkit-line-clamp: 2/);
+    expect(h3).toMatch(/overflow: hidden/);
+    expect(/\.ffront \{([^}]*)\}/.exec(css)![1]).toMatch(/height: var\(--front-h\)/);
+    expect(/\.ffront \{([^}]*)\}/.exec(css)![1]).not.toMatch(/min-height/);
   });
 });
 
 describe('the Home view setting', () => {
   const Probe = ({ out }: { out: string[] }) => { out.push(useHomeView()[0]); return null; };
-  it('opens as folders unless a person chose the list or the shelf', async () => {
+  it('opens as folders unless a person chose the list, and a saved shelf opens as folders', async () => {
     const seen: string[] = [];
     await mount(Probe, { out: seen });
     expect(seen.at(-1)).toBe('folders');
@@ -154,6 +177,6 @@ describe('the Home view setting', () => {
     expect(seen.at(-1)).toBe('list');
     localStorage.setItem('canon-home-view', 'shelf');
     await mount(Probe, { out: seen });
-    expect(seen.at(-1)).toBe('shelf');
+    expect(seen.at(-1)).toBe('folders');
   });
 });
