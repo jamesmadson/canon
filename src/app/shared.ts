@@ -5,11 +5,12 @@ import * as store from './store';
 import type { Frame, Note } from './db';
 import { SIZES } from './lib/sizes';
 import { safeFrameUrl } from './lib/resolve';
-import { canLinkFolders, groupsFromFiles, linkFolder, prepare, type Group } from './intake';
+import { canLinkFolders, groupsFromFiles, linkFolder, prepare, type Group, type Prepared } from './intake';
 import { record } from './lib/tester';
 import { takeLinkName } from './lib/linkname';
 import { inheritedMeta } from './lib/meta';
-import { currentOf } from './lib/versions';
+import { currentOf, versionOf } from './lib/versions';
+import { askSameName, sameNameMatch, sameNameQuestion, type SameNameChoice } from './lib/samename';
 
 export const html = htm.bind(h);
 export const BASE = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -101,23 +102,60 @@ export const KIND: Record<Frame['kind'], string> = { files: 'Files', linked: 'Li
 export { SIZES };
 
 /* ── Intake: picks and drops into a project, optionally onto a board ───── */
-export async function addGroups(projectId: string, groups: Group[], opts: { boardId?: string; at?: { x: number; y: number } } = {}) {
-  let added = 0;
-  let stacked = 0;
-  let x = opts.at?.x;
+export interface AddOpts {
+  boardId?: string; at?: { x: number; y: number };
+  /** Ask before filing a prototype whose name is taken in the project. Off when the add is already a version. */
+  askSameName?: boolean;
+}
+
+/**
+ * Files dropped or picked prototypes. A name already taken in the project is
+ * asked about first, once per name and in order: add as the next version, or
+ * keep both. Cancelling any question files nothing at all.
+ */
+export async function addGroups(projectId: string, groups: Group[], opts: AddOpts = {}) {
+  // as: the prototype it becomes a version of. apart: kept as its own prototype.
+  const ready: { p: Prepared; as?: Frame; apart?: boolean }[] = [];
+  const answers = new Map<string, SameNameChoice>();
   for (const g of groups) {
     const p = await prepare(g);
     if (!p) {
       store.toast(`${g.name} has no HTML file, so there is nothing to show.`);
       continue;
     }
-    const f = await store.addPrepared(projectId, p, { autoTag: true, boardId: opts.boardId, at: x !== undefined && opts.at ? { x, y: opts.at.y } : undefined });
+    const s = store.getState();
+    const match = opts.askSameName === false ? null : sameNameMatch(s.frames, projectId, p.name);
+    if (!match) { ready.push({ p }); continue; }
+    const name = match.frame.name.trim().toLowerCase();
+    let choice = answers.get(name);
+    if (!choice) {
+      choice = await askSameName(sameNameQuestion(match, s.projects, s.boards, s.placements));
+      if (choice === 'cancel') return 0;
+      answers.set(name, choice);
+    }
+    // Keep both means a separate prototype, so it must not stack on its own either.
+    ready.push(choice === 'version' ? { p, as: match.frame } : { p, apart: true });
+  }
+  let added = 0;
+  let stacked = 0;
+  let lastVersion: Frame | undefined;
+  let x = opts.at?.x;
+  for (const { p, as, apart } of ready) {
+    const at = x !== undefined && opts.at ? { x, y: opts.at.y } : undefined;
+    const file = () => store.addPrepared(projectId, p, { autoTag: true, boardId: opts.boardId, at, stack: as || apart ? false : undefined });
+    const f = as ? await asVersionOf(store.getState().frames.find((fr) => fr.id === as.id) ?? as, file) : await file();
+    if (!f) continue;
     if (x !== undefined) x += f.w + 120;
     added++;
+    if (as) lastVersion = f;
     if (store.getState().frames.find((fr) => fr.id === f.id)?.stackId) stacked++;
   }
+  if (added === 1 && lastVersion) {
+    const stack = store.stackOf(lastVersion.id);
+    store.toast(`Added as version ${versionOf(stack, lastVersion.id)} of ${lastVersion.name}.`);
+  }
   // A single prototype that stacked already said so.
-  if (added && !(added === 1 && stacked === 1)) store.toast(added === 1 ? 'Added one prototype.' : `Added ${added} prototypes${stacked ? `, ${stacked} as new versions` : ''}.`);
+  else if (added && !(added === 1 && stacked === 1)) store.toast(added === 1 ? 'Added one prototype.' : `Added ${added} prototypes${stacked ? `, ${stacked} as new versions` : ''}.`);
   return added;
 }
 
@@ -145,11 +183,15 @@ export function WayButtons({ pick }: { pick: (w: Way) => void }) {
     <button type="button" role="menuitem" onClick=${() => pick('link')} disabled=${!canLinkFolders()}><${Icon} name="link" />Link a folder on your machine…${!canLinkFolders() && html`<small>Chromium</small>`}</button>`;
 }
 
-/** Adds something by one of the ways and stacks it as a new version of `frame`. Returns the new version, or undefined when nothing was added. */
-export async function addVersion(frame: Frame, w: Way, askUrl: () => Promise<string | null>): Promise<Frame | undefined> {
+/**
+ * Runs an add and stacks what it added as the newest version of `frame`'s
+ * prototype. Every new version goes through here, so history, the version pill
+ * and notes behave the same however it arrived. Older versions stay.
+ */
+async function asVersionOf(frame: Frame, add: () => Promise<unknown>): Promise<Frame | undefined> {
   const before = new Set(store.getState().frames.map((f) => f.id));
   const kept = inheritedMeta(currentOf(store.stackOf(frame.id)));
-  await runWay(w, frame.projectId, undefined, askUrl);
+  await add();
   const added = store.getState().frames.filter((f) => !before.has(f.id));
   const next = added[added.length - 1];
   if (!next) return undefined;
@@ -158,16 +200,20 @@ export async function addVersion(frame: Frame, w: Way, askUrl: () => Promise<str
   await store.updateFrame(next.id, { name: frame.name, ...kept }, true, false);
   return store.getState().frames.find((f) => f.id === next.id) ?? next;
 }
+
+/** Adds something by one of the ways and stacks it as a new version of `frame`. Returns the new version, or undefined when nothing was added. */
+export const addVersion = (frame: Frame, w: Way, askUrl: () => Promise<string | null>): Promise<Frame | undefined> =>
+  asVersionOf(frame, () => runWay(w, frame.projectId, undefined, askUrl, { askSameName: false }));
 /** A project, or a way to make one that runs only once there is something to put in it. */
 export type ProjectRef = string | (() => Promise<string>);
 
 /** Runs one way in. Returns how many prototypes were added. */
-export async function runWay(way: Way, projectId: ProjectRef, boardId: string | undefined, askUrl: () => Promise<string | null>): Promise<number> {
+export async function runWay(way: Way, projectId: ProjectRef, boardId: string | undefined, askUrl: () => Promise<string | null>, opts: Pick<AddOpts, 'askSameName'> = {}): Promise<number> {
   const kind = way === 'url' ? 'link' : way === 'files' ? 'file' : 'folder';
   const t0 = Date.now();
   record('add_start', { kind });
   try {
-    const n = await runWayInner(way, projectId, boardId, askUrl);
+    const n = await runWayInner(way, projectId, boardId, askUrl, opts);
     if (n > 0) record('add_done', { kind, ms: Date.now() - t0 });
     return n;
   } catch (err) {
@@ -176,7 +222,7 @@ export async function runWay(way: Way, projectId: ProjectRef, boardId: string | 
   }
 }
 
-async function runWayInner(way: Way, projectId: ProjectRef, boardId: string | undefined, askUrl: () => Promise<string | null>): Promise<number> {
+async function runWayInner(way: Way, projectId: ProjectRef, boardId: string | undefined, askUrl: () => Promise<string | null>, opts: Pick<AddOpts, 'askSameName'>): Promise<number> {
   const target = () => (typeof projectId === 'string' ? Promise.resolve(projectId) : projectId());
   if (way === 'url') {
     const url = await askUrl();
@@ -197,7 +243,7 @@ async function runWayInner(way: Way, projectId: ProjectRef, boardId: string | un
     groups = [g];
   }
   if (!groups.length) return 0;
-  return addGroups(await target(), groups, { boardId });
+  return addGroups(await target(), groups, { boardId, askSameName: opts.askSameName });
 }
 
 /* ── A note, wherever it is listed ──────────────────────────────────────── */
