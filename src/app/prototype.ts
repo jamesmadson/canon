@@ -117,7 +117,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   // Every hint that applies goes in one line under the frame, whose room is always kept, so the frame never moves when one comes or goes.
   const wayOut = here.kind === 'url' && !known && shown.show !== 'off';
   const hints = [
-    !isCurrent && `This is ${versionTitle(n, total).toLowerCase()}, not the current version. Use Versions, below, to make it the current one.`,
+    !isCurrent && `This is ${versionTitle(n, total).toLowerCase()}, not the current version. Open the version list, below, to make it the current one.`,
     address && here.kind === 'url' && !isCurrent && isLocal(here.url ?? '') && `This is localhost, so it shows what is running now, not version ${n}.`,
   ].filter(Boolean);
 
@@ -198,7 +198,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
         <button type="button" aria-pressed=${width === null} onClick=${() => { setManual(null); setWidth(null); }}>Fill</button>
       </div>
       <span class="spacer"></span>
-      ${address && !address.board && html`<${BoardLinks} className="show-board" boards=${boardsHere} label=${['Show on board', 'Show on board']} name=${here.name} show=${here.id} />`}
+      ${address && !address.board && html`<${BoardLinks} className="show-board" icon boards=${boardsHere} label=${['Show on board', 'Show on board']} name=${here.name} show=${here.id} />`}
       ${address && html`<button type="button" class="btn" aria-label="Copy link" title="Copy link" onClick=${copy}><${Icon} name="link" /><span class="lbl">Copy link</span></button>`}
       ${!known && html`<a class="btn" href=${newTab} target="_blank" rel="noopener" aria-label="Open in new tab" title="Open in new tab" onClick=${() => record('open_new_tab')}><span class="lbl">Open in new tab</span><${Icon} name="open" /></a>`}
     </div>

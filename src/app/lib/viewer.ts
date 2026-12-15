@@ -18,6 +18,38 @@ export function versionLine(n: number, f: Pick<Frame, 'kind' | 'createdAt'>, cur
   return `Version ${n} · ${whenLabel(f.createdAt, now)} · ${kindWord(f)}${current ? ' · Current' : ''}`;
 }
 
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "12 November", with the year when it is not this year. Versions are told apart by the day they were filed. */
+export function dayLabel(t: number, now = Date.now()): string {
+  const d = new Date(t);
+  const label = `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+  return d.getFullYear() === new Date(now).getFullYear() ? label : `${label} ${d.getFullYear()}`;
+}
+
+/** The version pill under a prototype: "Version 3 of 3" and "12 November". It shows for a prototype with one version too. */
+export function versionPill(n: number, total: number, createdAt: number, now = Date.now()) {
+  return { title: `Version ${n} of ${Math.max(total, 1)}`, date: dayLabel(createdAt, now) };
+}
+
+export interface VersionRow { id: string; n: number; title: string; meta: string; shown: boolean; current: boolean; label: string }
+
+/**
+ * The rows of the version list, newest first. Shown is the version on screen and gets the check;
+ * current is the one Home and the project show. Who filed it shows when an agent did.
+ */
+export function versionRows<T extends Pick<Frame, 'id' | 'kind' | 'createdAt' | 'tool' | 'current'>>(stack: T[], shownId: string, currentId: string, now = Date.now()): VersionRow[] {
+  const oldest = [...stack].sort((a, b) => a.createdAt - b.createdAt);
+  return oldest.map((f, i) => {
+    const n = i + 1;
+    const who = f.tool?.trim();
+    const date = dayLabel(f.createdAt, now);
+    const meta = [date, who ? `filed by ${who}` : kindWord(f)].join(' · ');
+    const current = f.id === currentId;
+    return { id: f.id, n, title: `Version ${n}`, meta, shown: f.id === shownId, current, label: `Version ${n}, ${meta}${current ? ', the current version' : ''}` };
+  }).reverse();
+}
+
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 2;
 export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));

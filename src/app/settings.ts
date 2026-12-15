@@ -12,7 +12,7 @@ export function Settings() {
   useDismiss(open, () => setOpen(false), wrap, button);
   const pick = (v: Appearance) => { setChoice(v); chooseAppearance(v); };
   return html`<div class="settings" ref=${wrap}>
-    <button type="button" class="settings-btn" ref=${button} aria-haspopup="dialog" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="gear" size=${14} />Settings</button>
+    <button type="button" class="settings-btn" ref=${button} aria-haspopup="dialog" aria-expanded=${open} onClick=${() => { setChoice(readAppearance()); setOpen(!open); }}><${Icon} name="gear" size=${14} />Settings</button>
     ${open && html`<div class="settings-pop" role="dialog" aria-label="Settings">
       <span class="label" id="appearance-label">Appearance</span>
       <div class="seg" role="group" aria-labelledby="appearance-label">

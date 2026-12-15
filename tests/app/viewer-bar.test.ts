@@ -59,7 +59,7 @@ describe('the bottom bar of the prototype view', () => {
   it('has the name, the version line and the tags on the left, and the actions on the right', async () => {
     const bar = (await open('a2')).querySelector('.viewer-bar')!;
     expect(bar.querySelector('.vb-id .vb-name')!.textContent).toBe('Annual toggle');
-    expect(bar.querySelector('.vb-id .vb-vtext')!.textContent).toBe('Version 2 of 2');
+    expect(bar.querySelector('.vb-id .vpill .vt')!.firstChild!.textContent).toBe('Version 2 of 2');
     expect(bar.querySelector('.vb-acts')).toBeTruthy();
     expect(bar.querySelector('.vb-id .vb-ver')).toBeTruthy();
   });
@@ -68,27 +68,29 @@ describe('the bottom bar of the prototype view', () => {
     const box = await open('a2');
     expect(box.querySelectorAll('.topbar [aria-label="Previous version"], .topbar [aria-label="Next version"]')).toHaveLength(0);
     const step = box.querySelector('.viewer-bar .vb-ver')!;
-    expect(labels(step)).toEqual(['Previous version', 'Next version']);
+    expect(labels(step)[0]).toBe('Previous version');
+    expect(labels(step)[2]).toBe('Next version');
     await click(step.querySelector<HTMLButtonElement>('[aria-label="Previous version"]')!);
     expect(location.hash).toBe('#/f/a1/full');
-    expect(box.querySelector('.vb-vtext')!.textContent).toBe('Version 1 of 2');
+    expect(box.querySelector('.vpill .vt')!.firstChild!.textContent).toBe('Version 1 of 2');
   });
 
-  it('shows no version line for a prototype with one version', async () => {
+  it('shows the version pill for a prototype with one version, without previous and next', async () => {
     const box = await open('b');
-    expect(box.querySelector('.vb-ver')).toBeNull();
+    expect(box.querySelector('.vpill .vt')!.firstChild!.textContent).toBe('Version 1 of 1');
+    expect(box.querySelectorAll('[aria-label="Previous version"], [aria-label="Next version"]')).toHaveLength(0);
   });
 
-  it('puts Note, Star, Versions, Archive and Move on the right with a word beside each icon, then zoom, then Live', async () => {
+  it('puts Note, Star, Archive and Move on the right with a word beside each icon, then zoom, then Live', async () => {
     const acts = (await open('a2')).querySelector('.vb-acts')!;
     const order = labels(acts);
     const at = (re: RegExp) => order.findIndex((l) => re.test(l));
     expect(at(/^Note, /)).toBeLessThan(at(/^Star, /));
-    expect(at(/^Star, /)).toBeLessThan(at(/^Versions of/));
-    expect(at(/^Versions of/)).toBeLessThan(at(/^Archive, /));
+    expect(at(/^Star, /)).toBeLessThan(at(/^Archive, /));
+    expect(at(/^Versions of/)).toBe(-1);
     expect(at(/^Archive, /)).toBeLessThan(at(/^Zoom out/));
     expect(at(/^Fit everything/)).toBeLessThan(order.indexOf('Live'));
-    expect(Array.from(acts.querySelectorAll('.lbl')).map((l) => l.textContent)).toEqual(['Note', 'Star', 'Versions', 'Archive', 'Move']);
+    expect(Array.from(acts.querySelectorAll('.lbl')).map((l) => l.textContent)).toEqual(['Note', 'Star', 'Archive', 'Move']);
   });
 
   it('reads Starred with a filled icon when on, and never marks it orange', async () => {
@@ -143,11 +145,10 @@ describe('how the bar gives way as it narrows', () => {
   const queries = [...css.matchAll(/@container \(max-width: (\d+)px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => ({ width: Number(m[1]), body: m[2] }));
   const hidesLabelAt = (cls: string) => queries.find((q) => new RegExp(`\\.viewer-bar \\.${cls} \\.lbl \\{ display: none; \\}`).test(q.body))?.width ?? 0;
 
-  it('drops the words in a set order: Archive, then Versions, then Star, then Note last', () => {
-    const [archive, versions, star, note] = ['vb-archive', 'vb-versions', 'vb-star', 'vb-note'].map(hidesLabelAt);
+  it('drops the words in a set order: Archive, then Star, then Note last', () => {
+    const [archive, star, note] = ['vb-archive', 'vb-star', 'vb-note'].map(hidesLabelAt);
     expect(note).toBeGreaterThan(0);
-    expect(archive).toBeGreaterThan(versions);
-    expect(versions).toBeGreaterThan(star);
+    expect(archive).toBeGreaterThan(star);
     expect(star).toBeGreaterThan(note);
   });
 

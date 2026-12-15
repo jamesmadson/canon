@@ -21,6 +21,6 @@ describe('the prototype name keeps its room in the bottom bar', () => {
 
   it('lets the tags and then the version text go before the name is cut', () => {
     expect(css).toMatch(/@container \(max-width: 920px\) \{\s*\.vb-tags-wrap \{ display: none; \}/);
-    expect(css).toMatch(/@container \(max-width: 820px\) \{\s*\.vb-ver \.vb-vtext \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 820px\) \{\s*\.vpill \.vd \{ display: none; \}/);
   });
 });
