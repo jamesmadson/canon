@@ -21,6 +21,7 @@ import { chooseView, setStartPage } from './lib/pageview';
 import { CHROME_BLOCKED, type PairLink, pairNotice, parsePairLink, saveAgent, waitForConnection } from './bridge/client';
 import { SearchHost } from './palette';
 import { RenameHost } from './rename';
+import { SameNameHost } from './samename';
 import { Sidebar, useBridge } from './sidebar';
 import { type Card, type Scope, cardOf, cardsOf, countPrototypes, scopeCards, tagCounts } from './lib/home';
 import { Avatar } from './comments';
@@ -485,6 +486,7 @@ export function App({ pairAtLoad = null }: { pairAtLoad?: PairLink | null }) {
               : html`<${Home} scope=${scope ?? SCOPES.home} askUrl=${url.ask} onOpen=${open} tags=${tags} onTags=${chooseTags} />`}
     ${url.view}
     <${RenameHost} />
+    <${SameNameHost} />
     <${SearchHost} cards=${cards} projects=${s.projects} notes=${s.notes} frames=${s.frames} projectName=${projectName} onPick=${open} />
     ${pair && html`<${PairDialog} pair=${pair} onClose=${() => setPair(null)} />`}
     ${s.toast && html`<div class="toast" role="status"><span>${s.toast}</span>${s.toastAction && html`<button type="button" class="toast-act" onClick=${() => { const run = s.toastAction!.run; store.dismissToast(); run(); }}>${s.toastAction.label}</button>`}</div>`}
