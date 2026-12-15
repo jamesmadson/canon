@@ -23,6 +23,7 @@ interface Props {
       <a class="hbtn hbtn-primary" href={withBase('/app/')} data-ga="open_app" data-ga-location="hero">Open the app</a>
       <button type="button" class="hbtn" data-mcp-toggle aria-expanded="false" aria-controls="mcp-panel">Try it with your agent</button>
     </div>
+    <p class="try-line rise rise-3">Or <a href={withBase('/try/')} data-ga="open_try" data-ga-location="hero">click through a sample team’s prototypes</a>, with nothing to&nbsp;install.</p>
     <div class="mcp">
       <div class="mcp-panel" id="mcp-panel" role="group" aria-labelledby="mcp-label">
         <p class="mcp-label" id="mcp-label">{tie('Connect your agent')}</p>
@@ -68,6 +69,17 @@ interface Props {
      below glides down by transform (see scripts/mcp.ts). */
   .mcp-scope {
     position: relative;
+  }
+  .htext .try-line {
+    margin: 14px 0 0;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--color-ink-soft);
+    text-wrap: pretty;
+  }
+  .htext .try-line a {
+    color: var(--color-ink);
+    text-underline-offset: 3px;
   }
   .mcp {
     --mp-bg: #1a1918;
