@@ -1,11 +1,11 @@
-/** The bar under a prototype: its name, version and tags on the left, Note, Star, Versions, Archive, zoom and the Live switch on the right. The canvas toolbar shares the buttons. */
+/** The bar under a prototype: its name, version pill and tags on the left, Note, Star, Archive, zoom and the Live switch on the right. The canvas toolbar shares the buttons. */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Frame } from './db';
 import { html, Icon, WayButtons, type Way } from './shared';
 import { currentOf, versionOf } from './lib/versions';
-import { neighbour, tagsForBar, versionLine, versionTitle } from './lib/viewer';
+import { neighbour, tagsForBar, versionPill, versionRows } from './lib/viewer';
 import { LiveToggle } from './live';
 import { record } from './lib/tester';
 import { MoveMenu, useDismiss } from './move';
@@ -15,7 +15,7 @@ const NONE = 'select a prototype first';
 
 /**
  * Note, Star and Archive for a prototype, with whatever the caller puts between Star and Archive
- * (the prototype view puts Versions there). Each has a word beside its icon. The stylesheet drops
+ * . Each has a word beside its icon. The stylesheet drops
  * the words as the bar narrows, Archive first and Note last, and a compact bar (the canvas
  * toolbar) never shows them. The accessible name and the tooltip stay either way.
  */
@@ -110,63 +110,82 @@ export function ZoomControls({ zoom, onOut, onIn, onReset, onFit }: { zoom: numb
 }
 
 /**
- * Every version of a prototype, newest first, with its date and kind. Choosing
- * one shows it. Making one the current version is a separate action, so
- * looking never changes what Home and the project show.
+ * The version pill: "Version 3 of 3 · 12 November", beside the prototype's name, on a prototype
+ * with one version too, so people learn where its history lives. It opens the list of versions,
+ * newest first, with the one on screen checked. Choosing one shows it. Making one the current
+ * version is a separate action, so looking never changes what Home and the project show.
+ * Previous and next sit either side when there is more than one.
  */
-export function VersionsMenu({ frame, stack, onShow, onAdd }: { frame: Frame; stack: Frame[]; onShow: (id: string) => void; onAdd?: (w: Way) => void }) {
+export function VersionPill({ frame, stack, onShow, onAdd, now }: { frame: Frame; stack: Frame[]; onShow: (id: string) => void; onAdd?: (w: Way) => void; now?: number }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-      button.current?.focus();
-    };
-    addEventListener('pointerdown', away);
-    wrap.current?.addEventListener('keydown', esc);
-    const node = wrap.current;
-    return () => { removeEventListener('pointerdown', away); node?.removeEventListener('keydown', esc); };
-  }, [open]);
-  const many = stack.length > 1;
-  const current = stack.length ? currentOf(stack) : frame;
-  const isCurrent = current.id === frame.id;
-  const n = versionOf(stack, frame.id);
-  const label = many ? `Versions of ${frame.name}, ${versionTitle(n, stack.length)}` : onAdd ? `Versions of ${frame.name}, one so far` : 'Versions: this prototype has only one';
-  return html`<div class="bar-note" ref=${wrap}>
-    <button type="button" ref=${button} class="btn vb-versions" disabled=${!many && !onAdd} aria-expanded=${open} aria-haspopup="true" aria-label=${label} title=${many || onAdd ? 'Versions' : 'Only one version so far'} onClick=${() => { if (!open) record('versions_menu'); setOpen(!open); }}><${Icon} name="versions" /><span class="lbl lbl-versions">Versions</span>${many ? html`<span class="count">${stack.length}</span>` : null}</button>
-    ${open && (many || onAdd) && html`<div class="bar-pop versions-pop" role="group" aria-label="Versions">
-      ${!many && html`<p class="hint">Only one version so far.</p>`}
-      ${many && html`<ol>
-        ${[...stack].reverse().map((v) => html`<li key=${v.id}><button type="button" class="vrow" aria-current=${v.id === frame.id ? 'true' : undefined} onClick=${() => { setOpen(false); onShow(v.id); }}>${versionLine(versionOf(stack, v.id), v, v.id === current.id)}</button></li>`)}
-      </ol>`}
-      ${many && (isCurrent
-        ? html`<p class="hint">Version ${n} is the current version, the one Home and the project show.</p>`
-        : html`<button type="button" class="btn" onClick=${() => { record('make_current'); void store.makeCurrent(frame.id); store.toast(`Version ${n} is now the current version.`); setOpen(false); }}>Make this the current version</button>`)}
-      ${onAdd && html`<div class="add-version" role="menu" aria-label="Add a version"><p class="hint">Add a version</p><${WayButtons} pick=${(w: Way) => { setOpen(false); onAdd(w); }} /></div>`}
-    </div>`}
-  </div>`;
-}
+  const list = stack.length ? stack : [frame];
+  const total = list.length;
+  const many = total > 1;
+  const current = currentOf(list);
+  const n = Math.max(versionOf(list, frame.id), 1);
+  const pill = versionPill(n, total, frame.createdAt, now);
+  const rows = versionRows(list, frame.id, current.id, now);
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus(); };
+  useDismiss(open, () => setOpen(false), wrap, button);
 
-/** "Version 2 of 3" between the previous and next controls. Nothing for a prototype with one version. */
-function VersionStep({ frame, stack, onShow }: { frame: Frame; stack: Frame[]; onShow: (id: string) => void }) {
-  if (stack.length < 2) return null;
-  const prev = neighbour(stack, frame.id, -1);
-  const next = neighbour(stack, frame.id, 1);
+  // Open on the checked row, so Up and Down start from the version on screen.
+  useEffect(() => {
+    const node = wrap.current;
+    if (!open || !node) return;
+    const items = () => Array.from(node.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])'));
+    (node.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? items()[0])?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'Tab') { setOpen(false); return; }
+      const all = items();
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === 'ArrowDown' ? Math.min(at + 1, all.length - 1) : e.key === 'ArrowUp' ? Math.max(at - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+      if (next < 0) return;
+      e.preventDefault();
+      all[next]?.focus();
+    };
+    node.addEventListener('keydown', onKey);
+    return () => node.removeEventListener('keydown', onKey);
+  }, [open]);
+  useEffect(() => () => setOpen(false), [frame.id]);
+
+  const pick = (id: string) => {
+    close(true);
+    if (id === frame.id) return;
+    onShow(id);
+  };
   const step = (to: Frame | undefined, dir: 'prev' | 'next') => {
     if (!to) return;
     record('version_step', { dir });
     onShow(to.id);
   };
-  return html`<div class="vb-ver" role="group" aria-label="Step through versions">
-    <button type="button" class="btn ghost icon" disabled=${!prev} aria-label="Previous version" title="Previous version (Left arrow)" onClick=${() => step(prev, 'prev')}><${Icon} name="back" /></button>
-    <span class="vb-vtext">${versionTitle(versionOf(stack, frame.id), stack.length)}</span>
-    <button type="button" class="btn ghost icon next" disabled=${!next} aria-label="Next version" title="Next version (Right arrow)" onClick=${() => step(next, 'next')}><${Icon} name="back" /></button>
+  const prev = neighbour(list, frame.id, -1);
+  const next = neighbour(list, frame.id, 1);
+  const label = `Versions of ${frame.name}, ${pill.title.toLowerCase()}, ${pill.date}`;
+  return html`<div class="vb-ver" role="group" aria-label="Versions">
+    ${many && html`<button type="button" class="btn ghost icon" disabled=${!prev} aria-label="Previous version" title="Previous version (Left arrow)" onClick=${() => step(prev, 'prev')}><${Icon} name="back" /></button>`}
+    <div class="bar-note vpill-wrap" ref=${wrap}>
+      <button type="button" ref=${button} class="btn vpill" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} title="Versions"
+        onClick=${() => { if (!open) record('versions_menu'); setOpen(!open); }}
+        onKeyDown=${(e: KeyboardEvent) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); setOpen(true); } }}>
+        <span class="vt">${pill.title}<span class="vd"> · ${pill.date}</span></span><${Icon} name="chevron" size=${14} />
+      </button>
+      ${open && html`<div class="bar-pop versions-pop" role="menu" aria-label=${`Versions of ${frame.name}`}>
+        <div role="group" aria-label="Versions, newest first">
+          ${rows.map((r) => html`<button type="button" key=${r.id} role="menuitemradio" class="vrow" aria-checked=${r.shown} aria-label=${r.label} onClick=${() => pick(r.id)}>
+            <span class="vrow-text"><span class="vrow-title">${r.title}${r.current && html`<span class="vrow-cur">Current</span>`}</span><span class="vrow-meta">${r.meta}</span></span>
+            <span class="vrow-ck" aria-hidden="true"><${Icon} name="check" size=${14} /></span>
+          </button>`)}
+        </div>
+        ${many && current.id !== frame.id && html`<div role="separator" class="vsep"></div>
+          <button type="button" role="menuitem" class="vrow vrow-act" onClick=${() => { record('make_current'); void store.makeCurrent(frame.id); store.toast(`Version ${n} is now the current version.`); close(true); }}>Make version ${n} the current version</button>`}
+        ${onAdd && html`<div role="separator" class="vsep"></div>
+          <div class="add-version" role="group" aria-label="Add a version"><p class="hint" aria-hidden="true">Add a version</p><${WayButtons} pick=${(w: Way) => { close(false); onAdd(w); }} /></div>`}
+      </div>`}
+    </div>
+    ${many && html`<button type="button" class="btn ghost icon next" disabled=${!next} aria-label="Next version" title="Next version (Right arrow)" onClick=${() => step(next, 'next')}><${Icon} name="back" /></button>`}
   </div>`;
 }
 
@@ -182,7 +201,7 @@ function BarTags({ tags }: { tags: string[] }) {
 
 /**
  * The whole bar under a prototype, shared by the page view and the map. Left: the name, the version
- * line with its step controls, the tags. Right: Note, Star, Versions, Archive, zoom, and the Live switch
+ * pill with its step controls, the tags. Right: Note, Star, Archive, zoom, and the Live switch
  * when it applies. All outlined, because the view has no solid primary of its own.
  */
 export function PrototypeBar({ frame, stack, onShow, onAdd, zoom, page }: { frame: Frame; stack: Frame[]; onShow: (id: string) => void; onAdd?: (w: Way) => void; page?: string; zoom: { value: number; onOut: () => void; onIn: () => void; onReset: () => void; onFit: () => void } }) {
@@ -190,11 +209,11 @@ export function PrototypeBar({ frame, stack, onShow, onAdd, zoom, page }: { fram
     <div class="vb-id">
       <h2 class="vb-name" title=${frame.name}>${frame.name}${page ? html`<span class="faint"> · ${page}</span>` : null}</h2>
       <button type="button" class="btn icon vb-rename" aria-label=${`Rename ${frame.name}`} title="Rename" onClick=${() => askRename(frame.id)}><${Icon} name="edit" /></button>
-      <${VersionStep} frame=${frame} stack=${stack} onShow=${onShow} />
+      <${VersionPill} frame=${frame} stack=${stack} onShow=${onShow} onAdd=${onAdd} />
       <${BarTags} tags=${frame.tags ?? []} />
     </div>
     <div class="vb-acts">
-      <${PrototypeActions} frame=${frame}><${VersionsMenu} frame=${frame} stack=${stack} onShow=${onShow} onAdd=${onAdd} /><//>
+      <${PrototypeActions} frame=${frame} />
       <${ZoomControls} zoom=${zoom.value} onOut=${zoom.onOut} onIn=${zoom.onIn} onReset=${zoom.onReset} onFit=${zoom.onFit} />
       <${LiveToggle} frame=${frame} />
     </div>

@@ -10,7 +10,7 @@ vi.mock('../../src/app/db', async (orig) => ({
 }));
 
 import * as store from '../../src/app/store';
-import { PrototypeActions, VersionsMenu, ZoomControls } from '../../src/app/bar';
+import { PrototypeActions, VersionPill, ZoomControls } from '../../src/app/bar';
 import { useStore } from '../../src/app/shared';
 import { clear, click, frame, key, mount, nameOf, project, type, unnamed } from './helpers/dom';
 
@@ -69,13 +69,13 @@ describe('button names start with the visible label', () => {
     }
   });
 
-  it('holds for Versions', async () => {
+  it('holds for the version pill', async () => {
     const a = frame({ id: 'v1', name: 'Zed', stackId: 's', createdAt: 1, updatedAt: 1 });
     const b = frame({ id: 'v2', name: 'Zed', stackId: 's', createdAt: 2, updatedAt: 2 });
-    const box = await mount(VersionsMenu, { frame: b, stack: [a, b], onShow: () => {} });
-    const v = box.querySelector<HTMLButtonElement>('button.vb-versions')!;
-    expect(nameOf(v).startsWith('Versions')).toBe(true);
-    expect(nameOf(v)).toContain(v.querySelector('.lbl')!.textContent!);
+    const box = await mount(VersionPill, { frame: b, stack: [a, b], onShow: () => {} });
+    const v = box.querySelector<HTMLButtonElement>('button.vpill')!;
+    expect(nameOf(v).startsWith('Versions of Zed, version 2 of 2')).toBe(true);
+    expect(nameOf(v).toLowerCase()).toContain(v.querySelector('.vt')!.firstChild!.textContent!.toLowerCase());
   });
 });
 
@@ -196,10 +196,15 @@ describe('zoom', () => {
   });
 });
 
-describe('Versions with one version', () => {
-  it('stays off unless the caller can add a version', async () => {
+describe('the version pill with one version', () => {
+  it('still shows, reads version 1 of 1, and lists the one version', async () => {
     const only = frame({ id: 'one', name: 'Solo' });
-    const off = await mount(VersionsMenu, { frame: only, stack: [only], onShow: () => {} });
-    expect(off.querySelector<HTMLButtonElement>('button.vb-versions')!.disabled).toBe(true);
+    const box = await mount(VersionPill, { frame: only, stack: [only], onShow: () => {} });
+    const pill = box.querySelector<HTMLButtonElement>('button.vpill')!;
+    expect(pill.disabled).toBe(false);
+    expect(pill.querySelector('.vt')!.firstChild!.textContent).toBe('Version 1 of 1');
+    expect(box.querySelectorAll('[aria-label="Previous version"], [aria-label="Next version"]')).toHaveLength(0);
+    await click(pill);
+    expect(box.querySelectorAll('[role="menuitemradio"]')).toHaveLength(1);
   });
 });

@@ -66,12 +66,13 @@ describe('the prototype view', () => {
     for (const label of [/^Star, /, /^Note, /, /^Versions/, /^Archive, /, /^Zoom \d+%/, /^Zoom out/, /^Zoom in/]) expect(btn(box, label), String(label)).toBeTruthy();
   });
 
-  it('puts Add a version in the Versions control, even with one version', async () => {
+  it('puts Add a version in the version pill, even with one version', async () => {
     const box = await open('b');
     const versions = btn(box, /^Versions/);
     expect(versions.disabled).toBe(false);
+    expect(versions.querySelector('.vt')!.firstChild!.textContent).toBe('Version 1 of 1');
     await click(versions);
-    expect(box.querySelector('.versions-pop')!.textContent).toContain('Only one version so far.');
+    expect(box.querySelectorAll('.versions-pop [role="menuitemradio"]')).toHaveLength(1);
     const add = box.querySelector('.add-version')!;
     expect(add.textContent).toContain('Add a version');
     expect(Array.from(add.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['HTML or zip files…', 'A folder…', 'A link…', expect.stringMatching(/^Link a folder on your machine…/)]);
@@ -198,20 +199,43 @@ describe('versions in the prototype view', () => {
     expect(title(box)).toContain('Version 3 of 3');
   });
 
-  it('lists each version with its date and kind, and showing one changes nothing stored', async () => {
+  it('lists each version newest first with its date and kind, checks the one shown, and showing one changes nothing stored', async () => {
     const box = await open('a3');
     await click(btn(box, /^Versions of/));
-    const rows = Array.from(box.querySelectorAll('.vrow')).map((r) => r.textContent);
-    expect(rows).toEqual(['Version 3 · Yesterday · Stored copy · Current', expect.stringMatching(/^Version 2 · .+ · Link$/), expect.stringMatching(/^Version 1 · .+ · Stored copy$/)]);
-    await click(box.querySelectorAll('.vrow')[2]);
+    const radios = Array.from(box.querySelectorAll('[role="menuitemradio"]'));
+    const rows = radios.map((r) => r.textContent);
+    expect(rows).toEqual([expect.stringMatching(/^Version 3Current.+ · Stored copy$/), expect.stringMatching(/^Version 2.+ · Link$/), expect.stringMatching(/^Version 1.+ · Stored copy$/)]);
+    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    await click(radios[2]);
     expect(title(box)).toContain('Version 1 of 3');
     expect(db.writes.filter(([n]) => n === 'frames')).toEqual([]);
+  });
+
+  it('works from the keyboard: Down opens on the checked row, arrows move, Enter picks, and focus returns to the pill', async () => {
+    const box = await open('a3');
+    const pill = () => box.querySelector<HTMLButtonElement>('.vpill')!;
+    pill().focus();
+    await key(pill(), 'ArrowDown');
+    await flush();
+    const radios = () => Array.from(box.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
+    expect(document.activeElement).toBe(radios()[0]);
+    await key(radios()[0], 'ArrowDown');
+    expect(document.activeElement).toBe(radios()[1]);
+    await key(radios()[1], 'Escape');
+    expect(box.querySelector('.versions-pop')).toBeNull();
+    expect(document.activeElement).toBe(pill());
+    await click(pill());
+    await flush();
+    await click(radios()[1]);
+    await flush();
+    expect(title(box)).toContain('Version 2 of 3');
+    expect(document.activeElement).toBe(pill());
   });
 
   it('changes the current version only through its own action', async () => {
     const box = await open('a2');
     await click(btn(box, /^Versions of/));
-    await click(Array.from(box.querySelectorAll('button')).find((b) => b.textContent === 'Make this the current version')!);
+    await click(Array.from(box.querySelectorAll('button')).find((b) => b.textContent === 'Make version 2 the current version')!);
     await flush();
     expect(stored('a2').at(-1)!.current).toBe(true);
     expect(stored('a3').at(-1)!.current).toBe(false);
