@@ -138,7 +138,7 @@ const openBoard = (e: MouseEvent, address: Address) => {
   openHash(buildAddress(address));
 };
 
-export function BoardLinks({ boards, label, name, show, className = '' }: { boards: Board[]; label: [string, string]; name: string; show?: string; className?: string }) {
+export function BoardLinks({ boards, label, name, show, className = '', icon = false }: { boards: Board[]; label: [string, string]; name: string; show?: string; className?: string; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -148,10 +148,10 @@ export function BoardLinks({ boards, label, name, show, className = '' }: { boar
   const to = (b: Board): Address => ({ name: 'board', board: b.id, frame: null, ...(show ? { show } : {}) });
   if (boards.length === 1) {
     const b = boards[0];
-    return html`<a class=${`quiet-link ${className}`} href=${buildAddress(to(b))} onClick=${(e: MouseEvent) => openBoard(e, to(b))}>${label[0]}<span class="sr"> ${name}</span></a>`;
+    return html`<a class=${`quiet-link ${className}`} href=${buildAddress(to(b))} onClick=${(e: MouseEvent) => openBoard(e, to(b))}>${icon && html`<${Icon} name="board" />`}<span class=${icon ? 'lbl' : ''}>${label[0]}</span><span class="sr"> ${name}</span></a>`;
   }
   return html`<div class=${`addwrap ${className}`} ref=${wrap}>
-    <button type="button" ref=${button} class="quiet-link" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}>${label[1]}<span class="sr"> of ${name}</span></button>
+    <button type="button" ref=${button} class="quiet-link" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}>${icon && html`<${Icon} name="board" />`}<span class=${icon ? 'lbl' : ''}>${label[1]}</span><span class="sr"> of ${name}</span></button>
     ${open && html`<div class="menu boards-pop" role="menu" aria-label=${`Boards of ${name}`}>
       ${boards.map((b) => html`<a role="menuitem" key=${b.id} href=${buildAddress(to(b))} onClick=${(e: MouseEvent) => { setOpen(false); openBoard(e, to(b)); }}><${Icon} name="board" /><span>${b.name}</span></a>`)}
     </div>`}
