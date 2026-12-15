@@ -2,7 +2,9 @@
 import { esc } from './app4-store.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
-export const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Read at call time, so a change to the setting while the page is open applies to the JavaScript glides too.
+const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
+export const reduce = () => reduceMQ.matches;
 // Touch first: under a coarse pointer menus become action sheets and controls grow to 44.
 const coarseMQ = matchMedia('(pointer: coarse)');
 export const coarse = () => coarseMQ.matches;
@@ -58,6 +60,7 @@ const PATHS = {
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4M12 8v4l3 2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   theme: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5v15a7.5 7.5 0 0 0 0-15z" fill="currentColor" stroke="none"/>',
+  sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/>',
   pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
 };
 export const icon = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;
@@ -104,11 +107,16 @@ export function openMenu(items, at, from, label, opts = {}) {
     return;
   }
   const r = at.getBoundingClientRect ? at.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
-  menuEl.style.left = '0px'; menuEl.style.top = '0px';
+  menuEl.style.left = '0px'; menuEl.style.top = '0px'; menuEl.style.maxHeight = '';
   const w = menuEl.offsetWidth, h = menuEl.offsetHeight;
   let x = r.left, y = r.bottom + 6, ox = '0', oy = '0';
   if (x + w > innerWidth - 12) { x = r.right - w; ox = '100%'; }
-  if (y + h > innerHeight - 12) { y = r.top - h - 6; oy = '100%'; }
+  // Under the opener if it fits, else above it; a long menu takes the side with more room and scrolls.
+  const below = innerHeight - 12 - y, above = r.top - 6 - 12;
+  if (h > below) {
+    if (h <= above || above > below) { oy = '100%'; if (h > above) menuEl.style.maxHeight = above + 'px'; y = r.top - 6 - Math.min(h, above); }
+    else menuEl.style.maxHeight = below + 'px';
+  }
   menuEl.style.left = Math.max(12, x) + 'px'; menuEl.style.top = Math.max(12, y) + 'px';
   menuEl.style.setProperty('--ox', ox); menuEl.style.setProperty('--oy', oy);
   if (from && from.setAttribute) from.setAttribute('aria-expanded', 'true');
@@ -142,7 +150,7 @@ const say = document.createElement('div'); say.className = 'sr'; say.setAttribut
 document.body.append(toasts, say);
 const undos = [];
 export function announce(text) { say.textContent = ''; requestAnimationFrame(() => (say.textContent = text)); }
-function removeToast(el) { el.classList.add('leaving'); setTimeout(() => el.remove(), reduce ? 0 : 160); }
+function removeToast(el) { el.classList.add('leaving'); setTimeout(() => el.remove(), reduce() ? 0 : 160); }
 export function toast(text, undo) {
   announce(text);
   const el = document.createElement('div'); el.className = 'toast';

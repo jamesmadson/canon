@@ -10,7 +10,7 @@ import { initPalette, openPalette, paletteIsOpen } from './app4-palette.js';
 const narrowMQ = matchMedia('(max-width: 699px)');
 const narrow = () => narrowMQ.matches;
 const L1 = $('#lvl1'), L2 = $('#lvl2'), w1 = $('#w1'), w2 = $('#w2');
-const PROTO = $('#vProto'), ARCH = $('#vArchived');
+const PROTO = $('#vProto'), ARCH = $('#vArchived'), plist = $('#plist');
 const askbar = $('#askbar'), askInput = $('#ask'), results = $('#results'), zoomG = $('#zoom');
 const noteCount = (p) => (p.notes || []).length;
 // A quiet count for captions, only when there is more than one version.
@@ -35,7 +35,7 @@ function camera(stage, world, lvl) {
   };
   const stop = () => cancelAnimationFrame(raf);
   const glideTo = (t, d = 400) => {
-    stop(); if (reduce) { Object.assign(v, t); return draw(); }
+    stop(); if (reduce()) { Object.assign(v, t); return draw(); }
     const f = { ...v }, t0 = performance.now();
     const step = (now) => { const p = Math.min(1, (now - t0) / d), e = ease(p); for (const k of ['x', 'y', 'z']) v[k] = f[k] + (t[k] - f[k]) * e; draw(); moving(); if (p < 1) raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step);
@@ -126,10 +126,14 @@ const camNow = () => (level() === 1 ? c1 : c2);
 function padTop() { const h = $('#crumbs h1'); return narrow() && h ? Math.round(h.getBoundingClientRect().bottom + 20) : 96; }
 const padBottom = () => (narrow() ? 88 : 124);
 const sideMargin = () => (narrow() ? 24 : 120);
+// Fit never goes below half size, where names are still readable: past that it shows the top of
+// everything at half size, centred across, and people scroll down for the rest.
+const FIT_MIN = 0.5;
 function fitTo(cam, b, max, instant) {
   const top = padTop(), bottom = padBottom(), side = narrow() ? 48 : 240;
-  const z = Math.min(max, (innerWidth - side) / (b.r - b.l), (innerHeight - top - bottom) / (b.b - b.t));
-  const t = { z, x: -((b.l + b.r) / 2) * z, y: -((b.t + b.b) / 2) * z + (top - bottom) / 2 };
+  const all = Math.min(max, (innerWidth - side) / (b.r - b.l), (innerHeight - top - bottom) / (b.b - b.t)), z = Math.max(FIT_MIN, all);
+  const t = all >= FIT_MIN ? { z, x: -((b.l + b.r) / 2) * z, y: -((b.t + b.b) / 2) * z + (top - bottom) / 2 }
+    : { z, x: -((b.l + b.r) / 2) * z, y: top - innerHeight / 2 - b.t * z };
   instant ? (Object.assign(cam.v, t), cam.draw()) : cam.glideTo(t);
 }
 // Both levels open at 100%, laid out to the window, anchored at the top: people scroll down for more.
@@ -182,7 +186,7 @@ function folderMetrics() {
 }
 function folderEl(proj, W, H) {
   const kids = childrenOf(proj.id), items = protosUnder(proj.id), notes = items.reduce((k, p) => k + noteCount(p), 0), shape = folderShape(W, H);
-  const meta = (kids.length ? `${plural(kids.length, 'project')}, ` : '') + plural(items.length, 'prototype') + (notes ? ` · ${plural(notes, 'note')}` : '');
+  const meta = [kids.length ? plural(kids.length, 'project') : '', plural(items.length, 'prototype'), notes ? plural(notes, 'note') : ''].filter(Boolean).join(' · ');
   let stack;
   if (kids.length) {
     const mini = miniFolder(W - 44, 176);
@@ -276,10 +280,11 @@ function longPress(el) {
 }
 
 // ---------- Level 2: a project's child projects, then its prototypes ----------
-const SIZE = () => { const w = narrow() ? Math.min(400, innerWidth - 58) : 400; return { web: [w, Math.round(w * .625)], phone: [170, 344] }; };
+// Frames get smaller as a project grows, so more fit across: 400 wide up to 6 items, 280 up to 12, 200 past that.
+const SIZE = (count = 1) => { const w = narrow() ? Math.min(400, innerWidth - 58) : count <= 6 ? 400 : count <= 12 ? 280 : 200; return { web: [w, Math.round(w * .625)], phone: [170, 344] }; };
 let els = new Map();
-function frameHTML(p) {
-  const [w, h] = SIZE()[p.kind], n = noteCount(p);
+function frameHTML(p, sz) {
+  const [w, h] = sz[p.kind], n = noteCount(p);
   const sheets = p.versions > 2 ? `<div class="sheet-v s2">${p.older ? `<img src="${p.older}" alt="" loading="lazy">` : ''}</div><div class="sheet-v s1"></div>` : p.versions > 1 ? `<div class="sheet-v s1">${p.older ? `<img src="${p.older}" alt="" loading="lazy">` : ''}</div>` : '';
   return `${sheets}<div class="frame">
       ${p.kind === 'phone' ? '' : `<div class="titlebar">${icon('folder')}<span class="name" title="${esc(p.branch)}">${esc(p.branch)}</span>${p.starred ? `<span class="st">${icon('star')}<span class="sr">Starred</span></span>` : ''}</div>`}
@@ -290,19 +295,79 @@ function frameHTML(p) {
 }
 function drawProject() {
   w2.innerHTML = ''; els = new Map();
-  const m = folderMetrics();
+  const list = listMode();
+  plist.hidden = !list; if (list) L2.inert = true;
+  if (list) { b2 = null; drawList(); emptyState(); return; }
+  plist.innerHTML = '';
+  const m = folderMetrics(), sz = SIZE(itemCount(current));
   for (const k of childrenOf(current)) { const el = folderEl(k, m.W, m.H); els.set('f:' + k.id, el); w2.appendChild(el); }
   for (const p of protosIn(current)) {
-    const el = document.createElement('div'); el.className = 'item' + (p.kind === 'phone' ? ' phone' : '') + (p.id === freshId ? ' fresh' : ''); el.dataset.id = p.id; el.innerHTML = frameHTML(p);
+    const el = document.createElement('div'); el.className = 'item' + (p.kind === 'phone' ? ' phone' : '') + (p.id === freshId ? ' fresh' : ''); el.dataset.id = p.id; el.innerHTML = frameHTML(p, sz);
     els.set(p.id, el); w2.appendChild(el);
   }
   emptyState();
   layoutProject(false);
 }
+
+// ---------- A big project as a list ----------
+// Past 12 prototypes a project opens as a list: name, versions, notes and the date of its newest version.
+// The project's options switch between the list and the canvas; the choice is kept per project for this visit.
+const LIST_AT = 12, viewOf = new Map();
+let listNow = false;
+const itemCount = (id) => protosIn(id).length + childrenOf(id).length;
+const listMode = () => route.view === 'project' && listNow;
+const chooseView = () => { listNow = (viewOf.get(current) || (itemCount(current) > LIST_AT ? 'list' : 'canvas')) === 'list'; };
+function setView(v) {
+  viewOf.set(current, v); listNow = v === 'list';
+  closeResults(false); drawProject(); if (!listNow) { L2.inert = false; fitNow(true); }
+  announce(listNow ? `Showing ${pname(current)} as a list` : `Showing ${pname(current)} as a canvas`);
+}
+function drawList() {
+  const kids = childrenOf(current), items = protosIn(current), dots = icon('dots');
+  const kidRows = kids.map((k) => {
+    const n = protosUnder(k.id).reduce((a, p) => a + noteCount(p), 0), meta = `Project · ${plural(protosUnder(k.id).length, 'prototype')}`;
+    return `<tr data-kind="project" data-id="${k.id}"><td class="c-thumb"><span class="lthumb dir">${icon('folder')}</span></td>
+      <td><div class="lcell"><span class="lname"><button type="button" class="lopen" aria-describedby="lm-${k.id}" aria-keyshortcuts="F2 Shift+F10">${esc(k.name)}</button></span><span class="lmeta always" id="lm-${k.id}">${meta}</span></div></td>
+      <td class="c-n"></td><td class="c-notes">${n || ''}</td><td class="c-up"></td>
+      <td class="c-more"><button type="button" class="ib more" aria-label="Options for ${esc(k.name)}" aria-haspopup="menu" aria-expanded="false">${dots}</button></td></tr>`;
+  });
+  const protoRows = items.map((p) => {
+    const v = versionsOf(p), n = noteCount(p), date = v[v.length - 1].date;
+    const meta = [plural(v.length, 'version'), n ? plural(n, 'note') : '', date].filter(Boolean).join(' · ');
+    return `<tr data-kind="proto" data-id="${p.id}"${p.id === freshId ? ' class="fresh"' : ''}><td class="c-thumb">${p.cap ? `<img class="lthumb" src="${p.cap}" alt="" loading="lazy" decoding="async">` : '<span class="lthumb"></span>'}</td>
+      <td><div class="lcell"><span class="lname"><button type="button" class="lopen" aria-describedby="lm-${p.id}" aria-keyshortcuts="F2 Shift+F10">${esc(p.title)}</button>${p.starred ? `<span class="st">${icon('star')}<span class="sr">Starred</span></span>` : ''}</span><span class="lmeta" id="lm-${p.id}">${meta}</span></div></td>
+      <td class="c-n">${v.length}</td><td class="c-notes">${n || ''}</td><td class="c-up">${date}</td>
+      <td class="c-more"><button type="button" class="ib more" aria-label="Options for ${esc(p.title)}" aria-haspopup="menu" aria-expanded="false">${dots}</button></td></tr>`;
+  });
+  plist.innerHTML = `<h2 class="sr" id="plistH">${esc(pname(current))}: ${[kids.length ? plural(kids.length, 'project') : '', plural(items.length, 'prototype')].filter(Boolean).join(', ')}</h2>
+    <table><thead><tr><th class="c-thumb"><span class="sr">Capture</span></th><th>Name</th><th class="c-n">Versions</th><th class="c-notes">Notes</th><th class="c-up">Updated</th><th class="c-more"><span class="sr">Options</span></th></tr></thead>
+    <tbody>${kidRows.join('') + protoRows.join('')}</tbody></table>`;
+  plist.querySelectorAll('tbody tr').forEach((tr) => els.set(tr.dataset.kind === 'project' ? 'f:' + tr.dataset.id : tr.dataset.id, tr));
+}
+const rowItem = (tr) => (tr.dataset.kind === 'project' ? projectOf(tr.dataset.id) : protoOf(tr.dataset.id));
+function rowMenu(tr, at, from) { return tr.dataset.kind === 'project' ? projectMenu(rowItem(tr), at, from, true) : protoMenu(rowItem(tr), at, from, true); }
+plist.addEventListener('click', (e) => {
+  const tr = e.target.closest('tbody tr'); if (!tr) return;
+  const more = e.target.closest('.more');
+  if (more) { if (menuOpenFrom() === more) return closeMenu(); return rowMenu(tr, more, more); }
+  if (e.target.closest('.rn')) return;
+  if (tr.dataset.kind === 'project') return openProject(tr.dataset.id);
+  prepare(protoOf(tr.dataset.id)); go(`#/p/${tr.dataset.id}/live`);
+});
+plist.addEventListener('keydown', (e) => {
+  const tr = e.target.closest('tbody tr'); if (!tr || !e.target.closest('.lopen')) return;
+  if (e.key === 'F2') { e.preventDefault(); tr.dataset.kind === 'project' ? renameProject(rowItem(tr), 'folder') : renameProto(rowItem(tr), 'frame'); }
+  if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); const m = tr.querySelector('.more'); rowMenu(tr, m, m); }
+});
+plist.addEventListener('contextmenu', (e) => {
+  const tr = e.target.closest('tbody tr'); if (!tr) return; e.preventDefault(); if (e.pointerType === 'touch') return;
+  const m = tr.querySelector('.more'); rowMenu(tr, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : m, m);
+});
 // Rows wrap at the window (less 120 a side, 24 on a phone), so every row fits across and only scrolling down is left.
 function layoutProject(glide = true) {
-  const m = folderMetrics(), sz = SIZE(), n = narrow();
-  const maxW = innerWidth - 2 * sideMargin(), gap = n ? 24 : 90, rowGap = n ? 72 : 120;
+  if (listMode()) return;
+  const m = folderMetrics(), sz = SIZE(itemCount(current)), n = narrow();
+  const maxW = innerWidth - 2 * sideMargin(), gap = n ? 24 : sz.web[0] < 400 ? 64 : 90, rowGap = n ? 72 : 120;
   const list = [...childrenOf(current).map((k) => ({ key: 'f:' + k.id, w: m.W, h: m.H })),
     ...protosIn(current).map((p) => { const [w, h] = sz[p.kind]; return { key: p.id, w: p.kind === 'phone' ? w + 12 + 110 : w + 10, h: h + (p.kind === 'phone' ? 12 : 36) + 46 }; })];
   if (!list.length) { b2 = { l: -400, r: 400, t: -200, b: 200, gridW: 800 }; return; }
@@ -398,6 +463,8 @@ function render(focus) {
   document.body.classList.toggle('in-layer', inLayer);
   document.body.classList.toggle('at-home', r.view === 'home');
   askbar.inert = zoomG.inert = inLayer;
+  $('#skip').hidden = inLayer;
+  if (r.view !== 'project') plist.hidden = true;
   // Text left in the bar is stale once the person moves on, unless it is a link and they just opened an empty project.
   if (was.view !== r.view || was.id !== r.id) {
     const keep = r.view === 'project' && pendingAdd() && !protosIn(r.id).length && !childrenOf(r.id).length;
@@ -408,10 +475,10 @@ function render(focus) {
   if (r.view === 'home') { drawProjects(); fitNow(true); }
   if (r.view === 'project') {
     const changed = current !== r.id || was.view === 'home' || was.view === 'archived', sibling = was.view === 'project' && was.id !== r.id;
-    current = r.id; drawProject();
+    current = r.id; if (changed) chooseView(); drawProject();
     if (changed) fitNow(true); else layoutProject(false);
     // Into a child project, or back out to its parent: the same level, so the canvas only fades across.
-    if (sibling && !reduce) w2.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    if (sibling && !reduce()) w2.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   }
   if (r.view === 'proto') { const p = protoOf(r.id); current = p.project; p.openedAt = Date.now(); openProto(p, r.sub); }
   if (r.view === 'archived') drawArchived();
@@ -427,7 +494,7 @@ function thenGo(hash, f) { const here = hash === '#/' ? route.view === 'home' : 
 const heading = () => (route.view === 'proto' ? protoHeading() : $('#crumbs h1'));
 addEventListener('hashchange', () => render(true));
 function openProject(id, fromEl) {
-  if (fromEl && !reduce && level() === 1) { const r = fromEl.getBoundingClientRect(); c1.zoomAt(1.6, r.left + r.width / 2, r.top + r.height / 2, true); }
+  if (fromEl && !reduce() && level() === 1) { const r = fromEl.getBoundingClientRect(); c1.zoomAt(1.6, r.left + r.width / 2, r.top + r.height / 2, true); }
   go(`#/project/${id}`);
 }
 // One level up: a prototype to its project, a child project to its parent, anything else to the projects.
@@ -446,17 +513,43 @@ function ancestry() {
   if (r.view === 'proto') parts.push([pname(pid), `#/project/${pid}`]);
   return { parts, title: r.view === 'project' ? pname(r.id) : protoOf(r.id).title };
 }
-// Wide: the whole trail. Phone: one back pill to the level above, and the title under the top bar.
+// Wide: the trail between the mark and Settings. Levels that do not fit fold into one "…" button, the
+// middle ones first, so the title is the last thing to be cut. Phone: one back pill to the level above,
+// and the title under the top bar. A title that is still cut shows whole in its options menu and its tooltip,
+// and the heading always holds the whole name for screen readers.
+let folded = [];
+const titleCut = () => { const h = $('#crumbs h1'); return !!h && h.scrollWidth > h.clientWidth + 1; };
+function crumbRoom() {
+  const m = $('.mark').getBoundingClientRect(), st = $('.settings').getBoundingClientRect();
+  return Math.max(160, Math.floor(innerWidth - 2 * (Math.max(m.right, innerWidth - st.left) + 16)));
+}
 function drawCrumbs() {
-  const r = route, { parts, title } = ancestry();
+  const r = route, { parts, title } = ancestry(), nav = $('#crumbs');
   const hid = { home: 'hHome', project: 'hProject', proto: 'hProto', archived: 'hArchived' }[r.view];
   const more = r.view === 'project' || r.view === 'proto' ? `<button type="button" class="ib" id="headMore" aria-label="Options for ${esc(title)}" aria-haspopup="menu" aria-expanded="false">${icon('dots')}</button>` : '';
-  let lead = '';
-  if (narrow() && parts.length) { const [t, h] = parts[parts.length - 1]; lead = `<a class="back glass" href="${h}" aria-label="Back to ${esc(t)}">${icon('back')}<span>${esc(t)}</span></a>`; }
-  else if (!narrow()) lead = parts.map(([t, h]) => `<a href="${h}">${esc(t)}</a><span aria-hidden="true">/</span>`).join('');
-  $('#crumbs').innerHTML = lead + `<h1 id="${hid}" tabindex="-1">${esc(title)}</h1>${more}`;
+  const head = `<h1 id="${hid}" tabindex="-1">${esc(title)}</h1>${more}`;
+  folded = [];
+  if (narrow()) {
+    const last = parts[parts.length - 1];
+    nav.style.maxWidth = '';
+    nav.innerHTML = (last ? `<a class="back glass" href="${last[1]}" aria-label="Back to ${esc(last[0])}">${icon('back')}<span>${esc(last[0])}</span></a>` : '') + head;
+  } else {
+    nav.style.maxWidth = crumbRoom() + 'px';
+    const folds = [[], parts.slice(1, -1), parts.slice(1), parts].filter((f, i, all) => i === 0 || (f.length && f.length !== all[i - 1].length));
+    for (const fold of folds) {
+      folded = fold;
+      nav.innerHTML = parts.map((p, i) => (p === fold[0] ? `<button type="button" class="cmore" aria-haspopup="menu" aria-expanded="false" aria-label="Show ${fold.length === 1 ? 'the level' : `${fold.length} levels`} above">…</button><span aria-hidden="true">/</span>` : '')
+        + (fold.includes(p) ? '' : `<a href="${p[1]}">${esc(p[0])}</a><span aria-hidden="true">/</span>`)).join('') + head;
+      if (!titleCut()) break;
+    }
+  }
+  const h = $('#crumbs h1'); if (titleCut()) h.title = title; else h.removeAttribute('title');
 }
+// The whole title, at the top of its options menu, when the heading cuts it.
+const fullTitle = () => (titleCut() ? [{ lbl: $('#crumbs h1').textContent.replace(/ (\S+)$/, '\u00a0$1') }] : []);
 $('#crumbs').addEventListener('click', (e) => {
+  const c = e.target.closest('.cmore');
+  if (c) { if (menuOpenFrom() === c) return closeMenu(); return openMenu(folded.map(([t, h]) => ({ label: t, run: () => go(h) })), c, c, 'Levels above'); }
   const b = e.target.closest('#headMore'); if (!b) return;
   if (menuOpenFrom() === b) return closeMenu();
   if (route.view === 'project') projectMenu(projectOf(route.id), b, b, false); else protoMenu(protoOf(route.id), b, b, false);
@@ -465,10 +558,13 @@ $('#crumbs').addEventListener('click', (e) => {
 // ---------- Menus ----------
 const KEY_HINT = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
 function projectMenu(proj, at, from, onItem) {
+  const here = !onItem && route.view === 'project' && route.id === proj.id && itemCount(proj.id) > 0;
   openMenu([
+    ...(onItem ? [] : fullTitle()),
     ...(onItem ? [{ label: 'Open', icon: 'open', run: () => openProject(proj.id, document.querySelector(`.stage:not(.off) .folder[data-id="${proj.id}"]`)) }] : []),
     { label: 'Rename', icon: 'rename', hint: 'F2', keepFocus: true, run: () => renameProject(proj, onItem ? 'folder' : 'head') },
     ...(onItem ? [] : [{ label: 'Search everything', icon: 'search', hint: KEY_HINT, keepFocus: true, run: () => openPalette(from) }]),
+    ...(here ? [{ sep: true }, { lbl: 'View' }, { label: 'Canvas', checked: !listNow, run: () => setView('canvas') }, { label: 'List', checked: listNow, run: () => setView('list') }] : []),
     { sep: true },
     { label: 'Archive', icon: 'archive', run: () => archive(proj, 'project') },
   ], at, from, `${proj.name} options`);
@@ -476,13 +572,13 @@ function projectMenu(proj, at, from, onItem) {
 // Move to lists every other live project, child projects indented under their parent.
 function protoMenu(p, at, from, onItem) {
   openMenu([
+    ...(onItem ? [] : fullTitle()),
     ...(onItem ? [{ label: 'Open', icon: 'open', run: () => { prepare(p); go(`#/p/${p.id}/live`); } }] : []),
     { label: 'Rename', icon: 'rename', hint: 'F2', keepFocus: true, run: () => renameProto(p, onItem ? 'frame' : 'head') },
     { label: p.starred ? 'Remove the star' : 'Star', icon: 'star', run: () => {
       p.starred = !p.starred; refresh(); toast(p.starred ? `Starred ${p.title}` : `Removed the star from ${p.title}`); if (onItem) focusItem('proto', p.id);
     } },
-    ...(onItem ? [] : [{ label: 'Open source in a new tab', icon: 'external', run: () => toast(`This spike can’t open ${p.source}. The local app opens it in your browser.`) },
-      { label: 'Search everything', icon: 'search', hint: KEY_HINT, keepFocus: true, run: () => openPalette(from) }]),
+    ...(onItem ? [] : [{ label: 'Search everything', icon: 'search', hint: KEY_HINT, keepFocus: true, run: () => openPalette(from) }]),
     { sep: true }, { lbl: 'Move to' },
     ...projectTree().filter(({ p: x }) => x.id !== p.project).map(({ p: x, depth }) => ({ label: x.name, icon: 'folder', indent: depth === 1, aria: depth ? pathName(x.id) : '', run: () => move(p, x.id) })),
     { sep: true },
@@ -497,17 +593,18 @@ function refresh() {
   else render(false);
   drawCrumbs();
 }
+const listRow = (kind, id) => plist.querySelector(`tr[data-kind="${kind}"][data-id="${id}"]`);
 function focusItem(kind, id) {
-  const el = kind === 'project' ? document.querySelector(`.stage:not(.off) .folder[data-id="${id}"] .open`) : w2.querySelector(`.item[data-id="${id}"] .open`);
+  const el = listMode() ? listRow(kind, id)?.querySelector('.lopen') : kind === 'project' ? document.querySelector(`.stage:not(.off) .folder[data-id="${id}"] .open`) : w2.querySelector(`.item[data-id="${id}"] .open`);
   if (el) el.focus(); return !!el;
 }
 function renameProject(proj, where) {
-  const host = where === 'folder' ? document.querySelector(`.stage:not(.off) .folder[data-id="${proj.id}"] h2`) : $('#crumbs h1');
+  const host = where !== 'folder' ? $('#crumbs h1') : listMode() ? listRow('project', proj.id)?.querySelector('.lname') : document.querySelector(`.stage:not(.off) .folder[data-id="${proj.id}"] h2`);
   const back = () => (where === 'folder' ? focusItem('project', proj.id) : $('#crumbs h1').focus());
   renameInline(host, proj.name, (v) => { proj.name = v; reindex(); refresh(); toast(`Renamed to ${v}`); back(); }, back);
 }
 function renameProto(p, where) {
-  const host = where === 'frame' ? w2.querySelector(`.item[data-id="${p.id}"] h2`) : $('#crumbs h1');
+  const host = where !== 'frame' ? $('#crumbs h1') : listMode() ? listRow('proto', p.id)?.querySelector('.lname') : w2.querySelector(`.item[data-id="${p.id}"] h2`);
   const back = () => (where === 'frame' ? focusItem('proto', p.id) : $('#crumbs h1').focus());
   renameInline(host, p.title, (v) => { p.title = v; reindex(); refresh(); toast(`Renamed to ${v}`); back(); }, back);
 }
@@ -545,7 +642,7 @@ function drawArchived() {
   const under = (id) => protos.filter((x) => x.project === id || projectOf(x.project)?.parent === id);
   const rows = [...projects.filter((p) => p.archived && !(p.archivedWith && projectOf(p.archivedWith)?.archived)).map((p) => {
     const kids = projects.filter((c) => c.parent === p.id).length, n = under(p.id).length;
-    return { kind: 'project', item: p, name: p.name, cap: (under(p.id).find((x) => x.cap) || {}).cap, detail: `Project, ${kids ? `${plural(kids, 'project')}, ` : ''}${plural(n, 'prototype')}` };
+    return { kind: 'project', item: p, name: p.name, cap: (under(p.id).find((x) => x.cap) || {}).cap, detail: ['Project', kids ? plural(kids, 'project') : '', plural(n, 'prototype')].filter(Boolean).join(' · ') };
   }),
   ...protos.filter((p) => p.archived).map((p) => ({ kind: 'proto', item: p, name: p.title, cap: p.cap, detail: `Prototype in ${pathName(p.project)}` }))];
   $('#archList').innerHTML = rows.map((r) => `<li data-kind="${r.kind}" data-id="${r.item.id}">${r.cap ? `<img class="sw" src="${r.cap}" alt="">` : '<span class="sw"></span>'}
@@ -596,7 +693,7 @@ function settingsMenu(at, from) {
   const label = () => dot.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
   dot.addEventListener('click', () => {
     const flip = () => { setTheme(isDark() ? 'light' : 'dark'); label(); };
-    if (document.startViewTransition && !reduce) document.startViewTransition(flip); else flip();
+    if (document.startViewTransition && !reduce()) document.startViewTransition(flip); else flip();
   });
   mq.addEventListener('change', label); label();
   new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -623,9 +720,12 @@ function showFind(q) {
     <span style="min-width:0"><span class="t">${esc(h.proto.title)}<span>${esc(pathName(h.proto.project))}${h.kind === 'details' ? '' : ` · ${esc(h.why)}`}</span></span>
     ${h.kind === 'details' ? '' : `<span class="q">${matchedWords(h.passage, h.terms).map(({ w, hit }) => (hit ? `<mark>${esc(w)}</mark>` : esc(w))).join('')}</span>`}</span></button></li>`).join('')}</ol>`);
   if (level() === 2) els.forEach((el) => {
-    const ids = el.classList.contains('folder') ? protosUnder(el.dataset.id).map((p) => p.id) : [el.dataset.id];
-    const hit = hits.some((h) => ids.includes(h.proto.id)); el.classList.toggle('found', hit && !el.classList.contains('folder')); el.classList.toggle('dim', hits.length > 0 && !hit);
+    const isProject = el.classList.contains('folder') || el.dataset.kind === 'project';
+    const ids = isProject ? protosUnder(el.dataset.id).map((p) => p.id) : [el.dataset.id];
+    const hit = hits.some((h) => ids.includes(h.proto.id)); el.classList.toggle('found', hit && !isProject); el.classList.toggle('dim', hits.length > 0 && !hit);
   });
+  // In a list the first match is scrolled into view, above the bar.
+  if (listMode()) plist.querySelector('tr.found')?.scrollIntoView({ block: 'center', behavior: reduce() ? 'auto' : 'smooth' });
 }
 function addProto(c, projectId) {
   const host = c.url.replace(/^https?:\/\//, ''), seg = host.split(/[/?#]/).filter(Boolean).pop() || host;
@@ -645,8 +745,9 @@ const linkName = (url) => url.replace(/^https?:\/\//, '').split(/[/?#]/).filter(
 function emptyState() {
   const show = route.view === 'project' && !protosIn(current).length && !childrenOf(current).length;
   $('#projectEmpty').hidden = !show;
-  document.body.classList.toggle('no-zoom', show);
-  zoomG.inert = show || route.view === 'proto' || route.view === 'archived';
+  // An empty project and a list have nothing to zoom.
+  document.body.classList.toggle('no-zoom', show || listMode());
+  zoomG.inert = show || listMode() || route.view === 'proto' || route.view === 'archived';
   if (!show) return;
   const c = pendingAdd();
   $('#peAdd').hidden = !c;
@@ -717,6 +818,11 @@ if (window.visualViewport) {
   g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
 }
 
+// The skip link moves focus to the find bar without changing the address.
+$('#skip').addEventListener('click', (e) => { e.preventDefault(); askInput.focus(); });
+// The trail is measured to fold it; measure again once the fonts are in.
+document.fonts?.ready.then(() => drawCrumbs());
+
 // A shorter hint fits a phone's bar at 16px.
 const placeholder = () => { askInput.placeholder = narrow() ? 'Find, or paste a link' : 'Find a prototype, or paste a link to add one'; };
 placeholder(); narrowMQ.addEventListener('change', placeholder);
@@ -779,6 +885,6 @@ initPalette({
 });
 
 render(false);
-if (!reduce && route.view === 'home') { document.body.classList.add('intro'); setTimeout(() => document.body.classList.remove('intro'), 900); }
+if (!reduce() && route.view === 'home') { document.body.classList.add('intro'); setTimeout(() => document.body.classList.remove('intro'), 900); }
 window.__app4 = { go, get route() { return route; }, S, projects, protos, c1, c2, normalizeParents, pathName };
 announce('');

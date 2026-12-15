@@ -20,6 +20,8 @@
   :root {
     --ground: #E6E7E9; --dot: rgba(20,22,26,.16); --paper: #FFFFFF; --stage: #F3F4F5; --fill: #EDEEF0; --fill-2: #E2E4E7; --seg: #FFFFFF; --line: #E3E5E8;
     --ink: #18191B; --muted: #5C6066; --on-glass: #4B4F54; --input: #85888D;
+    /* The New project tile: a fill on the ground, one step stronger on hover. */
+    --tile: color-mix(in srgb, var(--paper) 45%, transparent); --tile-hi: color-mix(in srgb, var(--paper) 75%, transparent);
     --frame: #D5D7D9; --sub: #C9CCCF; --frame-edge: rgba(255,255,255,.75); --rim-hi: rgba(255,255,255,.9); --rim-lo: rgba(20,22,26,.07);
     --chrome: rgba(52,54,58,.86); --chrome-hi: rgba(255,255,255,.16); --chrome-ink: #FFFFFF; --chrome-muted: rgba(255,255,255,.84);
     --blue: #007FFF; --pin: #0062CC; --sel: rgba(0,127,255,.16);
@@ -33,6 +35,10 @@
     --ease: cubic-bezier(0.2, 0, 0, 1);
     /* One control height (D-116), and the line the top chrome centres on. */
     --control: 36px; --edge: 24px; --top-c: 38px;
+    /* The page runs under the sensor housing (viewport-fit=cover): side chrome keeps clear of the safe area. */
+    --edge-l: max(var(--edge), env(safe-area-inset-left)); --edge-r: max(var(--edge), env(safe-area-inset-right));
+    /* The zoom group (four 44 buttons in a 52 pill) and the room the find bar leaves beside it. */
+    --zoom-w: 202px; --zoom-room: calc(var(--zoom-w) + 16px);
     color-scheme: light;
   }
   @media (pointer: coarse) { :root { --control: 44px; --top-c: 42px; } }
@@ -40,6 +46,7 @@
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --ground: #151413; --dot: rgba(255,255,255,.09); --paper: #1F1E1C; --stage: #1A1918; --fill: #2E2D2A; --fill-2: #262522; --seg: #3B3935; --line: #2E2D2A;
     --ink: #EDEBE6; --muted: #A29E96; --on-glass: #A29E96; --input: #77736B; --blue: #3D9BFF; --sel: rgba(61,155,255,.28);
+    --tile: var(--fill-2); --tile-hi: var(--fill);
     --frame: #2B2927; --sub: #363431; --frame-edge: rgba(255,255,255,.1); --rim-hi: rgba(255,255,255,.08); --rim-lo: rgba(0,0,0,.28); --chrome: rgba(62,60,56,.82); --chrome-hi: rgba(255,255,255,.12); --chrome-muted: rgba(255,255,255,.8);
     --ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='black' stroke-width='3'/%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%233D9BFF' stroke-width='1.6'/%3E%3C/svg%3E") 12 12;
     --shadow: 0 0 0 1px rgba(255,255,255,.05), 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
@@ -50,6 +57,7 @@
   :root[data-theme="dark"] {
     --ground: #151413; --dot: rgba(255,255,255,.09); --paper: #1F1E1C; --stage: #1A1918; --fill: #2E2D2A; --fill-2: #262522; --seg: #3B3935; --line: #2E2D2A;
     --ink: #EDEBE6; --muted: #A29E96; --on-glass: #A29E96; --input: #77736B; --blue: #3D9BFF; --sel: rgba(61,155,255,.28);
+    --tile: var(--fill-2); --tile-hi: var(--fill);
     --frame: #2B2927; --sub: #363431; --frame-edge: rgba(255,255,255,.1); --rim-hi: rgba(255,255,255,.08); --rim-lo: rgba(0,0,0,.28); --chrome: rgba(62,60,56,.82); --chrome-hi: rgba(255,255,255,.12); --chrome-muted: rgba(255,255,255,.8);
     --ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='black' stroke-width='3'/%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%233D9BFF' stroke-width='1.6'/%3E%3C/svg%3E") 12 12;
     --shadow: 0 0 0 1px rgba(255,255,255,.05), 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
@@ -86,7 +94,7 @@
 
   /* ---------- Fixed chrome: mark left, location centre, Settings right, all on one centre line ---------- */
   .top { position: fixed; z-index: 40; left: 0; right: 0; top: 0; height: 0; }
-  .mark { position: fixed; z-index: 40; left: var(--edge); top: calc(var(--top-c) - 10.5px); display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 18px; line-height: 22px; letter-spacing: -0.02em; }
+  .mark { position: fixed; z-index: 40; left: var(--edge-l); top: calc(var(--top-c) - 10.5px); display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 18px; line-height: 22px; letter-spacing: -0.02em; }
   /* The dot is the theme switch. Hover previews it: rays on dark (light is next), a crescent on light (dark is next). */
   .mark .dot { position: relative; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--blue); cursor: pointer; transition: transform 160ms var(--ease); }
   .mark .dot::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; }
@@ -105,20 +113,25 @@
     :root:not([data-theme]) .mark .dot:hover .rays i { opacity: 1; transform: rotate(var(--a)) translateY(-10px); transition-delay: var(--d); }
   }
   .glass { background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  .settings { position: fixed; z-index: 40; right: var(--edge); top: calc(var(--top-c) - var(--control) / 2 - 4px); }
+  .settings { position: fixed; z-index: 40; right: var(--edge-r); top: calc(var(--top-c) - var(--control) / 2 - 4px); }
   .settings button { height: calc(var(--control) + 8px); padding: 0 16px 0 12px; border-radius: 999px; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
   .settings button[aria-expanded="true"] { color: var(--ink); }
   @media (hover: hover) and (pointer: fine) { .settings button:hover { color: var(--ink); } }
-  .crumbs { position: fixed; z-index: 40; left: 50%; top: calc(var(--top-c) - var(--control) / 2 - 4px); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; max-width: calc(100vw - 420px);
+  .crumbs { position: fixed; z-index: 40; left: 50%; top: calc(var(--top-c) - var(--control) / 2 - 4px); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; max-width: calc(100vw - 2 * (var(--edge-r) + 152px));
     white-space: nowrap; }
   .crumbs a, .crumbs h1 { height: var(--control); padding: 0 12px; border-radius: 9px; font-size: 14px; line-height: var(--control); text-decoration: none; }
   .crumbs a { color: var(--muted); flex: none; }
   .crumbs .back { display: none; }
   @media (hover: hover) and (pointer: fine) { .crumbs a:hover { color: var(--ink); } }
-  .crumbs h1 { margin: 0; font-weight: 500; color: var(--ink); background: var(--paper); box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* One line: the h1 rule's text-wrap would otherwise let a long title wrap out of sight instead of showing its ellipsis. */
+  .crumbs h1 { margin: 0; font-weight: 500; color: var(--ink); background: var(--paper); box-shadow: 0 1px 2px rgba(0,0,0,.06); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .crumbs h1:focus { outline: none; }
   .crumbs h1:focus-visible { outline: 2px solid var(--blue); }
   .crumbs > span { color: var(--muted); padding: 0 2px; }
+  /* Levels that do not fit fold into one button before the title is cut. */
+  .crumbs .cmore { flex: none; height: var(--control); padding: 0 10px; border-radius: 9px; color: var(--muted); font-size: 14px; line-height: var(--control); }
+  .crumbs .cmore[aria-expanded="true"] { background: var(--fill); color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) { .crumbs .cmore:hover { color: var(--ink); } }
   .crumbs .rn { height: 28px; }
 
   /* ---------- Canvas stages ---------- */
@@ -191,15 +204,15 @@
   .rcap .rmeta .vc { flex: none; overflow: visible !important; }
   .rcap .st { position: absolute; right: 2px; top: 120px; color: var(--ink); } .rcap .st svg { width: 14px; height: 14px; fill: currentColor; }
   .folder.newp { display: grid; place-items: center; }
-  .folder.newp .open { display: grid; place-items: center; gap: 6px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--input); color: var(--muted); font-size: 15px; }
+  .folder.newp .open { display: grid; place-items: center; gap: 6px; border-radius: 14px; background: var(--tile); color: var(--muted); font-size: 15px; }
   .folder.newp .open span { display: flex; align-items: center; gap: 8px; }
-  @media (hover: hover) and (pointer: fine) { .folder.newp .open:hover { color: var(--ink); background: color-mix(in srgb, var(--paper) 40%, transparent); } .folder .more:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); } }
+  @media (hover: hover) and (pointer: fine) { .folder.newp .open:hover { color: var(--ink); background: var(--tile-hi); } .folder .more:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); } }
 
   /* Level 2: one project's prototypes (and a parent's child projects) */
   .item { position: absolute; left: 0; top: 0; transform: translate(var(--x), var(--y)); }
   .item.glide { transition: transform 360ms var(--ease), opacity 240ms var(--ease); }
   .item.lifted { z-index: 10; }
-  .item.dim { opacity: .3; }
+  .item.dim .frame, .item.dim .sheet-v { opacity: .4; }
   .item.gone { opacity: 0; pointer-events: none; }
   /* Opaque on purpose: frames sit on a flat ground, so a backdrop blur would show nothing and cost a layer each. */
   .frame { position: relative; padding: 5px; border-radius: 14px; background: var(--frame);
@@ -230,7 +243,7 @@
   .phone .more { right: -126px; }
 
   /* Drop targets while dragging a prototype with a mouse: the other projects */
-  .dock { position: fixed; z-index: 32; left: 50%; bottom: 100px; transform: translate(-50%, 8px); display: flex; gap: 8px; padding: 6px; border-radius: 14px; opacity: 0; pointer-events: none;
+  .dock { position: fixed; z-index: 32; left: 50%; bottom: 100px; transform: translate(-50%, 8px); display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - var(--edge-l) - var(--edge-r)); gap: 8px; padding: 6px; border-radius: 14px; opacity: 0; pointer-events: none;
     transition: opacity 200ms var(--ease), transform 240ms var(--ease); }
   .dock.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   .dock .t { height: 40px; padding: 0 16px; border-radius: 11px; display: flex; align-items: center; font-size: 14px; white-space: nowrap; }
@@ -246,10 +259,14 @@
   .zoomgrp svg.i { width: 20px; height: 20px; }
   .zoomgrp .zlvl { width: 56px; font: 400 13px/20px var(--mono); font-variant-numeric: tabular-nums; color: var(--chrome-ink); }
   @media (hover: hover) and (pointer: fine) { .zoomgrp button:hover { color: var(--chrome-ink); background: var(--chrome-hi); } }
-  .zoom { right: var(--edge); bottom: 24px; }
-  .ask { left: 50%; bottom: 24px; transform: translateX(-50%); width: min(640px, calc(100vw - 420px)); min-width: 300px; border-radius: 14px; padding: 4px 4px 4px 16px; transition: opacity 240ms var(--ease); }
+  .zoom { right: var(--edge-r); bottom: 24px; }
+  /* Centred while there is room on both sides of it for the zoom group; narrower than that it sits to the zoom group's left. */
+  .ask { left: 50%; bottom: 24px; transform: translateX(-50%); width: min(640px, calc(100vw - 2 * (max(var(--edge-l), var(--edge-r)) + var(--zoom-room)))); border-radius: 14px; padding: 4px 4px 4px 16px; transition: opacity 240ms var(--ease); }
+  @media (min-width: 700px) and (max-width: 939px) { .ask { left: var(--edge-l); right: calc(var(--edge-r) + var(--zoom-room)); width: auto; max-width: 640px; transform: none; } }
+  /* No zoom group under a coarse pointer: the bar centres in the whole width. */
+  @media (min-width: 700px) and (pointer: coarse) { .ask { left: 50%; right: auto; width: min(640px, calc(100vw - var(--edge-l) - var(--edge-r))); max-width: none; transform: translateX(-50%); } }
   .ask form { display: flex; align-items: center; gap: 10px; height: 44px; margin: 0; }
-  .ask input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: 400 15px/22px var(--sans); color: var(--chrome-ink); }
+  .ask input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; font: 400 15px/22px var(--sans); color: var(--chrome-ink); }
   .ask input::placeholder { color: var(--chrome-muted); opacity: 1; }
   .ask kbd { font: 400 13px/20px var(--mono); color: var(--chrome-ink); padding: 0 6px; border-radius: 9px; background: var(--chrome-hi); }
   .ask .send { width: var(--control); height: var(--control); border-radius: 999px; display: grid; place-items: center; background: var(--chrome-hi); color: var(--chrome-ink); margin-right: calc((44px - var(--control)) / 2); }
@@ -277,7 +294,7 @@
   @media (pointer: coarse) { .zoomgrp { display: none !important; } }
 
   /* ---------- Layers over the canvas: a prototype, and Archived ---------- */
-  .layer { position: fixed; z-index: 20; left: 8px; right: 8px; top: calc(var(--top-c) + var(--control) / 2 + 12px); bottom: 8px; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden;
+  .layer { position: fixed; z-index: 20; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); top: calc(var(--top-c) + var(--control) / 2 + 12px); bottom: 8px; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden;
     transition: opacity 320ms var(--ease), transform 400ms var(--ease); }
   .layer.off { opacity: 0; transform: scale(.98); pointer-events: none; }
   .layer.off.in { transform: scale(1.03); }
@@ -302,7 +319,12 @@
   .sub.enter { animation: view-in 200ms var(--ease) both; }
   @keyframes view-in { from { opacity: 0; transform: translateY(4px); } }
   /* Live, History and Screens is a segmented control: a track of 11, thumbs of 9 (squared under D-137). */
-  .pillbar { flex: none; height: 64px; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--line); }
+  .pillbar { position: relative; flex: none; height: 64px; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--line); }
+  /* Notes can be put away on a wide screen, so the prototype takes the whole panel. Closed by default below 1100px. */
+  .ntoggle { position: absolute; left: 12px; top: 50%; margin-top: calc(var(--control) / -2); }
+  .ntoggle .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ntoggle[aria-expanded="true"] .n { color: var(--ink); }
+  @media (min-width: 700px) { #pLive.nonotes { grid-template-columns: 1fr; } #pLive.nonotes .notes { display: none; } }
   .pill { display: flex; gap: 2px; padding: 4px; border-radius: 11px; background: var(--fill); }
   .pill button { height: var(--control); padding: 0 16px; border-radius: 9px; color: var(--muted); font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .pill button .n { font-variant-numeric: tabular-nums; }
@@ -310,6 +332,7 @@
   @media (hover: hover) and (pointer: fine) { .pill button:not([aria-pressed="true"]):hover { color: var(--ink); } }
 
   #pLive { display: grid; grid-template-columns: 312px 1fr; }
+  @media (min-width: 700px) and (max-width: 1099px) { #pLive { grid-template-columns: 280px 1fr; } }
   .notes { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--paper); }
   .ngrab { display: none; }
   .notes .nh { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px 20px; }
@@ -347,12 +370,16 @@
   .wbar .vpill .vd { color: var(--muted); }
   .wbar .vpill[aria-expanded="true"] { background: var(--fill-2); }
   @media (hover: hover) and (pointer: fine) { .wbar .vpill:hover { background: var(--fill-2); } }
-  .wbar .branch { margin-left: auto; font: 400 13px/20px var(--mono); color: var(--muted); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
-  /* Device: a segmented control, a 32 track in the 44 bar; the thumb glides. */
+  .wbar .branch { margin-left: auto; font: 400 13px/20px var(--mono); color: var(--muted); padding: 0 6px; white-space: nowrap; overflow: hidden; user-select: text; }
+  /* A branch name is shown whole or not at all; the version menu always lists it. */
+  .wbar .branch.cut { visibility: hidden; }
+  /* Device: a segmented control as tall as the other controls in the bar; the thumb glides. */
   .dseg { position: relative; display: flex; flex: none; padding: 2px; border-radius: 11px; background: var(--fill); }
-  .dseg button { position: relative; z-index: 1; width: 32px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
+  .dseg button { position: relative; z-index: 1; width: var(--control); height: calc(var(--control) - 4px); border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
+  /* Under a finger each button is 44 wide and its hit area 44 tall. */
+  .dseg button::after { content: ""; position: absolute; left: 0; right: 0; top: -2px; bottom: -2px; }
   .dseg button[aria-pressed="true"] { color: var(--ink); }
-  .dseg .dthumb { position: absolute; left: 2px; top: 2px; width: 32px; height: 28px; border-radius: 9px; background: var(--seg); box-shadow: 0 1px 2px rgba(0,0,0,.1); transform: translateX(var(--dx, 0px)); transition: transform 240ms var(--ease); }
+  .dseg .dthumb { position: absolute; left: 2px; top: 2px; width: var(--control); height: calc(var(--control) - 4px); border-radius: 9px; background: var(--seg); box-shadow: 0 1px 2px rgba(0,0,0,.1); transform: translateX(var(--dx, 0px)); transition: transform 240ms var(--ease); }
   @media (hover: hover) and (pointer: fine) { .dseg button:not([aria-pressed="true"]):hover { color: var(--ink); } }
   .wview { position: relative; overflow: hidden; background: var(--fill); }
   .wview > img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -441,7 +468,7 @@
   .wlabel.on { color: var(--ink); background: var(--paper); }
 
   /* ---------- Floating surfaces ---------- */
-  .menu { position: fixed; z-index: 60; min-width: 216px; max-width: 300px; padding: 5px; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: var(--float);
+  .menu { position: fixed; z-index: 60; min-width: 216px; max-width: 300px; max-height: calc(100svh - 24px); overflow: auto; overscroll-behavior: contain; padding: 5px; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: var(--float);
     opacity: 0; transform: scale(.97); filter: blur(4px); transform-origin: var(--ox, 0) var(--oy, 0); pointer-events: none; transition: opacity 150ms var(--ease), transform 180ms var(--ease), filter 150ms var(--ease); }
   .menu.show { opacity: 1; transform: none; filter: none; pointer-events: auto; }
   .menu [role^="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: 9px; font-size: 14px; text-align: left; white-space: nowrap; }
@@ -547,6 +574,39 @@
   @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
   .intro .folder > * { animation: arrive 400ms var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
 
+  /* ---------- Skip to the find bar: the first stop for a keyboard, shown only when focused ---------- */
+  .skip { position: fixed; z-index: 90; left: var(--edge-l); top: calc(var(--top-c) - var(--control) / 2); height: var(--control); padding: 0 16px; border-radius: 999px; display: inline-flex; align-items: center; background: var(--paper); color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: var(--float);
+    opacity: 0; pointer-events: none; }
+  .skip:focus-visible { opacity: 1; pointer-events: auto; }
+
+  /* ---------- A big project as a list: past 12 prototypes, or when chosen in the project's options ---------- */
+  .plv { position: fixed; z-index: 26; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); top: calc(var(--top-c) + var(--control) / 2 + 12px); bottom: 8px;
+    border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; animation: view-in 200ms var(--ease) both; }
+  .plv table { width: 100%; max-width: 1040px; margin: 0 auto; padding: 8px 16px 112px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 14px; line-height: 20px; }
+  .plv th { position: sticky; top: 0; z-index: 1; height: 44px; padding: 0 12px; background: var(--paper); text-align: left; font-weight: 400; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .plv td { height: 64px; padding: 0 12px; border-bottom: 1px solid var(--line); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .plv .c-thumb { width: 96px; padding-right: 0; }
+  .plv .c-n { width: 104px; } .plv .c-notes { width: 88px; } .plv .c-up { width: 128px; } .plv .c-more { width: 52px; padding: 0 8px 0 0; text-align: right; }
+  .plv .lthumb { display: block; width: 72px; height: 45px; border-radius: 9px; object-fit: cover; object-position: top; background: var(--fill); box-shadow: 0 0 0 1px var(--line); transition: opacity 200ms var(--ease); }
+  .plv .lthumb.dir { display: grid; place-items: center; color: var(--muted); }
+  .plv tbody tr { cursor: pointer; transition: opacity 240ms var(--ease); }
+  .plv .lname { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .plv .lopen { min-width: 0; max-width: 100%; height: var(--control); padding: 0 6px; margin: 0 -6px; border-radius: 9px; text-align: left; color: var(--ink); font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plv .lopen:active { transform: none; }
+  .plv .lname .st { flex: none; display: grid; color: var(--ink); } .plv .lname .st svg { width: 14px; height: 14px; fill: currentColor; }
+  .plv .lmeta { display: none; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+  .plv .lmeta.always { display: block; }
+  .plv tr.found td, .plv tr.fresh td { background: var(--sel); }
+  .plv tr.dim .lthumb { opacity: .4; }
+  .plv tr.gone { opacity: 0; pointer-events: none; }
+  @media (hover: hover) and (pointer: fine) { .plv tbody tr:hover td { background: var(--fill-2); } .plv tbody tr.found:hover td { background: var(--sel); } }
+  /* Narrower than 760px the counts move under the name. */
+  @media (max-width: 759px) {
+    .plv .c-n, .plv .c-notes, .plv .c-up, .plv td.c-n, .plv td.c-notes, .plv td.c-up { display: none; }
+    .plv .lmeta { display: block; }
+    .plv .lcell { display: grid; }
+  }
+
   /* ---------- Phone: below 700px wide ---------- */
   @media (max-width: 699px) {
     .mark > span { display: none; }
@@ -562,7 +622,7 @@
     body.in-layer .crumbs { top: calc(env(safe-area-inset-top) + 22px); }
     body.in-layer .crumbs #headMore { right: 0; }
     .zoom { display: none; }
-    .ask { left: var(--edge); right: var(--edge); width: auto; min-width: 0; transform: none; bottom: calc(12px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
+    .ask { left: var(--edge-l); right: var(--edge-r); width: auto; max-width: none; transform: none; bottom: calc(12px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
     .results { max-height: 60svh; }
     .results li button { grid-template-columns: 56px 1fr; min-height: 64px; }
     .results .sw { width: 56px; height: 36px; }
@@ -589,15 +649,17 @@
     .pill { flex: 1; }
     .pill button { flex: 1; padding: 0 8px; }
     #pLive { display: block; }
+    /* The part of the notes sheet below its peek stays inside the panel, so Live, History and Screens show under it. */
+    .pbody { overflow: hidden; }
     .stagearea { position: absolute; inset: 0; justify-content: flex-start; padding: 0 0 104px; }
     .older { flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 16px; }
     .win { border-radius: 0; box-shadow: none; }
     .wbar { border-top: 1px solid var(--line); }
-    .dseg { display: none; }
+    .dseg, .ntoggle { display: none; }
     /* Notes are a bottom sheet with three heights: a peek, half, and nearly all of it. */
     .notes { position: absolute; z-index: 9; left: 0; right: 0; bottom: 0; border-right: 0; border-radius: 14px 14px 0 0; box-shadow: var(--float); transition: transform 320ms var(--ease); }
     .notes.dragging { transition: none; }
-    .ngrab { display: block; flex: none; position: relative; height: 22px; width: 100%; border-radius: 14px 14px 0 0; touch-action: none; }
+    .ngrab { display: block; flex: none; position: relative; height: 44px; width: 100%; border-radius: 14px 14px 0 0; touch-action: none; }
     .ngrab::before { content: ""; position: absolute; left: 50%; top: 8px; width: 36px; height: 5px; margin-left: -18px; border-radius: 999px; background: var(--input); }
     .notes .nh { padding: 0 16px 8px 20px; touch-action: none; }
     .addnote { border-top: 0; padding-top: 0; }
@@ -609,6 +671,9 @@
     .scrub { grid-column: 1; }
     .szoom { display: none; }
     .canvas-empty { top: 46%; }
+    .plv { left: 0; right: 0; bottom: 0; top: calc(var(--top-c) + 68px); border-radius: 14px 14px 0 0; }
+    .plv table { padding: 0 8px calc(88px + env(safe-area-inset-bottom)); }
+    .plv .c-thumb { width: 80px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -618,7 +683,7 @@
     .stage.off.in, .stage.off.out, .layer.off, .layer.off.in { transform: none; }
     button:active, .folder:has(.open:active), .rcard:has(.open:active) { transform: none; scale: none; }
     .intro .folder > * { animation-name: fade-in; }
-    .sub.enter, .toast, .pin.new, .composer, .placehint { animation-name: fade-in; }
+    .sub.enter, .toast, .pin.new, .composer, .placehint, .plv { animation-name: fade-in; }
     @keyframes fade-in { from { opacity: 0; } }
     .menu, .results { transform: none !important; filter: none !important; transition-property: opacity; }
     .toast.leaving { transform: none; }
@@ -628,6 +693,7 @@
   @media (max-width: 699px) { .settings { top: calc(var(--top-c) - 22px); } .settings button { width: 44px; height: 44px; padding: 0; justify-content: center; }
     .settings button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 </style>
+<a class="skip" href="#ask" id="skip">Skip to the find bar</a>
 <header class="top">
   <div class="mark"><button type="button" class="dot" id="themeDot" aria-label="Switch to dark mode"><span class="rays" aria-hidden="true"><i style="--a:0deg;--d:0ms"></i><i style="--a:45deg;--d:18ms"></i><i style="--a:90deg;--d:36ms"></i><i style="--a:135deg;--d:54ms"></i><i style="--a:180deg;--d:72ms"></i><i style="--a:225deg;--d:90ms"></i><i style="--a:270deg;--d:108ms"></i><i style="--a:315deg;--d:126ms"></i></span><span class="shade" aria-hidden="true"></span></button><span>Canon</span></div>
   <div class="settings"><button type="button" class="glass" id="settings" aria-haspopup="menu" aria-expanded="false"></button></div>
@@ -638,6 +704,7 @@
 
   <div class="stage" id="lvl1"><div class="world" id="w1"></div></div>
   <div class="stage off" id="lvl2" inert><div class="world" id="w2"></div></div>
+  <section class="plv" id="plist" aria-labelledby="plistH" hidden></section>
   <div class="canvas-empty" id="projectEmpty" hidden><h2 id="peH">No prototypes yet</h2><p id="peP">Paste a link in the bar below, or drop a zip anywhere on this page.</p><button type="button" class="btn" id="peAdd" hidden>Add</button></div>
 
   <section class="layer off" id="vProto" aria-labelledby="hProto" inert>
@@ -687,7 +754,7 @@
         <div class="chrome zoomgrp szoom" id="szoom" role="group" aria-label="Zoom the map"><button type="button" id="zout" aria-label="Zoom out" aria-keyshortcuts="Meta+- Control+-"></button><button type="button" class="zlvl" id="zlvl" aria-keyshortcuts="Meta+0 Control+0">100%</button><button type="button" id="zin" aria-label="Zoom in" aria-keyshortcuts="Meta+= Control+="></button><button type="button" id="zfit" aria-label="Fit all screens" aria-keyshortcuts="Shift+1"></button></div>
       </div>
     </div>
-    <div class="pillbar"><div class="pill" role="group" aria-label="View">
+    <div class="pillbar"><button type="button" class="ghost ntoggle" id="notesToggle" aria-controls="notes" aria-expanded="true"></button><div class="pill" role="group" aria-label="View">
       <button type="button" data-v="live" aria-pressed="true">Live</button>
       <button type="button" data-v="history" aria-pressed="false">History <span class="n" id="nVersions"></span></button>
       <button type="button" data-v="screens" aria-pressed="false">Screens <span class="n" id="nScreens"></span></button>
@@ -715,5 +782,5 @@
 </main>
 <div class="edge top" aria-hidden="true"></div><div class="edge bottom" aria-hidden="true"></div>
 <script>try { document.body.classList.add("lvl-projects", "at-home"); } catch (e) {}</script>
-<script type="importmap">{"imports":{"./spatial-data.js":"./spatial-data.js?v=2","./spatial-rag.js":"./spatial-rag.js?v=2","./app4-store.js":"./app4-store.js?v=2","./app4-ui.js":"./app4-ui.js?v=3","./app4-proto.js":"./app4-proto.js?v=3","./app4-palette.js":"./app4-palette.js?v=1","./app4-main.js":"./app4-main.js?v=4"}}</script>
-<script type="module" src="app4-main.js?v=4"></script>
+<script type="importmap">{"imports":{"./spatial-data.js":"./spatial-data.js?v=3","./spatial-rag.js":"./spatial-rag.js?v=3","./app4-store.js":"./app4-store.js?v=3","./app4-ui.js":"./app4-ui.js?v=4","./app4-proto.js":"./app4-proto.js?v=4","./app4-palette.js":"./app4-palette.js?v=2","./app4-main.js":"./app4-main.js?v=5"}}</script>
+<script type="module" src="app4-main.js?v=5"></script>

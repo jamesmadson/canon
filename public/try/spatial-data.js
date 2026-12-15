@@ -84,3 +84,31 @@ export const protos = [
     links: [], flows: [], notes: [],
   },
 ];
+
+// ---------------- A stress test for a big project ----------------
+// Open /try/?many=35 to add 35 more made-up prototypes to Fieldwork / Web app (up to 200), to see how
+// the project view, Fit, Cmd K and the Move to menu hold up with a lot in one place. Without the flag the
+// sample stays as it is. The captures are reused from the prototypes above.
+const EXTRA_NAMES = ['Onboarding', 'Invite teammates', 'Billing history', 'Study list', 'New study', 'Participant profile', 'Session notes', 'Consent form',
+  'Calendar', 'Recruit screener', 'Insights board', 'Tag manager', 'Export report', 'Empty states', 'Sign in', 'Password reset', 'Team settings',
+  'Notifications', 'Audit log', 'Integrations', 'API keys', 'Upgrade prompt', 'Usage limits', 'Search filters', 'Saved views', 'Activity feed',
+  'File upload', 'Video player', 'Transcript editor', 'Highlight reel', 'Share dialog', 'Comments panel', 'Keyboard shortcuts', 'Help centre',
+  'Status page', 'Mobile nav', 'Dark mode toggle', 'Command menu', 'Data table', 'Date picker'];
+const EXTRA_CAPS = ['checkout-a', 'dashboard', 'pricing', 'search-v1', 'settings', 'tour', 'checkout-b', 'search-v2', 'checkout-c'];
+const EXTRA_PEOPLE = [['MC', 'Maya'], ['SO', 'Sam'], ['PR', 'Priya']];
+const EXTRA_WHEN = ['today', 'yesterday', '2 days ago', 'last week'];
+export function manyProtos(n, project = 'fw-web') {
+  const count = Math.max(0, Math.min(200, Math.floor(Number(n) || 0)));
+  return Array.from({ length: count }, (_, i) => {
+    const base = EXTRA_NAMES[i % EXTRA_NAMES.length], round = Math.floor(i / EXTRA_NAMES.length);
+    const title = round ? `${base} ${round + 1}` : base, slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const cap = C(EXTRA_CAPS[i % EXTRA_CAPS.length]), [who, name] = EXTRA_PEOPLE[i % 3];
+    return {
+      id: `extra-${i + 1}`, title, project, kind: 'web', source: 'localhost:5173', branch: `prototype-${slug}`, size: [1280, 800],
+      versions: 1 + (i % 3), age: i % 4, starred: i % 11 === 4, cap,
+      screens: [{ id: 'main', title, text: `${title}, a made-up screen for the stress test.`, cap, col: 0, row: 0 }],
+      links: [], flows: [],
+      notes: i % 4 === 1 ? [note('main', who, name, EXTRA_WHEN[i % EXTRA_WHEN.length], `A note on ${title}.`, [40, 40])] : [],
+    };
+  });
+}
