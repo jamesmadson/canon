@@ -1045,6 +1045,9 @@ button.ver-chip:hover { color: var(--text); }
   .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-pop .seg button:active { transform: none; }
   .find, .ni, .ibtn, .util, .add, .st, .th, .first-drop, .bar .seg button { transition: none; }
   .find:active, .ibtn:active, .util:active, .add:active, .st:active, .first-drop:active, .bar .seg button:active { transform: none; }
+  .rcard, .folder, .sheet, .fnew { transition: none; }
+  .rcard:has(.ropen:active), .folder:has(.fopen:active), .fnew:active { transform: none; }
+  .rcard.arriving { animation: fade-in 300ms var(--ease) both; }
 }
 
 /* Project view: stars, tags and a list that matches Home. Blue stays the mark on a picked card. */
@@ -1381,3 +1384,129 @@ button.ver-chip:hover { color: var(--text); }
 /* Icon-only buttons: no padding and no optical nudge, so the glyph sits at the exact centre of its circle. */
 :is(.ibtn, .st, .more, .btn.icon) { padding: 0; }
 :is(.ibtn, .st, .more, .btn.icon) > svg { margin: 0; flex: none; }
+
+/* ── Home as folders ───────────────────────────────────────────────────────
+   A dotted ground like a board's, a Recent row, then a folder per project with
+   its newest prototypes peeking out. Folder parts map onto the app's tokens:
+   the back one step down from the front, which is the working panel's white. */
+.body.dotted {
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.3px);
+  background-size: 22px 22px; background-attachment: local;
+}
+.fhome {
+  --f-back: var(--hover); --f-front: var(--ground); --f-sheet: var(--ground); --f-new: var(--raised); --f-new-hover: var(--hover);
+  --stack-h: 148px; --f-min: 248px; --sheet-in: 20px;
+  display: flex; flex-direction: column; gap: 36px; padding: 28px 40px 48px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fhome { --f-back: var(--panel); --f-front: var(--raised); --f-sheet: var(--ground); --f-new: var(--panel); --f-new-hover: var(--raised); }
+}
+:root[data-theme="dark"] .fhome { --f-back: var(--panel); --f-front: var(--raised); --f-sheet: var(--ground); --f-new: var(--panel); --f-new-hover: var(--raised); }
+.fhome.dense { --stack-h: 104px; --f-min: 196px; --sheet-in: 16px; }
+@container (max-width: 640px) { .fhome { padding: 20px 24px 40px; gap: 28px; --f-min: 216px; } .fhome.dense { --f-min: 180px; } }
+
+.fhead { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0 0 10px; }
+.fhead h2 { margin: 0 auto 0 0; font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; font-weight: 500; color: var(--soft); }
+.fempty { margin: 0 0 16px; color: var(--soft); text-wrap: pretty; max-width: 52ch; }
+
+/* Recent: one row that scrolls sideways. Buttons and an edge fade show there is more. */
+.rscroll { display: inline-flex; gap: 4px; }
+.rscroll .ibtn { margin: 0; }
+.rscroll .ibtn[disabled] { opacity: .35; cursor: default; }
+.rscroll .fwd svg { transform: scaleX(-1); }
+.rrow {
+  list-style: none; display: flex; gap: 24px; margin: -6px; padding: 6px 6px 10px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 6px;
+  scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+}
+.rrow[data-start="false"][data-end="true"] { mask-image: linear-gradient(to right, transparent, #000 48px); }
+.rrow[data-start="true"][data-end="false"] { mask-image: linear-gradient(to left, transparent, #000 48px); }
+.rrow[data-start="false"][data-end="false"] { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.rcard { position: relative; flex: none; width: 192px; scroll-snap-align: start; transition: transform 120ms var(--ease); }
+.rcard .rshot { display: block; border-radius: var(--r-md); box-shadow: 0 1px 2px var(--shadow), 0 6px 18px var(--shadow); }
+.rcard .rshot .th.big { box-shadow: none; }
+.rcap { display: grid; gap: 2px; margin: 10px 2px 0; padding-right: 30px; }
+/* Names wrap rather than cut off, so the whole name is always there to read. */
+.rcap b { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: var(--ls-text); overflow-wrap: anywhere; text-wrap: pretty; }
+.rcap small { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--soft); overflow-wrap: anywhere; text-wrap: pretty; }
+.ropen { position: absolute; inset: -4px; z-index: 1; border: 0; border-radius: var(--r-lg); background: none; }
+.ropen:focus-visible { outline-offset: 0; }
+.rcard:has(.ropen:active) { transform: scale(0.97); }
+.rcard .st { position: absolute; z-index: 2; right: -4px; top: calc(120px + 4px); opacity: 0; }
+.rcard .st.on, .rcard .st:focus-visible, .rcard:focus-within .st { opacity: 1; }
+.rcard.arriving { animation: appear 300ms var(--ease) both; }
+
+/* Folders: a grid that keeps each folder readable however many there are. */
+.fgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--f-min), 100%), 1fr)); gap: 32px 28px; }
+.fhome.dense .fgrid { gap: 24px 20px; }
+.folder { position: relative; display: flex; flex-direction: column; transition: transform 120ms var(--ease); }
+.folder:has(.fmenu.open) { z-index: 5; }
+.fback { position: absolute; inset: 0; border-radius: var(--r-lg); background: var(--f-back); }
+/* The well takes any spare height in a row, so the sheets always sit on the front's top edge. */
+.fwell { position: relative; flex: 1; min-height: var(--stack-h); pointer-events: none; }
+.sheet {
+  position: absolute; left: var(--sheet-in); right: var(--sheet-in); bottom: -48px; height: calc(var(--stack-h) + 32px); overflow: hidden;
+  border-radius: var(--r-md); background: var(--f-sheet); box-shadow: 0 1px 2px var(--shadow), 0 8px 20px var(--shadow);
+  transition: transform 320ms var(--ease);
+}
+.sheet .th.big { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.sheet.s3 { transform: translate(-5px, 10px) rotate(-2.5deg); }
+.sheet.s2 { transform: translate(7px, 5px) rotate(2deg); }
+.sheet.s1 { transform: translateY(-2px); }
+/* The front and its tab read as one surface: a tab, a concave corner into the top edge, then the front. */
+.ffront {
+  position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; flex: none;
+  min-height: 92px; padding: 18px 56px 16px 20px; border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg); background: var(--f-front);
+  filter: drop-shadow(0 -1px 0 var(--line)) drop-shadow(0 6px 14px var(--shadow));
+}
+.ffront::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 96px; height: 16px; border-radius: 11px 11px 0 0; background: var(--f-front); }
+.ffront::after { content: ""; position: absolute; left: 96px; bottom: 100%; width: 11px; height: 11px; background: radial-gradient(circle at 100% 0, transparent 10.5px, var(--f-front) 11px); }
+.ffront h3 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: var(--ls-title); overflow-wrap: anywhere; text-wrap: balance; }
+.fmeta { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--soft); text-wrap: pretty; }
+.fhome.dense .ffront { min-height: 76px; padding: 14px 48px 12px 16px; }
+.fhome.dense .ffront h3 { font-size: 15px; line-height: 22px; letter-spacing: var(--ls-text); }
+.fopen { position: absolute; inset: 0; z-index: 2; border-radius: var(--r-lg); }
+.fopen:focus-visible { outline-offset: 4px; }
+.folder:has(.fopen:active) { transform: scale(0.97); }
+.fmenu { position: absolute; z-index: 3; right: 12px; bottom: 12px; }
+.fhome.dense .fmenu { right: 8px; bottom: 8px; }
+.fmenu .more { color: var(--text); }
+.fmenu .menu { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; min-width: 180px; }
+
+/* New project: a quiet filled tile, the same size as a folder. */
+.folder.newp { padding: 0; min-height: calc(var(--stack-h) + 92px); }
+.fhome.dense .folder.newp { min-height: calc(var(--stack-h) + 76px); }
+.fnew {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: var(--r-lg);
+  background: var(--f-new); color: var(--soft); font-size: var(--fs-base); line-height: var(--lh-base); transition: transform 120ms var(--ease);
+}
+.fnew svg { flex: none; }
+.fnew:active { transform: scale(0.97); }
+
+@media (hover: hover) and (pointer: fine) {
+  .rcard:hover .st { opacity: 1; }
+  .fnew:hover { background: var(--f-new-hover); color: var(--text); }
+}
+/* Hovering a folder, or reaching it by keyboard, fans its stack out. Reduced motion keeps the stack still. */
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    .folder:hover .sheet.s3 { transform: translate(-22px, -18px) rotate(-6deg); }
+    .folder:hover .sheet.s2 { transform: translate(24px, -24px) rotate(5deg); }
+    .folder:hover .sheet.s1 { transform: translateY(-30px); }
+  }
+  .folder:has(.fopen:focus-visible) .sheet.s3 { transform: translate(-22px, -18px) rotate(-6deg); }
+  .folder:has(.fopen:focus-visible) .sheet.s2 { transform: translate(24px, -24px) rotate(5deg); }
+  .folder:has(.fopen:focus-visible) .sheet.s1 { transform: translateY(-30px); }
+}
+
+/* A narrow panel drops the count beside the title (the sidebar shows it too) so the controls keep one line. */
+@media (max-width: 1100px) { .bar h1 small { display: none; } }
+.bar .add { white-space: nowrap; }
+@media (pointer: coarse) {
+  .rscroll .ibtn, .fmenu .more, .rcard .st { width: 44px; height: 44px; }
+  .rcard .st { opacity: 1; top: calc(120px - 2px); right: -10px; }
+  .rcap { padding-right: 36px; }
+  .fmenu { right: 6px; bottom: 6px; }
+  .bar .seg button { height: 44px; }
+}
