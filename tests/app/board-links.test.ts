@@ -25,6 +25,8 @@ const spot = (id: string, boardId: string, frameId: string, x = 0, y = 0) => ({ 
 beforeEach(async () => {
   resetLive();
   localStorage.clear();
+  // These cases are about the list; Home opens as folders unless a person chose otherwise.
+  localStorage.setItem('canon-home-view', 'list');
   db.lists = {
     projects: [project('one', 'Alpha', 3), project('many', 'Beta', 2), project('none', 'Gamma', 1)],
     boards: [board('a1', 'one', 'Flows'), board('m1', 'many', 'Round one', 5), board('m2', 'many', 'Round two', 4)],
@@ -82,16 +84,6 @@ describe('Open board on Home', () => {
     await settle();
     expect(box.querySelector('.canvas')).toBeNull();
     expect(box.querySelector('[data-project]')).toBeTruthy();
-  });
-
-  it('shows on the shelf too, beside Open project', async () => {
-    localStorage.setItem('canon-home-view', 'shelf');
-    const box = await mount(App, {});
-    await settle();
-    const head = box.querySelector<HTMLElement>('.srow[aria-label="Alpha"] .shead')!;
-    expect(Array.from(head.querySelectorAll('a')).map((a) => a.textContent?.trim())).toEqual(['Open board Alpha', 'Open project Alpha']);
-    expect(box.querySelector('.srow[aria-label="Gamma"] .quiet-link')).toBeNull();
-    expect(box.querySelector('.srow[aria-label="Beta"] button.quiet-link')).toBeTruthy();
   });
 
   it('leaves the Boards tab in the project view', async () => {

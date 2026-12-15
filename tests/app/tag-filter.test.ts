@@ -200,6 +200,8 @@ describe('the filter through the app', () => {
   beforeEach(async () => {
     layoutOf(900);
     db.writes = [];
+    // The filter is read through the list's rows; Home opens as folders unless a person chose otherwise.
+    localStorage.setItem('canon-home-view', 'list');
     const tagged = (id: string, tags: string[]) => frame({ id, name: `Proto ${id}`, tags, createdAt: 1, updatedAt: 1 });
     db.lists = {
       projects: [project('p1', 'Pricing')], boards: [], placements: [], notes: [],

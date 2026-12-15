@@ -1,4 +1,4 @@
-/** Home: every project with its latest prototypes, as a list or a shelf. A first run shows only the agent setup line and a drop target. */
+/** Home: every project with its latest prototypes, as folders, a list or a shelf. A first run shows only the agent setup line and a drop target. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import { groupsFromDrop } from './intake';
@@ -11,17 +11,20 @@ import { isMac } from './palette';
 import { record } from './lib/tester';
 import { AddMenu, BoardLinks, ProtoRow, ShelfCard } from './parts';
 import { TagBar } from './tagbar';
+import { FolderHome } from './folders';
 import { useHomeProbe } from './live';
 import { addGroups, html, Icon, runWay, useStore, type Way } from './shared';
 import type { Project } from './db';
 
-export type HomeView = 'list' | 'shelf';
+/** The layouts HomeBody can draw. The switch offers Folders and List; the shelf is kept for the drop animation's tests and code paths. */
+export type HomeView = 'folders' | 'list' | 'shelf';
 export interface Arriving { stack: string; zip: string | null }
 
 const VIEW_KEY = 'canon-home-view';
 export function useHomeView(): [HomeView, (v: HomeView) => void] {
   const [view, set] = useState<HomeView>(() => {
-    try { return localStorage.getItem(VIEW_KEY) === 'shelf' ? 'shelf' : 'list'; } catch { return 'list'; }
+    // Folders is the default. A person who chose the list keeps it; the shelf is gone from the switch, so a saved shelf opens as folders.
+    try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'folders'; } catch { return 'folders'; }
   });
   return [view, (v) => {
     set(v);
@@ -137,6 +140,9 @@ export function HomeBody(p: HomeBodyProps) {
   useEffect(() => setSel(null), [p.landed]);
   const filtering = p.chosenTags.length > 0;
   const groups = groupByProject(p.cards, p.projects, { includeEmpty: p.scope.kind === 'home' && !filtering });
+  // Folders belong to Home. Starred, Archive and a tag show the list or the shelf, the list when folders were chosen.
+  const folders = p.scope.kind === 'home';
+  const view: HomeView = p.view === 'folders' && !folders ? 'list' : p.view;
   const projectCount = groups.filter((g) => g.cards.length).length;
   const title = p.scope.kind === 'tag' ? p.scope.tag : TITLES[p.scope.kind];
   const landedId = p.landed ? p.cards.find((c) => c.stack === p.landed)?.id : undefined;
@@ -158,20 +164,23 @@ export function HomeBody(p: HomeBodyProps) {
   return html`<main class="main" aria-label=${title}>
     <header class="bar">
       <h1>${title}<small>${plural(p.cards.length, 'prototype')} in ${plural(projectCount, 'project')}</small></h1>
-      <div class="seg" role="group" aria-label="View">
-        <button type="button" aria-pressed=${p.view === 'list'} onClick=${() => p.onView('list')}>List</button>
-        <button type="button" aria-pressed=${p.view === 'shelf'} onClick=${() => p.onView('shelf')}>Shelf</button>
-      </div>
+      ${folders && html`<div class="seg" role="group" aria-label="View">
+        <button type="button" aria-pressed=${view === 'folders'} onClick=${() => p.onView('folders')}>Folders</button>
+        <button type="button" aria-pressed=${view === 'list'} onClick=${() => p.onView('list')}>List</button>
+      </div>`}
       <${AddMenu} primary onWay=${(w: Way) => p.onWay(w, null)} />
     </header>
     ${(p.tagList.length > 0 || filtering) && html`<${TagBar} tags=${p.tagList} chosen=${p.chosenTags} onChange=${p.onTags} />`}
-    <div class="body" onKeyDown=${onKeys}>
-      ${p.cards.length === 0 && (filtering
+    <div class=${`body${view === 'folders' ? ' dotted' : ''}`} onKeyDown=${onKeys}>
+      ${view === 'folders' && !(filtering && p.cards.length === 0)
+        ? html`<${FolderHome} groups=${groups} cards=${p.cards} projects=${p.projects} onOpen=${p.onOpen} arriving=${p.arriving?.stack ?? null} />`
+        : null}
+      ${p.cards.length === 0 && (view !== 'folders' || filtering) && (filtering
         ? html`<div class="empty"><p>No prototypes have all of these tags.</p><button type="button" class="btn" onClick=${() => p.onTags([])}>Clear filters</button></div>`
         : html`<div class="empty">${EMPTY[p.scope.kind]}</div>`)}
-      ${groups.map(({ project, cards }) => {
+      ${view !== 'folders' && groups.map(({ project, cards }) => {
         const open = !shut.has(project.id);
-        return p.view === 'list'
+        return view === 'list'
           ? html`<section class="grp-wrap" data-project=${project.id} aria-label=${project.name} key=${project.id}>
               <div class="grp">
                 <button type="button" class="gbtn" aria-expanded=${open} onClick=${() => toggleShut(project.id)}><${Icon} name="chevron" size=${14} /><span>${project.name}</span><em>${cards.length}</em></button>
