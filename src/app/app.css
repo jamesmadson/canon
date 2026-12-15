@@ -1396,14 +1396,15 @@ button.ver-chip:hover { color: var(--text); }
 }
 .fhome {
   --f-back: var(--hover); --f-front: var(--ground); --f-sheet: var(--ground); --f-new: var(--raised); --f-new-hover: var(--hover);
-  --stack-h: 148px; --f-min: 248px; --sheet-in: 20px;
+  --stack-h: 148px; --f-min: 248px; --sheet-in: 20px; --front-h: 104px; --f-rim: var(--line); --f-lift: none;
   display: flex; flex-direction: column; gap: 36px; padding: 28px 40px 48px;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .fhome { --f-back: var(--panel); --f-front: var(--raised); --f-sheet: var(--ground); --f-new: var(--panel); --f-new-hover: var(--raised); }
+    :root:not([data-theme="light"]) .fhome { --f-back: var(--raised); --f-front: var(--hover); --f-sheet: var(--ground); --f-new: var(--raised); --f-new-hover: var(--hover); --f-rim: var(--line-strong); --f-lift: 0 1px 1px var(--shadow), 0 10px 30px var(--shadow), 0 30px 70px var(--shadow); }
 }
-:root[data-theme="dark"] .fhome { --f-back: var(--panel); --f-front: var(--raised); --f-sheet: var(--ground); --f-new: var(--panel); --f-new-hover: var(--raised); }
-.fhome.dense { --stack-h: 104px; --f-min: 196px; --sheet-in: 16px; }
+/* Dark has no light to cast shadows on, so depth comes from a lit top edge and a deep lift, as on /try/. */
+:root[data-theme="dark"] .fhome { --f-back: var(--raised); --f-front: var(--hover); --f-sheet: var(--ground); --f-new: var(--raised); --f-new-hover: var(--hover); --f-rim: var(--line-strong); --f-lift: 0 1px 1px var(--shadow), 0 10px 30px var(--shadow), 0 30px 70px var(--shadow); }
+.fhome.dense { --stack-h: 104px; --f-min: 196px; --sheet-in: 16px; --front-h: 90px; }
 @container (max-width: 640px) { .fhome { padding: 20px 24px 40px; gap: 28px; --f-min: 216px; } .fhome.dense { --f-min: 180px; } }
 
 .fhead { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0 0 10px; }
@@ -1442,7 +1443,7 @@ button.ver-chip:hover { color: var(--text); }
 .fhome.dense .fgrid { gap: 24px 20px; }
 .folder { position: relative; display: flex; flex-direction: column; transition: transform 120ms var(--ease); }
 .folder:has(.fmenu.open) { z-index: 5; }
-.fback { position: absolute; inset: 0; border-radius: var(--r-lg); background: var(--f-back); }
+.fback { position: absolute; inset: 0; border-radius: var(--r-lg); background: var(--f-back); box-shadow: inset 0 1px 0 var(--f-rim), var(--f-lift); }
 /* The well takes any spare height in a row, so the sheets always sit on the front's top edge. */
 .fwell { position: relative; flex: 1; min-height: var(--stack-h); pointer-events: none; }
 .sheet {
@@ -1457,26 +1458,32 @@ button.ver-chip:hover { color: var(--text); }
 /* The front and its tab read as one surface: a tab, a concave corner into the top edge, then the front. */
 .ffront {
   position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; flex: none;
-  min-height: 92px; padding: 18px 56px 16px 20px; border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg); background: var(--f-front);
-  filter: drop-shadow(0 -1px 0 var(--line)) drop-shadow(0 6px 14px var(--shadow));
+  height: var(--front-h); padding: 18px 56px 16px 20px; border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg); background: var(--f-front);
+  filter: drop-shadow(0 -1px 0 var(--f-rim)) drop-shadow(0 6px 14px var(--shadow));
 }
 .ffront::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 96px; height: 16px; border-radius: 11px 11px 0 0; background: var(--f-front); }
 .ffront::after { content: ""; position: absolute; left: 96px; bottom: 100%; width: 11px; height: 11px; background: radial-gradient(circle at 100% 0, transparent 10.5px, var(--f-front) 11px); }
-.ffront h3 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: var(--ls-title); overflow-wrap: anywhere; text-wrap: balance; }
-.fmeta { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--soft); text-wrap: pretty; }
-.fhome.dense .ffront { min-height: 76px; padding: 14px 48px 12px 16px; }
+/* Two lines at most, so every front is one height. The full name is the link's name and tooltip, and heads the more menu. */
+.ffront h3 {
+  margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: var(--ls-title); overflow-wrap: anywhere; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.fmeta { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fhome.dense .ffront { padding: 14px 48px 12px 16px; }
 .fhome.dense .ffront h3 { font-size: 15px; line-height: 22px; letter-spacing: var(--ls-text); }
 .fopen { position: absolute; inset: 0; z-index: 2; border-radius: var(--r-lg); }
 .fopen:focus-visible { outline-offset: 4px; }
 .folder:has(.fopen:active) { transform: scale(0.97); }
-.fmenu { position: absolute; z-index: 3; right: 12px; bottom: 12px; }
-.fhome.dense .fmenu { right: 8px; bottom: 8px; }
-.fmenu .more { color: var(--text); }
+.fmenu { position: absolute; z-index: 3; right: 10px; bottom: 10px; }
+.fhome.dense .fmenu { right: 6px; bottom: 6px; }
+/* Muted ink at 4.5:1 or more on the front, with heavier dots so it reads as a control at rest. */
+.fmenu .more { width: 36px; height: 36px; color: var(--soft); }
+.fmenu .more svg { stroke-width: 2.4; }
+.fmenu-name { margin: 4px 12px 6px; max-width: 260px; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: 500; color: var(--text); overflow-wrap: anywhere; text-wrap: pretty; }
 .fmenu .menu { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; min-width: 180px; }
 
 /* New project: a quiet filled tile, the same size as a folder. */
-.folder.newp { padding: 0; min-height: calc(var(--stack-h) + 92px); }
-.fhome.dense .folder.newp { min-height: calc(var(--stack-h) + 76px); }
+.folder.newp { padding: 0; min-height: calc(var(--stack-h) + var(--front-h)); }
 .fnew {
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: var(--r-lg);
   background: var(--f-new); color: var(--soft); font-size: var(--fs-base); line-height: var(--lh-base); transition: transform 120ms var(--ease);
@@ -1486,6 +1493,7 @@ button.ver-chip:hover { color: var(--text); }
 
 @media (hover: hover) and (pointer: fine) {
   .rcard:hover .st { opacity: 1; }
+  .fmenu .more:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
   .fnew:hover { background: var(--f-new-hover); color: var(--text); }
 }
 /* Hovering a folder, or reaching it by keyboard, fans its stack out. Reduced motion keeps the stack still. */

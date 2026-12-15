@@ -74,6 +74,7 @@ function FolderMenu({ project }: { project: Project }) {
   return html`<div class=${`fmenu${open ? ' open' : ''}`} ref=${wrap}>
     <button type="button" ref=${button} class="more" aria-haspopup="menu" aria-expanded=${open} aria-label=${`More actions for ${project.name}`} onClick=${() => setOpen(!open)}><${Icon} name="more" size=${16} /></button>
     ${open && html`<div class="menu rowmenu-pop" role="menu" aria-label=${project.name}>
+      <p class="fmenu-name" role="presentation">${project.name}</p>
       <button type="button" role="menuitem" onClick=${() => { setOpen(false); go(`/p/${project.id}`); }}><${Icon} name="open" />Open</button>
       <button type="button" role="menuitem" onClick=${() => { setOpen(false); void store.pinProject(project.id, !project.pinned); }}><${Icon} name="pin" />${project.pinned ? 'Unpin' : 'Pin to top'}</button>
     </div>`}
@@ -95,7 +96,7 @@ function Folder({ project, cards, notes, live }: { project: Project; cards: Card
       <h3 id=${`fn-${project.id}`}>${project.name}</h3>
       <span class="fmeta" id=${`fm-${project.id}`}>${folderMeta({ prototypes: cards.length, notes })}</span>
     </span>
-    <a class="fopen" href=${`#/p/${project.id}`} aria-labelledby=${`fn-${project.id}`} aria-describedby=${`fm-${project.id}`}></a>
+    <a class="fopen" href=${`#/p/${project.id}`} title=${project.name} aria-labelledby=${`fn-${project.id}`} aria-describedby=${`fm-${project.id}`}></a>
     <${FolderMenu} project=${project} />
   </li>`;
 }
