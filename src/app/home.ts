@@ -16,17 +16,15 @@ import { useHomeProbe } from './live';
 import { addGroups, html, Icon, runWay, useStore, type Way } from './shared';
 import type { Project } from './db';
 
+/** The layouts HomeBody can draw. The switch offers Folders and List; the shelf is kept for the drop animation's tests and code paths. */
 export type HomeView = 'folders' | 'list' | 'shelf';
 export interface Arriving { stack: string; zip: string | null }
 
 const VIEW_KEY = 'canon-home-view';
 export function useHomeView(): [HomeView, (v: HomeView) => void] {
   const [view, set] = useState<HomeView>(() => {
-    // Folders is the default; a person who chose the list or the shelf keeps it.
-    try {
-      const kept = localStorage.getItem(VIEW_KEY);
-      return kept === 'list' || kept === 'shelf' ? kept : 'folders';
-    } catch { return 'folders'; }
+    // Folders is the default. A person who chose the list keeps it; the shelf is gone from the switch, so a saved shelf opens as folders.
+    try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'folders'; } catch { return 'folders'; }
   });
   return [view, (v) => {
     set(v);
@@ -166,11 +164,10 @@ export function HomeBody(p: HomeBodyProps) {
   return html`<main class="main" aria-label=${title}>
     <header class="bar">
       <h1>${title}<small>${plural(p.cards.length, 'prototype')} in ${plural(projectCount, 'project')}</small></h1>
-      <div class="seg" role="group" aria-label="View">
-        ${folders && html`<button type="button" aria-pressed=${view === 'folders'} onClick=${() => p.onView('folders')}>Folders</button>`}
+      ${folders && html`<div class="seg" role="group" aria-label="View">
+        <button type="button" aria-pressed=${view === 'folders'} onClick=${() => p.onView('folders')}>Folders</button>
         <button type="button" aria-pressed=${view === 'list'} onClick=${() => p.onView('list')}>List</button>
-        <button type="button" aria-pressed=${view === 'shelf'} onClick=${() => p.onView('shelf')}>Shelf</button>
-      </div>
+      </div>`}
       <${AddMenu} primary onWay=${(w: Way) => p.onWay(w, null)} />
     </header>
     ${(p.tagList.length > 0 || filtering) && html`<${TagBar} tags=${p.tagList} chosen=${p.chosenTags} onChange=${p.onTags} />`}
