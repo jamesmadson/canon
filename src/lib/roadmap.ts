@@ -37,6 +37,7 @@ export const ROADMAP: RoadmapColumn[] = [
       { text: 'Start a prototype’s dev server from Canon' },
       { text: 'Compare two versions side by side' },
       { text: 'Team libraries' },
+      { text: 'A GitHub app: notes on pull request previews, kept in sync with the Mac app' },
     ],
   },
 ];
