@@ -29,7 +29,9 @@ afterAll(() => rmSync(out, { recursive: true, force: true }));
 describe('the marketing site is light only', () => {
   // Mutation: put a prefers-color-scheme: dark rule back into any site style or preview page.
   it('has no dark colour-scheme rule in any built site page, its stylesheets or its previews', () => {
-    const files = pages(out).filter((f) => !f.startsWith(join(out, 'app')));
+    // The app and its sample-data copy at /try/ follow the system theme; the site around them stays light.
+    const appDirs = [join(out, 'app') + '/', join(out, 'try') + '/'];
+    const files = pages(out).filter((f) => !appDirs.some((d) => f.startsWith(d)));
     expect(files.length).toBeGreaterThan(10);
     for (const f of files) {
       const text = styleOf(f);
