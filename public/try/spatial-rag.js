@@ -15,7 +15,8 @@ export function createIndex(protos, projects) {
   return { docs, projects };
 }
 
-export function search(index, q) {
+// The six best matches by default; the palette asks for all of them.
+export function search(index, q, limit = 6) {
   const ts = terms(q); if (!ts.length) return [];
   const best = new Map();
   for (const d of index.docs) {
@@ -26,7 +27,7 @@ export function search(index, q) {
     const old = best.get(d.proto.id);
     if (!old || score > old.score) best.set(d.proto.id, { ...d, score, terms: ts });
   }
-  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 6).map((h) => ({ proto: h.proto, screen: h.screen, kind: h.kind, why: h.why, passage: h.text, terms: h.terms }));
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit).map((h) => ({ proto: h.proto, screen: h.screen, kind: h.kind, why: h.why, passage: h.text, terms: h.terms }));
 }
 
 export function answer(index, q, hits) {

@@ -76,8 +76,10 @@ function groupsFor(q) {
     ];
   }
   // Prototypes: the bar's own search first (titles, screens, notes, branches), then title and project path.
-  const hits = search(getIndex(), q), seen = new Set(hits.map((x) => x.proto.id));
-  const found = hits.map((x) => protoRow(x.proto, { screen: x.screen || undefined, meta: x.kind === 'details' ? versionWord(x.proto) : x.why }));
+  // Every match is listed; the list scrolls, and the highlighted row is kept in view.
+  const hits = search(getIndex(), q, Infinity), seen = new Set(hits.map((x) => x.proto.id));
+  const why = (x) => (x.kind === 'details' ? versionWord(x.proto) : x.kind === 'note' ? x.why.replace(/^in a note from /, 'Note from ') : x.why.replace(/^on (.+)$/, '$1 screen'));
+  const found = hits.map((x) => protoRow(x.proto, { screen: x.screen || undefined, meta: why(x) }));
   for (const p of live()) if (!seen.has(p.id) && matches(`${p.title} ${pathName(p.project)}`, q)) found.push(protoRow(p));
   const notes = allNotes().filter(({ n }) => matches(`${n.name} ${n.text}`, q)).sort((a, b) => whenRank(a.n.when) - whenRank(b.n.when));
   // Screens only for prototypes with more than one: otherwise the screen is the prototype.
@@ -85,9 +87,9 @@ function groupsFor(q) {
     lead: thumb(s.cap), title: esc(s.title), sub: `in ${esc(p.title)}`, label: `Screen ${s.title} in ${p.title}`, run: () => { prepare(p, s.id); h.go(`#/p/${p.id}/live`); },
   })));
   return [
-    ['Prototypes', found.slice(0, 6)],
-    ['Notes', noteRows(notes.slice(0, 5))],
-    ['Screens', screens.slice(0, 5)],
+    ['Prototypes', found],
+    ['Notes', noteRows(notes)],
+    ['Screens', screens],
     ['Projects', projectRows(projectTree().map(({ p }) => p).filter((p) => matches(pathName(p.id), q)))],
     ['Actions', actions().filter((a) => matches(a.title, q))],
   ];
@@ -158,6 +160,8 @@ pal.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'k') { e.preventDefault(); closePalette(); return; }
   if (k === 'Escape') { e.preventDefault(); closePalette(); return; }
   if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); highlight(active + (k === 'ArrowDown' ? 1 : -1)); return; }
+  // Page Down and Page Up move eight rows, and stop at the ends.
+  if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (rows.length) highlight(Math.max(0, Math.min(rows.length - 1, active + (k === 'PageDown' ? 8 : -8)))); return; }
   if (k === 'Enter' && e.target === input && !e.isComposing) { e.preventDefault(); activate(active); return; }
   if (k === 'Tab') {
     // Focus stays inside: the field, and the close button where it shows.

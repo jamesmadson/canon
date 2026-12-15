@@ -1,9 +1,12 @@
 // Data and state for the test copy: versions on notes, pin positions, and an archive
 // kept in this browser. All of the data is made up.
-import { projects, protos } from './spatial-data.js';
+import { projects, protos, manyProtos } from './spatial-data.js';
 import { createIndex } from './spatial-rag.js';
 
 export { projects, protos };
+
+// ?many=35 seeds that many extra prototypes for a stress test (see manyProtos). Read before anything is indexed.
+try { const many = new URLSearchParams(location.search).get('many'); if (many) protos.push(...manyProtos(many)); } catch (e) { /* no address to read */ }
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -54,7 +57,7 @@ const DATES = ['2 October', '19 October', '1 November', '12 November', '20 Novem
 export function versionsOf(p) {
   if (!p._versions) {
     p._versions = HISTORY[p.id] ? HISTORY[p.id].map((v, i) => ({ n: i + 1, ...v })) : Array.from({ length: p.versions }, (_, i) => ({
-      n: i + 1, cap: p.cap, date: DATES[Math.max(0, 6 - p.versions + i)], who: ['Maya', 'Sam', 'Priya'][i % 3], from: p.source,
+      n: i + 1, cap: p.cap, date: DATES[Math.max(0, 6 - p.versions + i - (p.age || 0))], who: ['Maya', 'Sam', 'Priya'][i % 3], from: p.source,
       change: i === p.versions - 1 ? 'The latest round.' : 'An earlier round.',
     }));
   }
