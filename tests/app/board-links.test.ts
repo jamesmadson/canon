@@ -25,6 +25,8 @@ const spot = (id: string, boardId: string, frameId: string, x = 0, y = 0) => ({ 
 beforeEach(async () => {
   resetLive();
   localStorage.clear();
+  // These cases are about the list and the shelf; Home opens as folders unless a person chose otherwise.
+  localStorage.setItem('canon-home-view', 'list');
   db.lists = {
     projects: [project('one', 'Alpha', 3), project('many', 'Beta', 2), project('none', 'Gamma', 1)],
     boards: [board('a1', 'one', 'Flows'), board('m1', 'many', 'Round one', 5), board('m2', 'many', 'Round two', 4)],
