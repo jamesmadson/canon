@@ -51,6 +51,7 @@ const P: Record<string, string> = {
   board: 'M2.5 3h4.5v10H2.5zM9 3h4.5v6H9z',
   filter: 'M2.5 4h11M4.5 8h7M6.5 12h3',
   chevron: 'm4 6 4 4 4-4',
+  theme: 'M8 14A6 6 0 108 2a6 6 0 000 12zM8 2v12M8 5h4.6M8 8h6M8 11h4.6',
   close: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
   note: 'M3 2.5h10v8l-3 3H3zM10 13.5v-3h3M5.5 6h5M5.5 8.5h3',
   edit: 'M3 13h2.5l7-7L10 3.5l-7 7zM8.8 4.7l2.5 2.5',
