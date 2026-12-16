@@ -13,6 +13,7 @@ import { orderProjects } from './lib/projects';
 import { askProjectName } from './lib/naming';
 import { FeedbackFoot } from './feedback';
 import { Settings } from './settings';
+import { ThemeDot } from './themedot';
 import { carries, draggedIds, moveTo } from './move';
 
 export function useBridge(): ReturnType<typeof bridgeView> {
@@ -87,7 +88,7 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
     go(`/p/${made.id}`);
   };
   return html`<aside class="rail" aria-label="Canon">
-    <a class="workspace" href="#/"><span class="mark" aria-hidden="true"></span><b>Canon</b></a>
+    <div class="workspace"><${ThemeDot} /><a href="#/"><b>Canon</b></a></div>
     <button type="button" class="find" aria-label="Search prototypes" aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'} onClick=${openSearch}>
       <${Icon} name="search" size=${14} />Search<kbd aria-hidden="true">${isMac ? '⌘' : 'Ctrl '}K</kbd>
     </button>

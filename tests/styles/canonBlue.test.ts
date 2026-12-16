@@ -31,6 +31,6 @@ describe('Canon blue (D-144)', () => {
   });
 
   it('the mark dot reads the accent token', () => {
-    expect(read('src/app/app.css')).toMatch(/\.mark::after\s*\{[^}]*background:\s*var\(--accent\)/);
+    expect(read('src/app/app.css')).toMatch(/\.mark \.dot\s*\{[^}]*background:\s*var\(--accent\)/);
   });
 });
