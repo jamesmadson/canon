@@ -124,7 +124,7 @@
   --font-weight-semibold: 500;
   --font-weight-bold: 500;
 
-  /* Canon blue, the dot in the wordmark. The same in both themes. */
+  /* Canon blue, the dot in the wordmark. The dark palette lifts it to #3D9BFF. */
   --brand-orange: #007FFF;
 }
 
@@ -132,13 +132,49 @@
    The rule-strong mix has to resolve against whichever --color-rule is current,
    which is what keeps one declaration correct in both themes. */
 :root {
-  /* The marketing site is light only. The app has its own theme handling. */
+  /* Light by default. Dark follows the system, and data-theme on the root,
+     set from the visitor's choice (canon-appearance, shared with the app),
+     overrides it either way. */
   color-scheme: light;
   --color-rule-strong: color-mix(in oklab, var(--color-rule) 55%, var(--color-ink-soft));
   /* Canon's one spring (D-114), the same curve as the dashboard's
      --ease-glide: a damped spring (ratio 0.7, 26 rad/s) over 360ms that
      peaks 4.6% past its target and settles. */
   --ease-glide: linear(0, 0.088, 0.277, 0.489, 0.68, 0.83, 0.934, 0.999, 1.033, 1.045, 1.044, 1.037, 1.027, 1.018, 1.01, 1.005, 1.001, 0.999, 0.998, 0.998, 1);
+}
+
+/* The dark palette, the app's own dark values. Written twice so all three
+   states work: the system's dark when no choice is stored, and an explicit
+   dark choice whatever the system says. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --color-ground: #151413;
+  --color-panel: #1F1E1C;
+  --color-recess: #2E2D2A;
+  --color-fill-2: #262522;
+  --color-rule: #3A3835;
+  --color-ink-soft: #A29E96;
+  --color-ink: #EDEBE6;
+  --color-input-border: #77736B;
+  --color-orange: #3D9BFF;
+  --color-pin: #0062CC;
+  --brand-orange: #3D9BFF;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #151413;
+  --color-panel: #1F1E1C;
+  --color-recess: #2E2D2A;
+  --color-fill-2: #262522;
+  --color-rule: #3A3835;
+  --color-ink-soft: #A29E96;
+  --color-ink: #EDEBE6;
+  --color-input-border: #77736B;
+  --color-orange: #3D9BFF;
+  --color-pin: #0062CC;
+  --brand-orange: #3D9BFF;
 }
 
 /* Tailwind Typography's colours, drawn from the site's own tokens. Its

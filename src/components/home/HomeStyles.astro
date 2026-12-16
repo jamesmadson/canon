@@ -24,6 +24,33 @@
     font-size: 15px;
     line-height: 24px;
   }
+  /* The same names in dark: the app's own dark window colours. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .home {
+    --shadow: rgba(0, 0, 0, 0.5);
+    --wn-rail: #151413;
+    --wn-main: #1c1b19;
+    --wn-panel: #211f1e;
+    --wn-raised: #2a2927;
+    --wn-line: rgba(237, 235, 230, 0.09);
+    --wn-line-strong: rgba(237, 235, 230, 0.15);
+    --glow: rgba(237, 235, 230, 0.03);
+    --hi: rgba(237, 235, 230, 0.06);
+    --sel: #3d9bff;
+    }
+  }
+  :root[data-theme='dark'] .home {
+    --shadow: rgba(0, 0, 0, 0.5);
+    --wn-rail: #151413;
+    --wn-main: #1c1b19;
+    --wn-panel: #211f1e;
+    --wn-raised: #2a2927;
+    --wn-line: rgba(237, 235, 230, 0.09);
+    --wn-line-strong: rgba(237, 235, 230, 0.15);
+    --glow: rgba(237, 235, 230, 0.03);
+    --hi: rgba(237, 235, 230, 0.06);
+    --sel: #3d9bff;
+  }
   .home h1,
   .home h2,
   .home h3,
@@ -215,11 +242,110 @@
     letter-spacing: -0.02em;
     color: var(--color-ink);
     text-decoration: none;
-    margin-right: auto;
     min-height: 44px;
     display: inline-flex;
     align-items: center;
     border-radius: 9px;
+  }
+  /* The brand: the dot, which is the light and dark switch, then the name,
+     which goes home. Hover previews the theme that is next: a crescent while
+     light shows, rays while dark shows. */
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: auto;
+  }
+  .theme-dot {
+    position: relative;
+    flex: none;
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-orange);
+    transition: transform 160ms var(--ease);
+  }
+  /* A 36px target around the 12px dot. */
+  .theme-dot::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+  }
+  .home .theme-dot:focus-visible {
+    outline-offset: 4px;
+  }
+  .theme-dot:active {
+    transform: scale(0.97);
+  }
+  .theme-dot .rays,
+  .theme-dot .shade {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    pointer-events: none;
+  }
+  .theme-dot .rays i {
+    position: absolute;
+    left: -0.6px;
+    top: -1.5px;
+    width: 1.2px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--color-orange);
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-7px) scaleY(0.4);
+    transition:
+      transform 240ms var(--ease),
+      opacity 160ms var(--ease);
+  }
+  .theme-dot .shade {
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%;
+    background: var(--color-ground);
+    opacity: 0;
+    transform: translate(8px, -6px);
+    transition:
+      transform 280ms var(--ease),
+      opacity 160ms var(--ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-theme='dark']) .theme-dot:hover .shade {
+      opacity: 1;
+      transform: translate(3.8px, -2.9px);
+    }
+    :root[data-theme='dark'] .theme-dot:hover .rays i {
+      opacity: 1;
+      transform: rotate(var(--a)) translateY(-10px);
+      transition-delay: var(--d);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .theme-dot:hover .shade {
+      opacity: 0;
+      transform: translate(8px, -6px);
+    }
+    :root:not([data-theme]) .theme-dot:hover .rays i {
+      opacity: 1;
+      transform: rotate(var(--a)) translateY(-10px);
+      transition-delay: var(--d);
+    }
+  }
+  /* Reduced motion: the preview fades in place. */
+  @media (prefers-reduced-motion: reduce) {
+    .theme-dot .rays i {
+      transform: rotate(var(--a)) translateY(-10px) !important;
+    }
+    .theme-dot .shade {
+      transform: translate(3.8px, -2.9px) !important;
+    }
+    .theme-dot:active {
+      transform: none;
+    }
   }
   /* Hero */
   .hero {

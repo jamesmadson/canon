@@ -254,6 +254,32 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
     overflow: hidden;
     pointer-events: none;
   }
+  /* Dark: the photograph is dimmed to the panel's dark grey and washed with
+     the dark surface, so the muted lines keep 4.5:1 there too. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .hpanel {
+    --hp-ground: #1F1E1C;
+    --hp-tone: rgb(31 30 28 / 0.6);
+    --hp-solid: rgb(31 30 28 / 0.95);
+    }
+    :root:not([data-theme='light']) .hpanel img {
+      filter: brightness(0.22);
+    }
+    :root:not([data-theme='light']) .hpanel .hgrain {
+      --hg-opacity: 0.22;
+    }
+  }
+  :root[data-theme='dark'] .hpanel {
+    --hp-ground: #1F1E1C;
+    --hp-tone: rgb(31 30 28 / 0.6);
+    --hp-solid: rgb(31 30 28 / 0.95);
+  }
+  :root[data-theme='dark'] .hpanel img {
+    filter: brightness(0.22);
+  }
+  :root[data-theme='dark'] .hpanel .hgrain {
+    --hg-opacity: 0.22;
+  }
   .hpanel img {
     position: absolute;
     inset: 0;
