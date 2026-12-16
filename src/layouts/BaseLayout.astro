@@ -51,10 +51,15 @@ const {
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Canon" />
     {Astro.site && <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site).href} />}
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={`${title} · Canon`} />
     <meta name="twitter:description" content={description} />
-    <link rel="icon" href={withBase('/icons/canon.svg')} type="image/svg+xml" />
+    {Astro.site && <meta property="og:image" content={new URL(withBase('/og/canon.png'), Astro.site).href} />}
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Canon: every prototype, from every tool, in one place." />
+    {Astro.site && <meta name="twitter:image" content={new URL(withBase('/og/canon.png'), Astro.site).href} />}
+    <link rel="icon" href={withBase('/icons/favicon.svg')} type="image/svg+xml" />
     <link rel="icon" href={withBase('/icons/favicon-32.png')} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={withBase('/icons/apple-touch-icon.png')} />
     <meta name="color-scheme" content="light dark" />
