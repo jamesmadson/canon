@@ -6,11 +6,24 @@ interface Props {
   app?: boolean;
 }
 const { app = true } = Astro.props;
+// The rays the dot shows on hover in dark, one every 45 degrees, each a step later.
+const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
 ---
 
 <div class="home">
   <header class="wrap top">
-    <a class="lockup" href={withBase('/')} aria-label="Canon, home">Canon</a>
+    <div class="brand">
+      <button type="button" class="theme-dot" data-theme-dot aria-label="Switch to dark mode">
+        <span class="rays" aria-hidden="true">{RAYS.map((a, i) => <i style={`--a:${a}deg;--d:${i * 18}ms`}></i>)}</span>
+        <span class="shade" aria-hidden="true"></span>
+      </button>
+      <a class="lockup" href={withBase('/')} aria-label="Canon, home">Canon</a>
+    </div>
     {app && <a class="hbtn hbtn-small" href={withBase('/app/')} data-ga="open_app" data-ga-location="header">Open the app</a>}
   </header>
 </div>
+
+<script>
+  import { startThemeDot } from '../../scripts/themeDot';
+  startThemeDot();
+</script>

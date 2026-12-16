@@ -57,8 +57,23 @@ const {
     <link rel="icon" href={withBase('/icons/canon.svg')} type="image/svg+xml" />
     <link rel="icon" href={withBase('/icons/favicon-32.png')} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={withBase('/icons/apple-touch-icon.png')} />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#FFFFFF" />
+    <script is:inline>
+      // The visitor's light or dark choice, kept under the same key as the
+      // app's so it carries between them. Applied before first paint, so a
+      // stored choice never flashes the other theme. Match system leaves
+      // data-theme off and the stylesheet follows the system.
+      (function () {
+        var choice = 'system';
+        try { choice = localStorage.getItem('canon-appearance') || 'system'; } catch (e) {}
+        var root = document.documentElement;
+        if (choice === 'light' || choice === 'dark') root.setAttribute('data-theme', choice);
+        var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#151413' : '#FFFFFF');
+      })();
+    </script>
     <link rel="preload" href={withBase('/fonts/geist/Geist-Regular.woff2')} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={withBase('/fonts/geist/Geist-Medium.woff2')} as="font" type="font/woff2" crossorigin />
     <script is:inline>

@@ -6,10 +6,10 @@
  * these. Names are listed in src/lib/thumbTints.ts and must match.
  */
 :root {
-  --tint-sand: #efe6d6;
+  --tint-sand: #eceef0;
   --tint-sage: #dce6d8;
   --tint-clay: #edd9ce;
   --tint-slate: #d8e1eb;
   --tint-lilac: #e4deee;
-  --tint-warm: #e6e2dc;
+  --tint-warm: #e3e6e9;
 }

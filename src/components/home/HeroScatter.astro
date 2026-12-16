@@ -241,9 +241,9 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
      stage, and ends where the window is cut off. Below that it wraps only the
      stage. The photo is already blurred, so nothing here blurs or animates. */
   .hpanel {
-    --hp-ground: #eae6e2;
-    --hp-tone: rgb(234 230 226 / 0.58);
-    --hp-solid: rgb(234 230 226 / 0.95);
+    --hp-ground: #E6E8EA;
+    --hp-tone: rgb(230 232 234 / 0.58);
+    --hp-solid: rgb(230 232 234 / 0.95);
     grid-area: stage;
     position: relative;
     z-index: 0;
@@ -253,6 +253,32 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
     background: var(--hp-ground);
     overflow: hidden;
     pointer-events: none;
+  }
+  /* Dark: the photograph is dimmed to the panel's dark grey and washed with
+     the dark surface, so the muted lines keep 4.5:1 there too. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .hpanel {
+    --hp-ground: #1F1E1C;
+    --hp-tone: rgb(31 30 28 / 0.6);
+    --hp-solid: rgb(31 30 28 / 0.95);
+    }
+    :root:not([data-theme='light']) .hpanel img {
+      filter: brightness(0.22);
+    }
+    :root:not([data-theme='light']) .hpanel .hgrain {
+      --hg-opacity: 0.22;
+    }
+  }
+  :root[data-theme='dark'] .hpanel {
+    --hp-ground: #1F1E1C;
+    --hp-tone: rgb(31 30 28 / 0.6);
+    --hp-solid: rgb(31 30 28 / 0.95);
+  }
+  :root[data-theme='dark'] .hpanel img {
+    filter: brightness(0.22);
+  }
+  :root[data-theme='dark'] .hpanel .hgrain {
+    --hg-opacity: 0.22;
   }
   .hpanel img {
     position: absolute;
@@ -524,13 +550,13 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
     justify-content: space-between;
     margin-top: auto;
     padding-top: 2cqw;
-    box-shadow: inset 0 0.3cqw 0 #efece6;
+    box-shadow: inset 0 0.3cqw 0 #edeef0;
   }
   .thumb .tp-tabs i {
     width: 3.4cqw;
     height: 3.4cqw;
     border-radius: 1cqw;
-    background: #e2ded6;
+    background: #e2e4e7;
   }
   .thumb .tp-tabs i.on {
     background: #2a2826;

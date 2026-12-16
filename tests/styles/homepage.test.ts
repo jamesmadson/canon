@@ -380,10 +380,13 @@ describe('motion', () => {
     expect(styles).toMatch(/\.hbtn:active \{\s*transform: scale\(0\.97\)/);
   });
 
-  it('draws the caret orange only in the ink panel, and never puts white type on orange', () => {
+  // Mutation: paint anything else in var(--color-orange).
+  it('draws orange only for the caret in the ink panel and the header dot, and never puts white type on orange', () => {
     const orange = [...styles.matchAll(/var\(--color-orange\)/g)];
-    expect(orange).toHaveLength(1);
+    expect(orange).toHaveLength(3);
     expect(styles).toMatch(/\.big \.caret \{\s*background: var\(--color-orange\)/);
+    expect(styles).toMatch(/\.theme-dot \{[^}]*background: var\(--color-orange\)/);
+    expect(styles).toMatch(/\.theme-dot \.rays i \{[^}]*background: var\(--color-orange\)/);
   });
 });
 
@@ -397,6 +400,6 @@ describe('fonts and tokens', () => {
     }
   });
   it('carries the D-133 light surfaces', () => {
-    for (const hex of ['#FFFFFF', '#F6F3F0', '#EAE6E2', '#F0ECE9']) expect(global).toContain(hex);
+    for (const hex of ['#FFFFFF', '#F3F4F5', '#E6E8EA', '#EDEEF0']) expect(global).toContain(hex);
   });
 });
