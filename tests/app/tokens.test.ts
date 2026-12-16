@@ -35,7 +35,7 @@ describe('colour tokens', () => {
 
   it('uses the approved palette', () => {
     expect(light['--ground'].toUpperCase()).toBe('#FFFFFF');
-    expect(light['--bg'].toUpperCase()).toBe('#F2EDDB');
+    expect(light['--bg'].toUpperCase()).toBe('#F3F4F5');
     expect(light['--text'].toUpperCase()).toBe('#1A1918');
     expect(dark['--ground'].toUpperCase()).toBe('#1C1B19');
     expect(dark['--bg'].toUpperCase()).toBe('#151413');
@@ -44,7 +44,7 @@ describe('colour tokens', () => {
     expect(light['--pin'].toUpperCase()).toBe('#0062CC');
     expect(dark['--pin'].toUpperCase()).toBe('#0062CC');
     expect(light['--ground'].toUpperCase()).toBe('#FFFFFF');
-    expect(light['--bg'].toUpperCase()).toBe('#F2EDDB');
+    expect(light['--bg'].toUpperCase()).toBe('#F3F4F5');
     expect(dark['--accent'].toUpperCase()).toBe('#3D9BFF');
   });
 

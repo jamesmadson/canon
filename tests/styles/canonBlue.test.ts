@@ -19,12 +19,12 @@ describe('Canon blue (D-144)', () => {
     });
   }
 
-  it('the app light mode is cream with a white panel in both light blocks', () => {
+  it('the app light mode is grey with a white panel (D-150) in both light blocks', () => {
     const css = read('src/app/app.css');
     for (const re of [/^:root\s*\{[^}]*\}/m, /:root\[data-theme="light"\]\s*\{[^}]*\}/]) {
       const block = css.match(re)![0];
-      expect(block).toMatch(/--bg:\s*#F2EDDB/i);
-      expect(block).toMatch(/--rail:\s*#F2EDDB/i);
+      expect(block).toMatch(/--bg:\s*#F3F4F5/i);
+      expect(block).toMatch(/--rail:\s*#F3F4F5/i);
       expect(block).toMatch(/--ground:\s*#FFFFFF/i);
       expect(block).toMatch(/--accent:\s*#007FFF/i);
     }
