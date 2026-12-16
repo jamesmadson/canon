@@ -767,6 +767,8 @@ button.install:hover { background: var(--raised); }
 /* Where the library is kept: the folder, or a nudge to choose one. */
 .store { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
 .store-line { display: flex; gap: 0; align-items: baseline; line-height: 1.4; }
+/* The local-only warning sits in its own small box so it reads apart from the actions under it. */
+.store-line.warn { background: var(--raised); border-radius: var(--r-md); padding: 8px 10px; }
 .store-line b { color: var(--soft); font-weight: 500; }
 .store-line.warn .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--text); }
 .store-cta {
