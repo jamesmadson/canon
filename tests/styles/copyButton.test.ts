@@ -48,7 +48,7 @@ describe('the Copy button in the agent section', () => {
     const rule = /\n    \.util:hover \{([^}]*)\}/.exec(styles)![1];
     expect(rule).toMatch(/background: var\(--color-recess\)/);
     expect(rule).toMatch(/color: var\(--color-ink\)/);
-    expect(ratio('#1A1918', '#EAE6E2')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#1A1918', '#E6E8EA')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('#EDEBE6', '#2E2D2A')).toBeGreaterThanOrEqual(4.5);
   });
 });

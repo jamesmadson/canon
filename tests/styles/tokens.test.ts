@@ -9,12 +9,12 @@ const layout = readFileSync(join(root, 'src/layouts/BaseLayout.astro'), 'utf8');
 // The site's colours (D-133 replaces the CLAUDE.md table for the site): token, light, dark. Orange and pin are the same in both.
 const TABLE: Array<[string, string, string]> = [
   ['--color-ground', '#FFFFFF', '#151413'],
-  ['--color-panel', '#F6F3F0', '#1F1E1C'],
-  ['--color-recess', '#EAE6E2', '#2E2D2A'],
-  ['--color-fill-2', '#F0ECE9', '#262522'],
+  ['--color-panel', '#F3F4F5', '#1F1E1C'],
+  ['--color-recess', '#E6E8EA', '#2E2D2A'],
+  ['--color-fill-2', '#EDEEF0', '#262522'],
   ['--color-ink', '#1A1918', '#EDEBE6'],
-  ['--color-ink-soft', '#5C5954', '#A29E96'],
-  ['--color-input-border', '#85817A', '#77736B'],
+  ['--color-ink-soft', '#5C6066', '#A29E96'],
+  ['--color-input-border', '#85888D', '#77736B'],
   ['--color-orange', '#007FFF', '#007FFF'],
   ['--color-pin', '#0062CC', '#0062CC'],
 ];

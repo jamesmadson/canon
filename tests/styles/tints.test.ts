@@ -37,7 +37,7 @@ describe('the prototype tints', () => {
   it('keep the mini pages’ text at 4.5:1 or more', () => {
     for (const [name, hex] of Object.entries(tokens)) {
       expect(ratio('#1c1b19', hex), name).toBeGreaterThanOrEqual(4.5);
-      expect(ratio('#5c5954', hex), name).toBeGreaterThanOrEqual(4.5);
+      expect(ratio('#5C6066', hex), name).toBeGreaterThanOrEqual(4.5);
     }
   });
 

@@ -397,6 +397,6 @@ describe('fonts and tokens', () => {
     }
   });
   it('carries the D-133 light surfaces', () => {
-    for (const hex of ['#FFFFFF', '#F6F3F0', '#EAE6E2', '#F0ECE9']) expect(global).toContain(hex);
+    for (const hex of ['#FFFFFF', '#F3F4F5', '#E6E8EA', '#EDEEF0']) expect(global).toContain(hex);
   });
 });

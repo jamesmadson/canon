@@ -86,9 +86,8 @@
    the gallery another. The gallery is a section of the product's site now, so
    the scope is gone and the tokens are the site's.
 
-   No hue anywhere. The neutrals carry a faint warm bias, which is the one
-   opinion in the palette: it is why the grey reads as chosen rather than
-   defaulted. Colour lives only inside RamsMark and the orange dot. */
+   No hue anywhere. The neutrals are the same cool greys as the app, so the
+   site and the product read as one place. Colour lives only inside RamsMark and the orange dot. */
 @theme {
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, monospace;
@@ -96,13 +95,13 @@
   --font-app-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, monospace;
 
   --color-ground: #FFFFFF;
-  --color-panel: #F6F3F0;
-  --color-recess: #EAE6E2;
-  --color-fill-2: #F0ECE9;
-  --color-rule: #D3D0CA;
-  --color-ink-soft: #5C5954;
+  --color-panel: #F3F4F5;
+  --color-recess: #E6E8EA;
+  --color-fill-2: #EDEEF0;
+  --color-rule: #D3D6DA;
+  --color-ink-soft: #5C6066;
   --color-ink: #1A1918;
-  --color-input-border: #85817A;
+  --color-input-border: #85888D;
   --color-pin: #0062CC;
   /* Canon blue. The mark, selection, the cursor, pins, the branch you are on. */
   --color-orange: #007FFF;
@@ -110,7 +109,7 @@
      read as a deliberate divider where a section genuinely needs one. The live
      value is the color-mix on :root below; this literal only exists so Tailwind
      emits the utilities. */
-  --color-rule-strong: #a9a69f;
+  --color-rule-strong: #a6a9ae;
 
   /* 9 / 11 / 14. Concentric rule holds: inner = outer − padding. */
   --radius-sm: 9px;

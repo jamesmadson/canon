@@ -152,10 +152,10 @@ describe('the reveal panel styles', () => {
     for (const t of [light]) {
       expect(ratio(t.ink, t.bg)).toBeGreaterThanOrEqual(4.5);
       expect(ratio(t.muted, t.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio('#85817a', t.bg)).toBeGreaterThanOrEqual(3);
+      expect(ratio('#85888D', t.bg)).toBeGreaterThanOrEqual(3);
     }
     expect(css).toContain('--mp-muted: #b0aba3');
-    expect(css).toContain('--mp-line: #85817a');
+    expect(css).toContain('--mp-line: #85888D');
   });
 
   it('draws its own focus ring so it shows on the inverted surface', () => {
