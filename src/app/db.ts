@@ -2,6 +2,7 @@
  * Everything the app keeps, in this browser's IndexedDB. Nothing is uploaded.
  * The service worker opens the same database to serve prototype files.
  */
+import type { Anchor } from './lib/anchor';
 
 export const DB_NAME = 'canon-app';
 export const DB_VERSION = 3;
@@ -55,6 +56,8 @@ export interface Note {
   /** Notes are saved with kind 'comment'. 'note' and meant/participant come from older research-note data and are kept only so it still loads; they display as a plain note. */
   kind?: 'comment' | 'note'; author?: string; replies?: Reply[]; resolved?: boolean;
   fx?: number; fy?: number; py?: number; wx?: number; wy?: number;
+  /** The element the note is on, for notes left on a page Canon can read. fx and py stay as the fallback. */
+  anchor?: Anchor;
   source?: 'canvas' | 'preview';
   said: string; meant?: string; participant?: string; createdAt: number;
 }

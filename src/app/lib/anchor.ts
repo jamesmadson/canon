@@ -1,0 +1,99 @@
+/**
+ * Notes on a page attach to the element under the click, so they follow it
+ * when a later version moves it. The element is found again by a CSS
+ * selector: its id when it has a unique one, otherwise the shortest class
+ * path that matches only it. Hosted pages from another site can't be read,
+ * so notes there keep their page position.
+ */
+
+export interface Anchor {
+  /** Finds the element again, such as `#signup` or `.pricing .card:nth-of-type(2)`. */
+  selector: string;
+  /** Where in the element the click was, from 0 to 1 across and down. */
+  ox: number;
+  oy: number;
+}
+
+export interface Spot { x: number; y: number }
+
+const escape = (s: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s.replace(/[^\w-]/g, (c) => `\\${c}`));
+
+const matchesOnly = (doc: Document, selector: string, el: Element) => {
+  try {
+    const found = doc.querySelectorAll(selector);
+    return found.length === 1 && found[0] === el;
+  } catch {
+    return false;
+  }
+};
+
+/** One step of a path: the tag with its classes, and a position among same-tag siblings when needed. */
+function step(el: Element, withIndex: boolean): string {
+  const classes = [...el.classList].filter((c) => /^[A-Za-z_-][\w-]*$/.test(c)).slice(0, 3).map((c) => `.${escape(c)}`).join('');
+  const tag = el.tagName.toLowerCase();
+  if (withIndex && el.parentElement) {
+    const same = [...el.parentElement.children].filter((c) => c.tagName === el.tagName);
+    if (same.length > 1) return `${tag}${classes}:nth-of-type(${same.indexOf(el) + 1})`;
+  }
+  return classes || tag;
+}
+
+/** The shortest selector that finds only `el` in its document. */
+export function selectorFor(el: Element): string | null {
+  const doc = el.ownerDocument;
+  if (el.id && matchesOnly(doc, `#${escape(el.id)}`, el)) return `#${escape(el.id)}`;
+  const path: string[] = [];
+  let at: Element | null = el;
+  for (let depth = 0; at && at !== doc.documentElement && at !== doc.body && depth < 6; depth++) {
+    if (depth > 0 && at.id && matchesOnly(doc, `#${escape(at.id)}`, at)) {
+      const withId = [`#${escape(at.id)}`, ...path].join(' ');
+      if (matchesOnly(doc, withId, el)) return withId;
+    }
+    for (const withIndex of [false, true]) {
+      const candidate = [step(at, withIndex), ...path].join(' ');
+      if (matchesOnly(doc, candidate, el)) return candidate;
+    }
+    path.unshift(step(at, true));
+    at = at.parentElement;
+  }
+  const full = path.join(' ');
+  return full && matchesOnly(doc, full, el) ? full : null;
+}
+
+const scrollOf = (doc: Document) => ({ x: doc.defaultView?.scrollX ?? 0, y: doc.defaultView?.scrollY ?? 0 });
+
+/** The anchor for a click at `x`, `y` in the page's own pixels, or null when only the page is there. */
+export function anchorAt(doc: Document, x: number, y: number): Anchor | null {
+  const s = scrollOf(doc);
+  const el = doc.elementFromPoint?.(x - s.x, y - s.y);
+  if (!el || el === doc.documentElement || el === doc.body) return null;
+  const selector = selectorFor(el);
+  if (!selector) return null;
+  const r = el.getBoundingClientRect();
+  const clamp = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+  return { selector, ox: clamp((x - s.x - r.left) / r.width), oy: clamp((y - s.y - r.top) / r.height) };
+}
+
+/** Where an anchor sits now, in the page's own pixels, or null when its element is gone. */
+export function placeAnchor(doc: Document, a: Anchor): Spot | null {
+  let el: Element | null = null;
+  try {
+    el = doc.querySelector(a.selector);
+  } catch {
+    return null;
+  }
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const s = scrollOf(doc);
+  return { x: r.left + s.x + a.ox * r.width, y: r.top + s.y + a.oy * r.height };
+}
+
+/** The document inside a frame when Canon may read it: its own stored copies, not another site's pages. */
+export function readableDoc(iframe: HTMLIFrameElement | null | undefined): Document | null {
+  try {
+    const doc = iframe?.contentDocument;
+    return doc && doc.readyState !== 'loading' && doc.body ? doc : null;
+  } catch {
+    return null;
+  }
+}
