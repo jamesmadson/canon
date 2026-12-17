@@ -207,6 +207,15 @@ export const addVersion = (frame: Frame, w: Way, askUrl: () => Promise<string | 
 /** A project, or a way to make one that runs only once there is something to put in it. */
 export type ProjectRef = string | (() => Promise<string>);
 
+/** Runs an add, then opens what it added when that is one prototype. Several at once stay in the list. Returns what was added. */
+export async function openWhatIsAdded(run: () => Promise<unknown>, open: (f: Frame) => void): Promise<Frame[]> {
+  const before = new Set(store.getState().frames.map((f) => f.id));
+  await run();
+  const added = store.getState().frames.filter((f) => !before.has(f.id));
+  if (added.length === 1) open(added[0]);
+  return added;
+}
+
 /** Runs one way in. Returns how many prototypes were added. */
 export async function runWay(way: Way, projectId: ProjectRef, boardId: string | undefined, askUrl: () => Promise<string | null>, opts: Pick<AddOpts, 'askSameName'> = {}): Promise<number> {
   const kind = way === 'url' ? 'link' : way === 'files' ? 'file' : 'folder';

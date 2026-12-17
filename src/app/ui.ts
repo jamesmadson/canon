@@ -27,7 +27,7 @@ import { type Card, type Scope, cardOf, cardsOf, countPrototypes, scopeCards, ta
 import { Avatar } from './comments';
 import { ReachNote, useHomeProbe } from './live';
 import { record } from './lib/tester';
-import { html, Icon, useStore, go, ago, pageCount, frameSrc, SANDBOX, addGroups, runWay, showsCover, coverSrc, type Way } from './shared';
+import { html, Icon, useStore, go, ago, pageCount, frameSrc, SANDBOX, addGroups, openWhatIsAdded, runWay, showsCover, coverSrc, type Way } from './shared';
 import { Modal } from './feedback';
 
 export { BASE } from './shared';
@@ -208,7 +208,7 @@ export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes'
       </div>
       <span class="spacer"></span>
       <${ProjectMenu} id=${id} name=${project.name} pinned=${!!project.pinned} />
-      ${tab === 'prototypes' && html`<${AddMenu} primary label="Add" onWay=${(w: Way) => runWay(w, id, undefined, askUrl)} />`}
+      ${tab === 'prototypes' && html`<${AddMenu} primary label="Add" onWay=${(w: Way) => openWhatIsAdded(() => runWay(w, id, undefined, askUrl), openPrototype)} />`}
       ${tab === 'boards' && html`<button class="btn primary" onClick=${newBoard}><${Icon} name="plus" />New board</button>`}
     </div>
     ${tab === 'prototypes' && html`<${Library} projectId=${id} askUrl=${askUrl} />`}
