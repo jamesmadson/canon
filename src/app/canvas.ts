@@ -99,7 +99,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
   // refreshed or relocated prototype redraws even when its name and size did not change.
   const order = useMemo(() => {
     if (!tidy) return null;
-    const counts = (f: BoardFrame) => store.allNotesOf(f.id).filter((n) => !n.resolved).length;
+    const counts = (f: BoardFrame) => store.notesShownOn(f.id).filter((n) => !n.resolved).length;
     const items = allFrames.map((f) => ({ ...f, kind: f.kind, pages: pageCount(f), boards: 1, comments: counts(f) }));
     return sortPrototypes(items, sort).map((i) => i.id);
   }, [tidy, sort, allFrames.map((f) => `${f.id}:${f.name}:${f.w}x${f.h}`).join(), s.notes.length]);
@@ -287,7 +287,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
   const canvasNotes = store.canvasNotesOf(id).filter(visible);
   // Focus shows the version the address names, even when the spot shows another.
   const focused = (focus && s.frames.find((f) => f.id === focus)) || null;
-  const thread = s.notes.find((n) => n.id === openThread) ?? null;
+  const thread = store.shownNote(openThread, frames.map((f) => f.id));
 
   // Where a thread's pin sits on screen, for its popover and for jumping to it.
   const pinScreen = (n: Note): Point | null => {
@@ -502,7 +502,7 @@ function LinkDisplay({ frame }: { frame: Frame }) {
 
 function Inspector({ frame, askUrl, onFocus, onEnter, onRemove, onComment, onOpenThread }: { frame: BoardFrame; askUrl: () => Promise<string | null>; onFocus: () => void; onEnter: () => void; onRemove: () => void; onComment: () => void; onOpenThread: (n: Note) => void }) {
   const notes = store.notesOf(frame.id);
-  const all = store.allNotesOf(frame.id);
+  const all = store.notesShownOn(frame.id);
   const multi = pageCount(frame) > 1;
   const onBoards = store.boardsHolding(frame.id);
   return html`<aside class="inspector" onPointerDown=${(e: Event) => e.stopPropagation()}>

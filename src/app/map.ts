@@ -160,7 +160,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
 
   const { w, h } = frame;
   const unlinkedTop = layout.unlinked.length ? layout.positions[layout.unlinked[0]] : null;
-  const thread = s.notes.find((n) => n.id === openThread) ?? null;
+  const thread = store.shownNote(openThread, [frameId]);
   const threadAt = (() => {
     if (!thread) return null;
     if (thread.wx !== undefined) return { x: cam.x + thread.wx * cam.zoom, y: cam.y + (thread.wy ?? 0) * cam.zoom };

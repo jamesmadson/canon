@@ -58,6 +58,8 @@ export interface Note {
   fx?: number; fy?: number; py?: number; wx?: number; wy?: number;
   /** The element the note is on, for notes left on a page Canon can read. fx and py stay as the fallback. */
   anchor?: Anchor;
+  /** Set only on a copy shown on a later version: the version the note was left on. Never saved. */
+  carriedFrom?: string;
   source?: 'canvas' | 'preview';
   said: string; meant?: string; participant?: string; createdAt: number;
 }

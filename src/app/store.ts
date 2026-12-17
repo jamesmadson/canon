@@ -136,15 +136,56 @@ export function framesOf(boardId: string): BoardFrame[] {
   return out.sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/** Notes on one page of a prototype. With no page, the notes on its entry page. */
+/** Notes on one page of a prototype, with open notes carried from its earlier versions. With no page, the notes on its entry page. */
 export function notesOf(frameId: string, page?: string) {
   const frame = state.frames.find((f) => f.id === frameId);
   const target = page ?? frame?.entry;
   return state.notes
     .filter((n) => n.frameId === frameId && n.wx === undefined && (n.page ?? frame?.entry) === target)
+    .concat(frame ? carriedOnto(frame).filter((n) => n.page === target) : [])
     .sort((a, b) => a.createdAt - b.createdAt);
 }
+
+/**
+ * Open notes left on an element in an earlier version of a prototype, shown on
+ * this version too. Each is a copy for display: it keeps its id, so replies and
+ * resolving reach the note itself, and frameId names this version while
+ * carriedFrom names the version it was left on. A note on the old entry page
+ * lands on the new entry page.
+ */
+export function carriedOnto(frame: Frame): Note[] {
+  const key = stackKey(frame);
+  const earlier = state.frames.filter((f) => f.id !== frame.id && stackKey(f) === key && f.createdAt < frame.createdAt);
+  return earlier.flatMap((old) =>
+    state.notes
+      .filter((n) => n.frameId === old.id && n.anchor && !n.resolved && n.wx === undefined)
+      .map((n) => {
+        const left = n.page ?? old.entry;
+        return { ...n, frameId: frame.id, page: left === old.entry ? frame.entry : left, carriedFrom: old.id };
+      }),
+  );
+}
+
+/** A note as one of these prototypes shows it: where it was left if that is among them, else carried onto one. */
+export function shownNote(id: string | null, frameIds: string[]): Note | null {
+  const n = state.notes.find((x) => x.id === id);
+  if (!n || !n.frameId || frameIds.includes(n.frameId)) return n ?? null;
+  for (const fid of frameIds) {
+    const f = state.frames.find((x) => x.id === fid);
+    const copy = f && carriedOnto(f).find((x) => x.id === id);
+    if (copy) return copy;
+  }
+  return n;
+}
+
+/** Which version of its prototype this is, counting from 1. */
+export const versionNumber = (frameId: string) => versionOf(stackOf(frameId), frameId);
 export const allNotesOf = (frameId: string) => state.notes.filter((n) => n.frameId === frameId);
+/** Every note a prototype shows, its own and those carried from earlier versions. */
+export const notesShownOn = (frameId: string) => {
+  const frame = state.frames.find((f) => f.id === frameId);
+  return allNotesOf(frameId).concat(frame ? carriedOnto(frame) : []);
+};
 export const canvasNotesOf = (boardId: string) => state.notes.filter((n) => n.boardId === boardId && !n.frameId);
 /** Notes dropped on the open canvas inside a bundle, in that bundle's own space. */
 export const bundleCanvasNotesOf = (frameId: string) => state.notes.filter((n) => n.frameId === frameId && n.wx !== undefined);
@@ -165,7 +206,7 @@ export function libraryItems(projectId: string): (LibraryItem & { frame: Frame }
   return prototypesOf(projectId).map((f) => ({
     id: f.id, name: f.name, kind: f.kind, pages: f.pages?.length ?? 1,
     boards: state.placements.filter((p) => p.frameId === f.id).length,
-    comments: allNotesOf(f.id).filter((n) => !n.resolved).length,
+    comments: notesShownOn(f.id).filter((n) => !n.resolved).length,
     createdAt: f.createdAt, updatedAt: f.updatedAt, summary: f.summary, tags: f.tags, starred: f.starred, archived: f.archived, frame: f,
   }));
 }
