@@ -24,15 +24,17 @@ export function Pin({ n, note, left, top, active, lost, onOpen }: { n: number; n
 
 /* ── Notes on an element ───────────────────────────────────────────────── */
 // Where each anchored note was last found on its page, or false when its element is gone.
+// Keyed by version and note, since a carried note shows on more than one version.
 const found = new Map<string, Spot | false>();
+const spotKey = (n: Note) => `${n.frameId}:${n.id}`;
 
 /** Where a note sits on its page, in the page's pixels: on its element when found, else where it was left. */
 export function notePoint(n: Note, w: number, h: number): Spot {
-  const spot = found.get(n.id);
+  const spot = found.get(spotKey(n));
   if (spot) return spot;
   return { x: (n.fx ?? 0) * w, y: Math.min(store.noteY(n, h), h) };
 }
-export const isLost = (n: Note) => found.get(n.id) === false;
+export const isLost = (n: Note) => found.get(spotKey(n)) === false;
 
 /** The element under a click on a page, when the page can be read. `frameEl` holds the page's frame. */
 export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor | undefined {
@@ -59,8 +61,8 @@ export function PagePins({ notes, w, h, active, onOpen }: { notes: Note[]; w: nu
       for (const n of notes) {
         if (!n.anchor) continue;
         const spot = placeAnchor(doc, n.anchor) ?? false;
-        const was = found.get(n.id);
-        if (spot === false ? was !== false : !was || was.x !== spot.x || was.y !== spot.y) { found.set(n.id, spot); changed = true; }
+        const was = found.get(spotKey(n));
+        if (spot === false ? was !== false : !was || was.x !== spot.x || was.y !== spot.y) { found.set(spotKey(n), spot); changed = true; }
       }
       if (changed) redraw((v) => v + 1);
     };
@@ -140,7 +142,7 @@ export function Thread({ note, sx, sy, onClose }: { note: Note; sx: number; sy: 
       <div>
         <div class="msg-meta"><b>${authorOf(note)}</b><span>${ago(note.createdAt)}</span>${note.page && html`<span>${pageName(note.page)}</span>`}</div>
         <p>${note.said}</p>
-        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.selector}</code>${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
+        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
       </div>
     </div>
     ${(note.replies ?? []).map((r) => html`<div class="msg"><${Avatar} name=${r.author} /><div><div class="msg-meta"><b>${r.author}</b><span>${ago(r.createdAt)}</span></div><p>${r.body}</p></div></div>`)}

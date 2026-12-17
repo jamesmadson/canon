@@ -116,6 +116,19 @@ export const TOOL_DEFS = [
       archived: { type: 'boolean', description: 'Show archived prototypes instead of live ones.' },
     }),
   },
+  {
+    name: 'canon_notes',
+    description: 'Read the open notes people left on a prototype, in their own words, on the current version unless you pass version. A note on an element names it with a CSS selector in on, such as #hero .card; find that element in the prototype\'s source and change it. A note without one gives where it sits on the page. Notes left on earlier versions carry onto later ones and say fromVersion. To answer them, change the code, build it, and add the result with canon_update and a folder: it becomes the next version, the open notes carry onto it, and the person checks and resolves them. Notes are read only: you cannot reply to, change or resolve them.',
+    inputSchema: schema(
+      {
+        project: PROJECT,
+        frame: str('Prototype name or id.'),
+        board: str('Board name or id, to narrow the search.'),
+        version: { type: 'integer', minimum: 1, description: 'Which version, counting from 1. The current one when left out.' },
+      },
+      ['frame'],
+    ),
+  },
   { name: 'canon_open', description: 'Show a board or frame in Canon.', inputSchema: schema(OPEN_PROPS) },
   { name: 'canon_link', description: 'Get a link to a board or frame.', inputSchema: schema(OPEN_PROPS) },
 ];
@@ -272,7 +285,7 @@ export function makeTools({ bridge, appBase, pairing, readPage = realReadPage, r
     }
   }
 
-  const lists = { canon_status: 'status', canon_find: 'find', canon_open: 'open', canon_link: 'link' };
+  const lists = { canon_status: 'status', canon_find: 'find', canon_notes: 'notes', canon_open: 'open', canon_link: 'link' };
 
   return {
     list: TOOL_DEFS,

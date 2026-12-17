@@ -2,6 +2,13 @@
 
 Notes for each release of the usecanon package, newest first.
 
+## 0.2.0 · 2026-12-17
+
+- New `canon_notes` tool: the agent reads the open notes on a prototype, in people's own words. A note on an element names it with a CSS selector, so the agent can find it in the code, change it, and add the build as the next version.
+- Notes on an element carry onto later versions, so the agent sees what is still open.
+- Notes stay read only for agents. They can't reply to, change or resolve a note.
+- Also includes the changes listed under 0.1.1, which was never published to npm.
+
 ## 0.1.1 · 2026-11-21
 
 - `npx usecanon` shows a help screen with the CANON banner and a list of what the agent can do.

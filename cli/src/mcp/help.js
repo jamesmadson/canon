@@ -32,6 +32,7 @@ export const TOOL_HELP = {
   canon_add: ['Puts a prototype in a project, as a link or a stored build.', 'Put what you just built into Canon.'],
   canon_update: ['Renames, tags, stars, moves or adds a new version of a prototype.', 'Add this round as a new version of the pricing page.'],
   canon_find: ['Lists or searches your projects and prototypes.', 'What prototypes do I have in the onboarding project?'],
+  canon_notes: ['Reads the open notes on a prototype, so your agent can act on them.', 'Read the notes on the pricing page and fix them.'],
   canon_open: ['Shows a project or prototype in your Canon tab.', 'Show me the pricing page in Canon.'],
   canon_link: ['Gives you a link to a project or prototype.', 'Give me a link to the latest version of the pricing page.'],
 };

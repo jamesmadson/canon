@@ -1,6 +1,6 @@
 /**
- * What a paired agent can do to this tab: add, update, find, open, link and
- * status, over projects, boards, the library, placements and version stacks.
+ * What a paired agent can do to this tab: add, update, find, notes, open, link
+ * and status, over projects, boards, the library, placements and version stacks.
  * Pure over a state snapshot and injected store actions, so it can be tested
  * without IndexedDB. The store actions tell other tabs themselves.
  *
@@ -14,7 +14,8 @@
 
 import type * as store from '../store';
 import type { State } from '../store';
-import type { Board, Frame, FrameMeta, Placement, Project } from '../db';
+import type { Board, Frame, FrameMeta, Note, Placement, Project } from '../db';
+import { carriedOnto } from '../lib/carry';
 import { type Address, buildAddress, safePath } from '../lib/address';
 import { checkPrototypeUrl, parseWidth, resolveByName, resolveStack } from '../lib/resolve';
 import { metaOf } from '../lib/meta';
@@ -526,6 +527,48 @@ function find(args: Args, deps: OpsDeps) {
   return { projects, ...(truncated ? { truncated: true } : {}) };
 }
 
+/* ── notes ─────────────────────────────────────────────────────────────── */
+
+const MAX_NOTES = 100;
+
+/**
+ * The open notes on one version of a prototype, the current one unless asked,
+ * with those carried from earlier versions. Read only: an agent never adds,
+ * changes or resolves a note (D-148).
+ */
+function notes(args: Args, deps: OpsDeps) {
+  const s = deps.state();
+  let version: number | null = null;
+  if (args.version !== undefined) {
+    if (!Number.isInteger(args.version) || (args.version as number) < 1) throw new Refused('version must be a positive whole number.');
+    version = args.version as number;
+  }
+  const { stack } = pickStack(s, args);
+  if (version !== null && version > stack.length) {
+    throw new Refused(`That prototype has ${stack.length === 1 ? 'only 1 version' : `${stack.length} versions`}, so there is no version ${version}.`);
+  }
+  const member = version === null ? currentOf(stack) : stack[version - 1];
+  const own = s.notes.filter((n) => n.frameId === member.id);
+  const shown = own.filter((n) => !n.resolved).concat(carriedOnto(s.frames, s.notes, member)).sort((a, b) => a.createdAt - b.createdAt);
+  const row = (n: Note) => ({
+    id: n.id,
+    said: n.said,
+    by: n.author || 'Someone',
+    ...(n.wx !== undefined ? { on: 'the open canvas around the pages' } : n.anchor ? { on: n.anchor.selector } : { at: { across: `${Math.round((n.fx ?? 0) * 100)}%`, down: `${Math.round(n.py ?? (n.fy ?? 0) * member.h)}px` } }),
+    ...(n.page ? { page: n.page } : {}),
+    ...(n.carriedFrom ? { fromVersion: versionOf(stack, n.carriedFrom) } : {}),
+    ...(n.replies?.length ? { replies: n.replies.map((r) => ({ by: r.author, said: r.body })) } : {}),
+    left: new Date(n.createdAt).toISOString(),
+  });
+  return {
+    frameId: member.id, frame: member.name, version: versionOf(stack, member.id), versions: stack.length,
+    link: frameLink(deps, member.id),
+    open: shown.slice(0, MAX_NOTES).map(row),
+    ...(shown.length > MAX_NOTES ? { truncated: true } : {}),
+    resolved: own.filter((n) => n.resolved).length,
+  };
+}
+
 function status(deps: OpsDeps) {
   const s = deps.state();
   const route = deps.route();
@@ -594,6 +637,8 @@ export async function runOp(op: string, args: unknown, deps: OpsDeps): Promise<O
         return { ok: true, result: { staged: true } };
       case 'find':
         return { ok: true, result: find(a, deps) };
+      case 'notes':
+        return { ok: true, result: notes(a, deps) };
       case 'status':
         return { ok: true, result: status(deps) };
       case 'link':
