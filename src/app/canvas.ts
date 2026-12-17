@@ -12,7 +12,7 @@ import { buildAddress } from './lib/address';
 import { openHash } from './lib/nav';
 import { Focus, type FullAddress } from './prototype';
 import { useWheel } from './map';
-import { Composer, CommentsPanel, Pin, Thread, isComment, type Draft } from './comments';
+import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, type Draft } from './comments';
 import { PrototypeActions, ZoomControls } from './bar';
 import { FrameBody, LiveSwitch } from './live';
 import { Modal } from './feedback';
@@ -208,7 +208,8 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
       if (live === f.id) return;
       if (tool === 'comment') {
         const p = posOf(f);
-        setDraft({ frameId: f.id, page: f.entry, fx: (world.x - p.x) / f.w, py: world.y - p.y, sx: screen.x, sy: screen.y });
+        const x = world.x - p.x, y = world.y - p.y;
+        setDraft({ frameId: f.id, page: f.entry, fx: x / f.w, py: y, anchor: anchorIn(frameEl, x, y), sx: screen.x, sy: screen.y });
         return;
       }
       setSelected(f.id);
@@ -294,13 +295,15 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     const f = frames.find((x) => x.id === n.frameId);
     if (!f) return null;
     const p = posOf(f);
-    return { x: cam.x + (p.x + (n.fx ?? 0) * f.w) * cam.zoom, y: cam.y + (p.y + Math.min(store.noteY(n, f.h), f.h)) * cam.zoom };
+    const at = notePoint(n, f.w, f.h);
+    return { x: cam.x + (p.x + at.x) * cam.zoom, y: cam.y + (p.y + Math.min(at.y, f.h)) * cam.zoom };
   };
   const jumpTo = (n: Note) => {
     const el = canvasRef.current;
     const f = frames.find((x) => x.id === n.frameId);
     if (el) {
-      const wp = n.frameId && f ? { x: posOf(f).x + (n.fx ?? 0) * f.w, y: posOf(f).y + store.noteY(n, f.h) } : { x: n.wx ?? 0, y: n.wy ?? 0 };
+      const at = n.frameId && f ? notePoint(n, f.w, f.h) : null;
+      const wp = at && f ? { x: posOf(f).x + at.x, y: posOf(f).y + at.y } : { x: n.wx ?? 0, y: n.wy ?? 0 };
       const zoom = Math.max(cam.zoom, 0.5);
       setCam({ zoom, x: el.clientWidth * 0.4 - wp.x * zoom, y: el.clientHeight * 0.4 - wp.y * zoom });
     }
@@ -365,7 +368,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
                   : html`<${FrameBody} frame=${f} />`}
                 <div class="frame-shield"></div>
               </div>
-              ${notes.map((n, i) => html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${(n.fx ?? 0) * f.w} top=${Math.min(store.noteY(n, f.h), f.h)} active=${openThread === n.id} onOpen=${() => setOpenThread(n.id)} />`)}
+              <${PagePins} notes=${notes} w=${f.w} h=${f.h} active=${openThread} onOpen=${(n: Note) => setOpenThread(n.id)} />
               ${draft?.frameId === f.id && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * f.w, top: draft.py }}>+</span>`}
             </div>`;
           })}
@@ -386,7 +389,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
 
         ${dragOver && html`<div class="dropzone">Drop to add to ${board.name}</div>`}
         ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
-          const made = await store.addNote({ boardId: id, frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
+          const made = await store.addNote({ boardId: id, frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
           setDraft(null);
           setTool('select');
           setOpenThread(isComment(made) ? null : null);

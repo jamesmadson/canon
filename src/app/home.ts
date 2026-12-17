@@ -13,7 +13,8 @@ import { AddMenu, BoardLinks, ProtoRow, ShelfCard } from './parts';
 import { TagBar } from './tagbar';
 import { FolderHome } from './folders';
 import { useHomeProbe } from './live';
-import { addGroups, html, Icon, runWay, useStore, type Way } from './shared';
+import { addGroups, html, Icon, openWhatIsAdded, runWay, useStore, type Way } from './shared';
+import { openPrototype } from './prototype';
 import type { Project } from './db';
 
 /** The layouts HomeBody can draw. The switch offers Folders and List; the shelf is kept for the drop animation's tests and code paths. */
@@ -234,7 +235,8 @@ export function Home({ scope, askUrl, onOpen, tags = [], onTags }: { scope: Scop
   const way = async (w: Way, projectId: string | null) => {
     // With no project yet, "My prototypes" is made only once the dialog or picker returns something to add.
     const target = projectId ?? dropTarget(store.getState().projects, null) ?? (async () => (await store.createProject('My prototypes')).id);
-    await track(null, () => runWay(w, target, undefined, askUrl));
+    // A prototype added from the Add button opens, so the person lands in it.
+    await openWhatIsAdded(() => track(null, () => runWay(w, target, undefined, askUrl)), openPrototype);
   };
   const addLinks = async (links: string[], projectId: string | null) => {
     const target = await ensureProject(projectId ?? dropTarget(store.getState().projects, null));

@@ -1,11 +1,12 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Note } from './db';
 import { initials, personTone } from './lib/library';
+import { anchorAt, placeAnchor, readableDoc, type Anchor, type Spot } from './lib/anchor';
 import { html, Icon, ago, pageName } from './shared';
 
 /** Where a new thread will go, plus where on screen to open the composer. */
-export type Draft = { frameId?: string; page?: string; fx?: number; py?: number; wx?: number; wy?: number; sx: number; sy: number };
+export type Draft = { frameId?: string; page?: string; fx?: number; py?: number; anchor?: Anchor; wx?: number; wy?: number; sx: number; sy: number };
 
 export const isComment = (n: Note) => n.kind === 'comment';
 const authorOf = (n: Note) => n.author || 'You';
@@ -14,12 +15,72 @@ export const Avatar = ({ name, size = 22 }: { name: string; size?: number }) =>
   html`<span class=${`avatar${personTone(name) === 'pin' ? ' alt' : ''}`} style=${{ width: size, height: size, fontSize: size * 0.42 }}>${initials(name)}</span>`;
 
 /** Comments are round with the author's initials, Figma style; older notes without an author are numbered. */
-export function Pin({ n, note, left, top, active, onOpen }: { n: number; note: Note; left: number; top: number; active?: boolean; onOpen: () => void }) {
+export function Pin({ n, note, left, top, active, lost, onOpen }: { n: number; note: Note; left: number; top: number; active?: boolean; lost?: boolean; onOpen: () => void }) {
   const comment = isComment(note);
-  const cls = `pin${comment ? ` comment${personTone(authorOf(note)) === 'pin' ? ' alt' : ''}` : ''}${note.source === 'preview' && !comment ? ' from-preview' : ''}${note.resolved ? ' resolved' : ''}${active ? ' active' : ''}`;
-  const style = comment ? { left, top } : { left, top };
-  return html`<button class=${cls} style=${style} title=${note.said} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}`}
+  const cls = `pin${comment ? ` comment${personTone(authorOf(note)) === 'pin' ? ' alt' : ''}` : ''}${note.source === 'preview' && !comment ? ' from-preview' : ''}${note.resolved ? ' resolved' : ''}${lost ? ' lost' : ''}${active ? ' active' : ''}`;
+  return html`<button class=${cls} style=${{ left, top }} title=${lost ? `${note.said} (element not found)` : note.said} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}${lost ? ', element not found' : ''}`}
     onPointerDown=${(e: Event) => { e.stopPropagation(); onOpen(); }}>${comment ? initials(authorOf(note)) : n}${(note.replies?.length ?? 0) > 0 && html`<i>${note.replies!.length + 1}</i>`}</button>`;
+}
+
+/* ── Notes on an element ───────────────────────────────────────────────── */
+// Where each anchored note was last found on its page, or false when its element is gone.
+const found = new Map<string, Spot | false>();
+
+/** Where a note sits on its page, in the page's pixels: on its element when found, else where it was left. */
+export function notePoint(n: Note, w: number, h: number): Spot {
+  const spot = found.get(n.id);
+  if (spot) return spot;
+  return { x: (n.fx ?? 0) * w, y: Math.min(store.noteY(n, h), h) };
+}
+export const isLost = (n: Note) => found.get(n.id) === false;
+
+/** The element under a click on a page, when the page can be read. `frameEl` holds the page's frame. */
+export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor | undefined {
+  const doc = readableDoc(frameEl?.querySelector('iframe'));
+  return (doc && anchorAt(doc, x, y)) || undefined;
+}
+
+/**
+ * The pins on one page. Anchored notes are placed on their element once the
+ * page has loaded, and again whenever the page inside is swapped.
+ */
+export function PagePins({ notes, w, h, active, onOpen }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void }) {
+  const probe = useRef<HTMLSpanElement>(null);
+  const [, redraw] = useState(0);
+  const key = notes.map((n) => n.id).join();
+  useEffect(() => {
+    const holder = probe.current?.parentElement;
+    if (!holder) return;
+    let frame: HTMLIFrameElement | null = null;
+    const place = () => {
+      const doc = readableDoc(frame);
+      if (!doc) return;
+      let changed = false;
+      for (const n of notes) {
+        if (!n.anchor) continue;
+        const spot = placeAnchor(doc, n.anchor) ?? false;
+        const was = found.get(n.id);
+        if (spot === false ? was !== false : !was || was.x !== spot.x || was.y !== spot.y) { found.set(n.id, spot); changed = true; }
+      }
+      if (changed) redraw((v) => v + 1);
+    };
+    const bind = () => {
+      const next = holder.querySelector('iframe');
+      if (next === frame) return;
+      frame?.removeEventListener('load', place);
+      frame = next;
+      frame?.addEventListener('load', place);
+      place();
+    };
+    bind();
+    const watch = new MutationObserver(bind);
+    watch.observe(holder, { childList: true, subtree: true });
+    return () => { watch.disconnect(); frame?.removeEventListener('load', place); };
+  }, [key]);
+  return html`<span ref=${probe} hidden></span>${notes.map((n, i) => {
+    const p = notePoint(n, w, h);
+    return html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${p.x} top=${Math.min(p.y, h)} lost=${isLost(n)} active=${active === n.id} onOpen=${() => onOpen(n)} />`;
+  })}`;
 }
 
 function NameField({ onDone }: { onDone: () => void }) {
@@ -79,6 +140,7 @@ export function Thread({ note, sx, sy, onClose }: { note: Note; sx: number; sy: 
       <div>
         <div class="msg-meta"><b>${authorOf(note)}</b><span>${ago(note.createdAt)}</span>${note.page && html`<span>${pageName(note.page)}</span>`}</div>
         <p>${note.said}</p>
+        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.selector}</code>${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
       </div>
     </div>
     ${(note.replies ?? []).map((r) => html`<div class="msg"><${Avatar} name=${r.author} /><div><div class="msg-meta"><b>${r.author}</b><span>${ago(r.createdAt)}</span></div><p>${r.body}</p></div></div>`)}

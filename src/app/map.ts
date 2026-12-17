@@ -8,7 +8,7 @@ import * as store from './store';
 import type { Frame, Note } from './db';
 import { type Camera, fitCamera, screenToWorld, zoomAt } from './lib/layout';
 import { iaLayout, splitNav } from './lib/bundle';
-import { Composer, Pin, Thread, type Draft } from './comments';
+import { Composer, PagePins, Pin, Thread, anchorIn, notePoint, type Draft } from './comments';
 import { html, Icon, useStore, frameSrc, previewUrl, pageName, SANDBOX, NoteItem } from './shared';
 
 /* ── Camera: pinch or Cmd/Ctrl + scroll zooms at the pointer, scroll pans ── */
@@ -133,7 +133,8 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
       setSelected(page);
       if (tool === 'comment') {
         const p = layout.positions[page];
-        setDraft({ frameId, page, fx: (world.x - p.x) / frame.w, py: world.y - p.y, sx: screen.x, sy: screen.y });
+        const x = world.x - p.x, y = world.y - p.y;
+        setDraft({ frameId, page, fx: x / frame.w, py: y, anchor: anchorIn(pageEl, x, y), sx: screen.x, sy: screen.y });
       }
       return;
     }
@@ -165,7 +166,8 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
     if (thread.wx !== undefined) return { x: cam.x + thread.wx * cam.zoom, y: cam.y + (thread.wy ?? 0) * cam.zoom };
     const p = layout.positions[thread.page ?? entry];
     if (!p) return null;
-    return { x: cam.x + (p.x + (thread.fx ?? 0) * w) * cam.zoom, y: cam.y + (p.y + Math.min(store.noteY(thread, h), h)) * cam.zoom };
+    const at = notePoint(thread, w, h);
+    return { x: cam.x + (p.x + at.x) * cam.zoom, y: cam.y + (p.y + Math.min(at.y, h)) * cam.zoom };
   })();
   const col = (p: string) => Math.round(layout.positions[p].x / (w + colGap));
 
@@ -211,7 +213,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
                 <iframe src=${frameSrc(frame, page)} title=${page} loading="lazy" sandbox=${SANDBOX}></iframe>
                 <div class="frame-shield"></div>
               </div>
-              ${notes.map((n, i) => html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${(n.fx ?? 0) * w} top=${Math.min(store.noteY(n, h), h)} active=${openThread === n.id} onOpen=${() => { setSelected(page); setOpenThread(n.id); }} />`)}
+              <${PagePins} notes=${notes} w=${w} h=${h} active=${openThread} onOpen=${(n: Note) => { setSelected(page); setOpenThread(n.id); }} />
               ${draft?.page === page && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * w, top: draft.py }}>+</span>`}
             </div>`;
           })}
@@ -220,7 +222,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
         </div>
 
         ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
-          await store.addNote({ boardId: board?.id ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
+          await store.addNote({ boardId: board?.id ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
           setDraft(null);
           setTool('select');
           store.toast('Note added.');
