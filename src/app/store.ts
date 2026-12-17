@@ -9,6 +9,7 @@ import { inheritedMeta, metaOf } from './lib/meta';
 import { SAMPLES, SAMPLE_SITE } from './samples';
 import { nameFromUrl } from './lib/linkname';
 import { refusesFraming } from './lib/framing';
+import { carriedOnto as carryFrom } from './lib/carry';
 import { stackFor, stackKey, swapsFor, versionOf, currentOf } from './lib/versions';
 
 export interface State {
@@ -146,25 +147,7 @@ export function notesOf(frameId: string, page?: string) {
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/**
- * Open notes left on an element in an earlier version of a prototype, shown on
- * this version too. Each is a copy for display: it keeps its id, so replies and
- * resolving reach the note itself, and frameId names this version while
- * carriedFrom names the version it was left on. A note on the old entry page
- * lands on the new entry page.
- */
-export function carriedOnto(frame: Frame): Note[] {
-  const key = stackKey(frame);
-  const earlier = state.frames.filter((f) => f.id !== frame.id && stackKey(f) === key && f.createdAt < frame.createdAt);
-  return earlier.flatMap((old) =>
-    state.notes
-      .filter((n) => n.frameId === old.id && n.anchor && !n.resolved && n.wx === undefined)
-      .map((n) => {
-        const left = n.page ?? old.entry;
-        return { ...n, frameId: frame.id, page: left === old.entry ? frame.entry : left, carriedFrom: old.id };
-      }),
-  );
-}
+export const carriedOnto = (frame: Frame): Note[] => carryFrom(state.frames, state.notes, frame);
 
 /** A note as one of these prototypes shows it: where it was left if that is among them, else carried onto one. */
 export function shownNote(id: string | null, frameIds: string[]): Note | null {

@@ -78,6 +78,7 @@ describe('canon tools', () => {
       ['canon_add', { url: 'http://a.b', project: 'Acme' }, 'add'],
       ['canon_update', { frame: 'x', project: 'Acme' }, 'update'],
       ['canon_find', { project: 'Acme' }, 'find'],
+      ['canon_notes', { frame: 'x', project: 'Acme' }, 'notes'],
       ['canon_open', { project: 'Acme' }, 'open'],
       ['canon_link', { project: 'Acme' }, 'link'],
     ]) {
@@ -86,6 +87,15 @@ describe('canon tools', () => {
       expect(calls[0][0]).toBe(op);
       expect(calls[0][1].project).toBe('Acme');
     }
+  });
+  it('canon_notes needs a prototype and takes a version', async () => {
+    const missing = await setup().tools.call('canon_notes', {});
+    expect(missing.content[0].text).toBe('frame is required.');
+    const { tools, calls } = setup();
+    await tools.call('canon_notes', { frame: 'Pricing', version: 2 });
+    expect(calls[0]).toEqual(['notes', { frame: 'Pricing', version: 2 }]);
+    const bad = await setup().tools.call('canon_notes', { frame: 'Pricing', resolve: true });
+    expect(bad.content[0].text).toBe('resolve is not an option for canon_notes.');
   });
   it('refuses project on canon_status', async () => {
     const r = await setup().tools.call('canon_status', { project: 'Acme' });

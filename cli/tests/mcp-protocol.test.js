@@ -30,9 +30,9 @@ describe('mcp protocol', () => {
     expect(r.protocolVersion).toBe('2025-03-26');
     expect(r.serverInfo.name).toBe('canon');
   });
-  it('lists seven tools', async () => {
+  it('lists eight tools', async () => {
     const [raw] = await run([{ jsonrpc: '2.0', id: 1, method: 'tools/list' }]);
-    expect(JSON.parse(raw).result.tools).toHaveLength(7);
+    expect(JSON.parse(raw).result.tools).toHaveLength(8);
   });
   it('survives garbage and unknown methods, output is only JSON lines', async () => {
     const out = await run(['{nope', { jsonrpc: '2.0', id: 2, method: 'bogus' }, { jsonrpc: '2.0', id: 3, method: 'ping' }]);
