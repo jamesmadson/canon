@@ -438,8 +438,11 @@ function NarrowScreen() {
   };
   return html`<div class="narrow">
     <h1>Canon needs a wider\u00a0window</h1>
-    <p>Widen the window or open Canon on a\u00a0laptop.</p>
-    <button type="button" class="btn" onClick=${copy}>${copied ? 'Copied' : 'Copy link'}</button>
+    <p>Widen the window or open Canon on a laptop. On this phone, you can click through a sample team’s\u00a0prototypes.</p>
+    <div class="narrow-actions">
+      <a class="btn primary" href="../try/">Try the sample</a>
+      <button type="button" class="btn" onClick=${copy}>${copied ? 'Copied' : 'Copy link for later'}</button>
+    </div>
   </div>`;
 }
 

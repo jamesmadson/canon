@@ -162,7 +162,15 @@ if (form) {
     track(window, 'waitlist_submit');
     const result = await submitWaitlist(form.action, new FormData(form));
     if (note) note.textContent = result.message;
-    if (result.ok) track(window, 'waitlist_done');
+    if (result.ok) {
+      track(window, 'waitlist_done');
+      // The field and button go away, so focus moves to the line that says it worked.
+      form.dataset.state = 'done';
+      if (note) {
+        note.tabIndex = -1;
+        note.focus({ preventScroll: true });
+      }
+    }
     // A failure leaves what the person typed and lets them send again.
     if (!result.ok) {
       if (submit) submit.disabled = false;
