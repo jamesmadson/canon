@@ -18,6 +18,7 @@ export const ROADMAP: RoadmapColumn[] = [
     name: 'Now',
     items: [
       { text: 'Usability sessions with five designers' },
+      { text: 'Your agent reads the notes on a prototype, changes what they point at, and adds the result as the next version' },
     ],
   },
   {
@@ -27,6 +28,7 @@ export const ROADMAP: RoadmapColumn[] = [
         text: 'Hosted Canon: share a project with a link, and comments from people who don’t have Canon',
         link: { label: 'Join the waitlist' },
       },
+      { text: 'Browse projects, open prototypes and leave notes from your phone' },
       { text: 'Keep your library in a folder you choose' },
       { text: 'Canon as a downloadable Mac app' },
     ],
