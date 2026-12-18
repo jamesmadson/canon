@@ -13,7 +13,7 @@ import { AddMenu, BoardLinks, ProtoRow, ShelfCard } from './parts';
 import { TagBar } from './tagbar';
 import { FolderHome } from './folders';
 import { useHomeProbe } from './live';
-import { addGroups, html, Icon, openWhatIsAdded, runWay, useStore, type Way } from './shared';
+import { addGroups, go, html, Icon, openWhatIsAdded, runWay, useStore, type Way } from './shared';
 import { openPrototype } from './prototype';
 import type { Project } from './db';
 
@@ -53,7 +53,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function FirstRun({ onChoose, onLink }: { onChoose: () => void; onLink?: () => void }) {
+export function FirstRun({ onChoose, onLink, onSample }: { onChoose: () => void; onLink?: () => void; onSample?: () => void }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -65,6 +65,11 @@ export function FirstRun({ onChoose, onLink }: { onChoose: () => void; onLink?: 
   };
   return html`<div class="first">
     <div class="first-in">
+      ${onSample && html`<div class="first-start">
+        <h1>Every prototype, in one place</h1>
+        <p>Look around a sample project first, or add your own below. Everything stays in this\u00a0browser.</p>
+        <button type="button" class="btn primary" onClick=${onSample}>Try the sample project</button>
+      </div>`}
       <p class="first-label" id="setup-label">Run this in your terminal to add Canon to your agent</p>
       <div class="setup">
         <code aria-labelledby="setup-label">${SETUP_COMMAND}</code>
@@ -281,9 +286,13 @@ export function Home({ scope, askUrl, onOpen, tags = [], onTags }: { scope: Scop
   };
 
   const first = s.frames.length === 0 && scope.kind === 'home';
+  const openSample = async () => {
+    const { project } = await store.createSampleProject();
+    go(`/p/${project.id}`);
+  };
   const dropName = drag?.project ? s.projects.find((p) => p.id === drag.project)?.name : null;
   const body = first
-    ? html`<main class="main" aria-label="Home"><${FirstRun} onChoose=${() => way('files', null)} onLink=${() => way('url', null)} /></main>`
+    ? html`<main class="main" aria-label="Home"><${FirstRun} onChoose=${() => way('files', null)} onLink=${() => way('url', null)} onSample=${openSample} /></main>`
     : html`<${HomeBody} scope=${scope} cards=${cards} projects=${s.projects} view=${view} onView=${setView} chosenTags=${tags} onTags=${onTags}
         tagList=${tagList} onOpen=${onOpen} onWay=${way} arriving=${arriving} landed=${landed} />`;
   return html`<div class="home-drop" onDragOver=${(e: DragEvent) => { if (!accepts(e)) return; e.preventDefault(); setDrag({ project: hitOf(e) }); }}

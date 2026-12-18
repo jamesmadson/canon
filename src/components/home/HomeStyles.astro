@@ -2732,6 +2732,51 @@
     min-height: 20px;
     margin-top: 8px;
   }
+  /* After a sign-up the field, button and fine print give way to one clear
+     line saying it worked. */
+  .form[data-state='done'] :is(.form-hint, .frow, .form-note) {
+    display: none;
+  }
+  .form[data-state='done'] .form-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 11px;
+    background: var(--color-recess);
+    color: var(--color-ink);
+    font-size: 15px;
+    line-height: 24px;
+    outline: none;
+    animation: wl-done 240ms var(--ease) both;
+  }
+  .form[data-state='done'] .form-status::before {
+    content: '';
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--color-ink)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9'/%3E%3C/svg%3E")
+      center / 24px no-repeat;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .form[data-state='done'] .form-status::before {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23151413' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9'/%3E%3C/svg%3E");
+    }
+  }
+  :root[data-theme='dark'] .form[data-state='done'] .form-status::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23151413' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9'/%3E%3C/svg%3E");
+  }
+  @keyframes wl-done {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes wl-done {
+      from { opacity: 0; transform: none; }
+    }
+  }
   .hp {
     position: absolute;
     left: -9999px;
