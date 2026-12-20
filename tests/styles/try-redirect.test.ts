@@ -18,8 +18,8 @@ describe('/try/ redirects to the sample in the app (D-161)', () => {
 
   it('is one small static page with a refresh, a link and noindex', () => {
     expect(files('public/try')).toEqual(['public/try/index.html']);
-    expect(page).toMatch(/<meta http-equiv="refresh" content="0; ?url=\.\.\/app\/#try">/);
-    expect(page).toContain('<a href="../app/#try">Open the sample in the app</a>');
+    expect(page).toMatch(/<meta http-equiv="refresh" content="0; ?url=\/canon\/app\/#try">/);
+    expect(page).toContain('<a href="/canon/app/#try">Open the sample in the app</a>');
     expect(page).toContain('<meta name="robots" content="noindex">');
     expect(page).toContain('<title>Canon sample</title>');
   });

@@ -12,15 +12,13 @@ import AskBand from './AskBand.astro';
 
 interface Props {
   waitlistUrl?: string;
-  /** Which hero opens the page. Tabs is the homepage hero. */
-  hero?: 'scatter' | 'cards' | 'tabs';
 }
-const { waitlistUrl = '', hero = 'tabs' } = Astro.props;
+const { waitlistUrl = '' } = Astro.props;
 ---
 
 <div class="home">
   <div class="wrap">
-    <HeroScatter waitlistUrl={waitlistUrl} variant={hero} />
+    <HeroScatter waitlistUrl={waitlistUrl} />
     <ToolsBand />
     <WaysIn />
     <AgentBand />

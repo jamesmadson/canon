@@ -364,9 +364,6 @@
   .term {
     grid-area: term;
   }
-  .stage {
-    grid-area: stage;
-  }
   /* Wide enough for two columns: the text on the left, the agent prompt on the right. */
   @media (min-width: 1100px) {
     .hero {
@@ -434,21 +431,6 @@
     padding: 0 18px;
   }
 
-  /* The stage: the app window sits on the page ground and dissolves at its
-     bottom and right edges. The terminal is a second window in front. */
-  .stage {
-    position: relative;
-  }
-  .stage::before {
-    content: '';
-    position: absolute;
-    left: -240px;
-    right: -240px;
-    top: -60px;
-    height: 640px;
-    background: radial-gradient(ellipse 50% 70% at 50% 0%, var(--glow), transparent 72%);
-    pointer-events: none;
-  }
   .fade {
     position: relative;
     height: 610px;
@@ -670,19 +652,6 @@
   .slot {
     position: relative;
     min-width: 0;
-  }
-  .landing {
-    position: absolute;
-    inset: 0 0 auto 0;
-    aspect-ratio: 16 / 10;
-    border-radius: 9px;
-    border: 1px dashed var(--color-input-border);
-    display: grid;
-    place-items: center;
-    text-align: center;
-    color: var(--color-ink-soft);
-    font-size: 12px;
-    padding: 0 10px;
   }
   .scard {
     position: relative;
@@ -1762,22 +1731,6 @@
     font-size: 13px;
     line-height: 21px;
     overflow: hidden;
-  }
-  .tbar {
-    display: flex;
-    align-items: center;
-    height: 34px;
-    padding: 0 14px;
-    color: #a29e96;
-    font-size: 12px;
-    box-shadow: inset 0 -1px 0 rgba(237, 235, 230, 0.08);
-  }
-  .tbody {
-    display: grid;
-    gap: 4px;
-    align-content: start;
-    min-height: 136px;
-    padding: 12px 14px 16px;
   }
   .dim {
     color: #a29e96;
@@ -2871,19 +2824,11 @@
     transform: translateY(14px) scale(0.96);
   }
 
-  /* The hero demo loops: the parts it changed fade out together, reset while
-     invisible, and play again. Only opacity changes. */
+  /* The agent demo's typed text, counts and caret change by opacity only. */
   .motion [data-type],
   .motion [data-count],
   .motion [data-caret] {
     transition: opacity 240ms var(--ease);
-  }
-  .motion .fading [data-type],
-  .motion .fading [data-count],
-  .motion .fading [data-caret],
-  .motion .fading [data-step] {
-    opacity: 0 !important;
-    transition: opacity 360ms var(--ease);
   }
 
   /* Reduced motion keeps fades and drops movement. */
@@ -2914,14 +2859,6 @@
   @media (max-width: 960px) {
     .wrap {
       padding-inline: 16px;
-    }
-    .stage {
-      -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 98%);
-      mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 98%);
-    }
-    .stage::before {
-      left: -16px;
-      right: -16px;
     }
     .hero {
       gap: 32px 0;
@@ -3092,12 +3029,13 @@
   .loop-pic p {
     margin: 0;
   }
-  .loop-target {
-    position: relative;
+  .loop-opts {
     display: inline-flex;
     justify-self: start;
+    gap: 8px;
   }
-  .loop-btn {
+  .loop-opt {
+    position: relative;
     display: inline-flex;
     align-items: center;
     height: 40px;
@@ -3107,7 +3045,11 @@
     color: var(--color-ink);
     font-size: 15px;
     line-height: 1;
-    white-space: nowrap;
+  }
+  /* The selected option takes the blue selection fill. */
+  .loop-opt.on {
+    background: color-mix(in srgb, var(--sel) 26%, var(--color-ground));
+    font-weight: 500;
   }
   /* A pin sits on the button's top right corner. White initials on #0062CC. */
   .loop-pin {
@@ -3126,13 +3068,17 @@
     font-weight: 500;
   }
   .loop-note,
-  .loop-say {
+  .loop-say,
+  .loop-reply {
     padding: 10px 12px;
     border-radius: 11px;
     background: var(--color-ground);
     font-size: 14px;
     line-height: 20px;
     text-wrap: pretty;
+  }
+  .loop-reply {
+    background: var(--color-recess);
   }
   .loop-tool {
     color: var(--color-ink-soft);

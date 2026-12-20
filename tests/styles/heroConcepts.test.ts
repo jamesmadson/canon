@@ -19,8 +19,7 @@ describe('the tabs hero', () => {
   it('holds a decorative, hidden stage with no layout of its own that can scroll sideways', () => {
     expect(home).toContain('aria-hidden="true" data-scatter data-variant="tabs"');
     expect(home).toContain('data-prompt="Put all my prototypes in Canon, by project."');
-    const css = read('src/components/home/HeroVariantStyles.astro');
-    expect(css).toContain('clip-path: inset(-700px -50vw 0 -50vw)');
+    expect(read('src/components/home/HeroScatter.astro')).not.toMatch(/xcard|hero-c/);
     expect(read('src/components/home/HomeStyles.astro')).toMatch(/overflow-x: clip/);
   });
 
@@ -28,7 +27,7 @@ describe('the tabs hero', () => {
     expect(home.match(/class="btab"/g)!.length).toBeGreaterThanOrEqual(30);
     expect(home.match(/class="btab canon-tab"/g)).toHaveLength(1);
     expect(read('src/components/home/HeroVariantStyles.astro')).toContain('.btab:nth-child(n + 13):not(.canon-tab)');
-    expect(read('src/scripts/scatter.ts')).toMatch(/CARDS_WIDE[\s\S]*\[-0\.1,[\s\S]*\[1\.07,/);
+    expect(read('src/scripts/scatter.ts')).not.toMatch(/CARDS_|variant === /);
   });
 
   it('opens on eight readable tabs and a real page, then crowds in more tabs before filing', () => {
@@ -71,11 +70,9 @@ describe('the tabs hero', () => {
   // Mutation: drop the reduced motion block, or make the first frame the start state in the markup's own styles.
   it('show the final state without script and with reduced motion, and pause off screen and in a hidden tab', () => {
     const css = read('src/components/home/HeroVariantStyles.astro');
-    expect(css).toMatch(/\.xcard \{[^}]*opacity: 0/);
     expect(css).toMatch(/\.btab:not\(\.canon-tab\) \.btab-in \{\s*opacity: 0/);
     expect(css).toMatch(/\.sstage\.live:not\(\.is-filed\) \.canon-tab \.btab-in/);
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toMatch(/\.xcard \{\s*display: none !important/);
     expect(reduced).toMatch(/\.canon-tab \.btab-in \{\s*opacity: 1 !important/);
     const script = read('src/scripts/scatter.ts');
     expect(script).toContain("matchMedia('(prefers-reduced-motion: reduce)').matches");

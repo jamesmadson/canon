@@ -22,10 +22,23 @@ describe('the note loop band', () => {
 
   it('draws the three steps, each with a text description of its picture', () => {
     const band = html.slice(html.indexOf('id="loop"'), html.indexOf('id="skills"'));
-    expect(band.match(/role="img" aria-label="[^"]{20,}"/g)).toHaveLength(3);
-    for (const text of ['Make the Team plan the default.', 'Read the notes on the pricing page and fix them.', 'canon_notes', 'Version 4', 'From version 3']) {
-      expect(band, text).toContain(text);
-    }
+    const steps = band.split('<li class="panel loop-step">').slice(1);
+    expect(steps).toHaveLength(3);
+    for (const step of steps) expect(step).toMatch(/role="img" aria-label="[^"]{20,}"/);
+    const text = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/\s+/g, ' ');
+    // Step 1: Solo is selected and the pin is on Team, with the note.
+    expect(steps[0]).toMatch(/loop-opt on[^>]*>\s*Solo/);
+    expect(steps[0]).toMatch(/loop-opt">\s*Team\s*<span class="loop-pin">MO/);
+    expect(text(steps[0])).toContain('Make the Team plan the default.');
+    // Step 2: the ask, the reply and the tool name in mono.
+    expect(text(steps[1])).toContain('Read the notes on the pricing page and fix them.');
+    expect(text(steps[1])).toContain('Changed the default to Team. Added version 4.');
+    expect(steps[1]).toMatch(/class="loop-tool mono"[^>]*>canon_notes</);
+    // Step 3: version 4 with Team selected, the same pin, and where it came from.
+    expect(text(steps[2])).toContain('Version 4');
+    expect(text(steps[2])).toContain('From version 3');
+    expect(steps[2]).toMatch(/loop-opt on[^>]*>\s*Team\s*<span class="loop-pin">MO/);
+    expect(steps[2]).not.toMatch(/loop-opt on[^>]*>\s*Solo/);
   });
 
   it('draws the pin in the pin blue with white initials', () => {

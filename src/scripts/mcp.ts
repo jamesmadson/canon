@@ -1,4 +1,3 @@
-
 /**
  * "Try the MCP": opens and closes the panel under the hero buttons.
  *

@@ -32,7 +32,7 @@ Cursor, in `.cursor/mcp.json`:
 ## Notes your agent can act on
 
 1. Pin a note to any element of a prototype in Canon.
-2. Ask your agent to read the notes and fix them, for example "Read the notes on the pricing page and fix them." It calls `canon_notes`, which names each element with a CSS selector.
+2. Ask your agent to read the notes and fix them, for example “Read the notes on the pricing page and fix them.” It calls `canon_notes`, which names each element with a CSS selector.
 3. The fix comes back as the next version. Your note stays on the element it was about, marked as from the earlier version.
 
 ## Pairing

@@ -1,26 +1,6 @@
-import type { ThumbKey } from '../../lib/thumbs';
-
-/**
- * Data for the two hidden hero concepts, /hero-c/ and /hero-d/. Text and
- * muted tints only: no real logos and no brand colours.
- */
+/** Data for the homepage hero's tabs. Text and muted tints only: no real logos and no brand colours. */
 
 type Tint = 'sand' | 'sage' | 'clay' | 'slate' | 'lilac' | 'warm';
-
-/** Cards that appear loose around the page for /hero-c/, then fade out as the eight real cards file. [thumbnail, x as a fraction of the stage width, y in px, turn, scale, shown on phones] */
-export const EXTRAS: Array<[ThumbKey, number, number, number, number, boolean]> = [
-  ['people', 0.3, 540, 4, 0.56, false],
-  ['settings', 0.52, 330, -5, 0.62, false],
-  ['today', 0.5, 690, 5, 0.7, false],
-  ['dash', 0.985, 440, 6, 0.8, false],
-  ['land', 1.1, 360, -5, 0.66, false],
-  ['price', 0.8, 640, -4, 0.6, false],
-  ['onb', -0.08, 410, 4, 0.7, false],
-  ['prof', 0.6, -330, -5, 0.56, false],
-  ['land', 1.1, 230, 5, 0.74, false],
-  ['price', 0.52, 250, -4, 0.8, true],
-  ['today', 0.5, 470, 5, 0.9, true],
-];
 
 /**
  * The strip of tabs for the tabs hero, in order, each with the tint of its

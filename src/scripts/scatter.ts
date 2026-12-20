@@ -1,83 +1,18 @@
 /**
- * The alternate hero. The cards are laid out in their final grid places; this
- * script gives each one a loose position as a transform (custom properties the
- * styles read). The cycle: loose cards hold, the terminal types its request, the
- * reply lines appear, the cards glide into the grid, hold, everything fades, resets
- * while invisible, and fades back in loose. Only transform and opacity change.
- * It pauses when the stage is off screen or the tab is hidden.
- * `?state=scattered` or `?state=filed` freezes the hero in one state.
+ * The homepage hero. The cards are laid out in their final grid places; this
+ * script gives each one the position of the browser tab it came from, as a
+ * transform (custom properties the styles read). The cycle: the tabs crowd in,
+ * the terminal types its request, the reply lines appear, the cards glide out
+ * of their tabs into the grid, hold, everything fades, resets while invisible,
+ * and fades back in. Only transform and opacity change. It pauses when the
+ * stage is off screen or the tab is hidden.
+ * `?state=start`, `?state=squeeze` or `?state=filed` freezes the hero in one state.
  */
 
-import { avoidBox } from '../lib/scatterAvoid';
 import { CROWD_AT, CROWD_STEP, FADE, TICK, TYPE_TICKS, beats } from '../lib/heroTimeline';
 
-type Spot = [x: number, y: number, rot: number, scale: number];
-
 /**
- * Where each card's centre goes while loose: x as a fraction of the stage's
- * width, y in pixels from its top (negative y drifts up beside the text and the
- * prompt), then a turn in degrees and a scale. Indexed in the order the cards
- * appear. Four sit around the prompt, above the fold.
- */
-const WIDE: Spot[] = [
-  [0.08, 140, -6, 0.72],
-  [0.2, 400, 5, 0.68],
-  [0.31, 200, -3, 0.78],
-  [0.45, 480, 7, 0.7],
-  [0.69, -70, -5, 0.74],
-  [0.71, -380, -6, 0.7],
-  [0.905, -65, 4, 0.76],
-  [0.9, -385, 5, 0.68],
-  [0.8, 260, -4, 0.74],
-];
-/** Phone: six cards show, three are hidden (null). */
-const PHONE: (Spot | null)[] = [
-  [0.27, 100, -6, 1.0],
-  [0.73, 195, 5, 0.96],
-  null,
-  [0.3, 310, 4, 1.0],
-  [0.7, 400, -5, 0.96],
-  null,
-  [0.28, 490, -4, 1.0],
-  [0.74, 560, 6, 0.96],
-  null,
-];
-
-/**
- * The "cards" variant (/hero-c/): cards sit around and beyond the content
- * container, some crossing its edges and the viewport's, at a few depths. The
- * fractions here run below 0 and above 1 on purpose; the page clips what
- * crosses the viewport. The last number is the depth: bigger is nearer, so it
- * stacks higher and casts a stronger shadow.
- */
-const CARDS_WIDE: Spot[] = [
-  [-0.1, 70, -6, 0.8],
-  [0.17, 340, 4, 0.92],
-  [0.03, 600, -3, 0.68],
-  [0.4, 90, 5, 0.6],
-  [0.74, -130, -5, 0.8],
-  [0.9, -255, 4, 0.66],
-  [1.07, -60, 6, 0.94],
-  [0.94, 170, -4, 0.86],
-  [0.66, 430, 3, 0.74],
-];
-const CARDS_PHONE: (Spot | null)[] = [
-  [0.02, 70, -6, 1.0],
-  [1.0, 150, 5, 0.9],
-  null,
-  [0.06, 300, 4, 0.92],
-  [0.98, 400, -5, 1.0],
-  null,
-  [0.0, 540, -4, 0.96],
-  [0.98, 610, 6, 0.9],
-  null,
-];
-
-/** How far a loose card stays from the prompt box, in pixels. */
-const CLEAR = 14;
-
-/**
- * The tabs variant opens on a few readable tabs and a page, then more tabs
+ * The hero opens on a few readable tabs and a page, then more tabs
  * open until they are slivers, then the prompt types and the tabs file into
  * Canon. How many tabs show at each step of the squeeze, on a laptop and on a
  * phone (which keeps twelve tabs at most). The last step is every tab.
@@ -92,7 +27,6 @@ function init(stage: HTMLElement) {
   const caret = box?.querySelector<HTMLElement>('.pcaret') ?? null;
   const reply = box?.querySelector<HTMLElement>('.preply') ?? null;
   const line = box?.querySelector<HTMLElement>('.ptext') ?? null;
-  const variant = stage.dataset.variant ?? 'scatter';
   const forced = new URLSearchParams(location.search).get('state');
   const frozen = forced === 'filed' ? 'filed' : forced === 'squeeze' ? 'squeeze' : forced === 'scattered' || forced === 'start' ? 'start' : null;
   const parts = box ? [stage, box] : [stage];
@@ -125,69 +59,17 @@ function init(stage: HTMLElement) {
   };
 
   const place = () => {
-    const phone = matchMedia('(max-width: 960px)').matches;
-    const wide = matchMedia('(min-width: 1100px)').matches;
-    const width = stage.clientWidth;
-    const panel = document.querySelector<HTMLElement>('.hpanel');
-    // Layout offsets, so a glide in flight does not skew them.
-    const panelTop = panel ? panel.offsetTop - stage.offsetTop : -Infinity;
     cards.forEach((card, i) => {
-      const spots = variant === 'cards' ? (phone ? CARDS_PHONE : CARDS_WIDE) : phone ? PHONE : WIDE;
       const thumb = card.querySelector<HTMLElement>('.thumb');
-      if (variant === 'tabs') {
-        // The cards start from where their tabs are once every tab is open.
-        const was = tabs.map((t) => t.classList.contains('gone'));
-        tabs.forEach((t) => t.classList.remove('gone'));
-        placeOnTab(card, thumb, i);
-        tabs.forEach((t, k) => t.classList.toggle('gone', was[k]));
-        return;
-      }
-      const spot = spots[i];
-      if (!spot || !thumb || card.offsetParent === null) return;
-      const [fx, fy, rot, wished] = spot;
-      let scale = wished;
-      // Layout position of the thumbnail's centre, which ignores transforms.
-      let x = 0;
-      let y = 0;
-      for (let el: HTMLElement | null = card; el && el !== stage; el = el.offsetParent as HTMLElement | null) {
-        x += el.offsetLeft;
-        y += el.offsetTop;
-      }
-      const halfW = (thumb.offsetWidth * scale) / 2;
-      const halfH = (thumb.offsetHeight * scale) / 2;
-      const margin = 10;
-      const spread = variant === 'cards';
-      const goalX = spread ? fx * width : Math.min(Math.max(fx * width, halfW + margin), width - halfW - margin);
-      // Below 1100px the text spans the width, so nothing drifts above the stage.
-      // Beside the text, no card may rise above the grey panel: the text column
-      // is shorter or taller as the hero's lines change, and the stage moves with it.
-      let goalY = spread ? fy : wide ? Math.max(fy, panelTop + halfH + 24) : Math.max(fy, halfH + margin);
-      // Beside the text, the prompt box sits on the stage, and no card may overlap it.
-      if (wide && box) {
-        const left = box.offsetLeft - stage.offsetLeft;
-        const top = box.offsetTop - stage.offsetTop;
-        const kept = avoidBox(
-          { x: goalX, y: goalY, halfW: thumb.offsetWidth / 2, halfH: thumb.offsetHeight / 2, scale, rot, wishedY: fy },
-          { x0: left - CLEAR, y0: top - CLEAR, x1: left + box.offsetWidth + CLEAR, y1: top + box.offsetHeight + CLEAR },
-          panelTop,
-        );
-        goalY = kept.y;
-        scale = kept.scale;
-      }
-      card.style.setProperty('--tx', `${(goalX - (x + thumb.offsetWidth / 2)).toFixed(1)}px`);
-      card.style.setProperty('--ty', `${(goalY - (y + thumb.offsetHeight / 2)).toFixed(1)}px`);
-      card.style.setProperty('--rot', `${rot}deg`);
-      card.style.setProperty('--sc', String(scale));
-      card.style.setProperty('--oy', `${thumb.offsetHeight / 2}px`);
-      if (spread) {
-        // Nearer cards stack higher and throw a stronger shadow.
-        card.parentElement!.style.zIndex = String(Math.round(scale * 10));
-        card.style.setProperty('--dep', String(Math.min(1, Math.max(0.35, (scale - 0.5) * 2.2)).toFixed(2)));
-      }
+      // The cards start from where their tabs are once every tab is open.
+      const was = tabs.map((t) => t.classList.contains('gone'));
+      tabs.forEach((t) => t.classList.remove('gone'));
+      placeOnTab(card, thumb, i);
+      tabs.forEach((t, k) => t.classList.toggle('gone', was[k]));
     });
   };
 
-  /** The tabs variant: a card starts as the tab it came from, then grows into its place. */
+  /** A card starts as the tab it came from, then grows into its place. */
   const placeOnTab = (card: HTMLElement, thumb: HTMLElement | null, i: number) => {
     const tab = stage.querySelector<HTMLElement>(`[data-tab-of="${i}"]`);
     if (!thumb || !tab || card.offsetParent === null || tab.offsetParent === null) return;
@@ -221,7 +103,7 @@ function init(stage: HTMLElement) {
   snap(() => {
     place();
     stage.classList.toggle('is-filed', frozen === 'filed');
-    if (variant === 'tabs') openTabs(frozen === 'start' || !frozen ? opening() : squeezed());
+    openTabs(frozen === 'start' || !frozen ? opening() : squeezed());
     type(0);
     reply?.classList.toggle('on', frozen === 'filed');
   });
@@ -239,9 +121,9 @@ function init(stage: HTMLElement) {
   let visible = true;
   const tick = () => {
     t += 1;
-    const { typeAt, replyAt, filedAt, outAt } = beats(variant, CROWD_WIDE.length, !!box);
+    const { typeAt, replyAt, filedAt, outAt } = beats(CROWD_WIDE.length, !!box);
     const steps = crowd();
-    if (variant === 'tabs' && t >= CROWD_AT && (t - CROWD_AT) % CROWD_STEP === 0 && (t - CROWD_AT) / CROWD_STEP < steps.length) openTabs(steps[(t - CROWD_AT) / CROWD_STEP]);
+    if (t >= CROWD_AT && (t - CROWD_AT) % CROWD_STEP === 0 && (t - CROWD_AT) / CROWD_STEP < steps.length) openTabs(steps[(t - CROWD_AT) / CROWD_STEP]);
     if (box && t >= typeAt && t <= typeAt + TYPE_TICKS) type(Math.ceil(((t - typeAt) / TYPE_TICKS) * chars.length));
     else if (box && t === replyAt) {
       // Sent: the input box empties and its text moves up into the transcript.
@@ -253,7 +135,7 @@ function init(stage: HTMLElement) {
     else if (t === outAt + FADE) {
       snap(() => {
         stage.classList.remove('is-filed');
-        if (variant === 'tabs') openTabs(opening());
+        openTabs(opening());
         type(0);
         reply?.classList.remove('on');
       });
