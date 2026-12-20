@@ -882,7 +882,7 @@ export async function createSampleProject() {
   const carried = await addNote({
     boardId: board.id, frameId: v2.id, page: v2.entry, kind: 'comment', author: 'Maya', fx: 0.5, py: 262,
     anchor: { selector: '#ring-total', ox: 0.5, oy: 0.5 },
-    said: "Make the number bigger. It's the first thing people look for.",
+    said: "Make the number bigger. It\u2019s the first thing people look for.",
   });
   // Not on any board yet: shows up in the library under "Not on a board".
   const o = SAMPLE_ONBOARDING;

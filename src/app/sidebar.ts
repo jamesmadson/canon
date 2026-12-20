@@ -9,6 +9,7 @@ import { CHROME_BLOCKED, bridgeView, removeAgent, subscribeBridge } from './brid
 import { Avatar } from './comments';
 import { html, Icon, go, ago, useStore } from './shared';
 import { isMac, openSearch } from './palette';
+import { tryDestination } from './lib/tryout';
 import { orderProjects } from './lib/projects';
 import { askProjectName } from './lib/naming';
 import { FeedbackFoot } from './feedback';
@@ -79,8 +80,8 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
   const countIn = (id: string) => countPrototypes(s.frames, { projectId: id });
   const me = store.myName();
   const sample = async () => {
-    const { project } = await store.createSampleProject();
-    go(`/p/${project.id}`);
+    const { project, board, ring, note } = await store.createSampleProject();
+    location.hash = tryDestination(project.id, board.id, { target: null }, ring.id, note.id);
   };
   const newProject = async () => {
     const made = await store.createProject();
@@ -106,7 +107,7 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
           onDrop=${(e: DragEvent) => { if (!carries(e)) return; e.preventDefault(); e.stopPropagation(); setDropOn(null); void moveTo(draggedIds(e), { id: p.id }); }}>
           <${Icon} name="project" size=${14} /><span>${p.name}</span><em>${countIn(p.id)}</em>
         </a>`)}
-        ${projects.length === 0 && html`<button type="button" class="ni sample" onClick=${sample}><${Icon} name="spark" size=${14} /><span>Try the sample project</span></button>`}
+        ${projects.length === 0 && !(route.name === 'home' && s.frames.length === 0) && html`<button type="button" class="ni sample" onClick=${sample}><${Icon} name="spark" size=${14} /><span>Try the sample project</span></button>`}
       </nav>
       ${tags.length > 0 && html`<div class="sh"><span>Tags</span></div>
         <nav aria-label="Tags">
@@ -124,7 +125,7 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
     </div>`}
     <div class="rail-foot">
       ${me ? html`<div class="me"><${Avatar} name=${me} /><span>${me}</span></div>` : null}
-      <${Storage} />
+      ${s.frames.length > 0 && html`<${Storage} />`}
       <${Agents} />
       <${Settings} />
       <${FeedbackFoot} />

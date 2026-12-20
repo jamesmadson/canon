@@ -109,7 +109,7 @@ export const SAMPLE_ONBOARDING = {
   h: 844,
   html: page(
     'Onboarding, short',
-    `<div class="top"><span>Fernwell</span><span>Step 1 of 1</span></div>
+    `<div class="top"><span>Fernwell</span></div>
 <div class="welcome"><h1>Welcome to Fernwell</h1>
 <p>Set a goal for the minutes you spend outside each day.</p>
 <p>We will remind you at the time you pick, and no other.</p></div>

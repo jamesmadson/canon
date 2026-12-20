@@ -30,7 +30,7 @@ describe('the sample shows the loop', () => {
     const stack = store.stackOf(ring.id);
     expect(stack.map((f) => f.name)).toEqual(['Today ring v1', 'Today ring v2', 'Today ring']);
     const v2 = stack[1];
-    expect(note).toMatchObject({ author: 'Maya', frameId: v2.id, page: v2.entry, said: "Make the number bigger. It's the first thing people look for." });
+    expect(note).toMatchObject({ author: 'Maya', frameId: v2.id, page: v2.entry, said: "Make the number bigger. It’s the first thing people look for." });
     expect(note.anchor).toEqual({ selector: '#ring-total', ox: 0.5, oy: 0.5 });
     const shown = store.notesOf(ring.id).find((n) => n.id === note.id);
     expect(shown?.carriedFrom).toBe(v2.id);

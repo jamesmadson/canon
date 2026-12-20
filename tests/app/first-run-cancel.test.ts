@@ -28,17 +28,17 @@ afterEach(clear);
 describe('the first-run Add a link', () => {
   it('creates no project when the dialog is cancelled, so Try the sample project stays', async () => {
     const box = await mount(App as ComponentType<any>, {});
-    await click(by(box, '.first-link button', /Add a link/));
+    await click(by(box, '.first-actions button', /Add a link or drop a zip/));
     await flush();
     await click(by(box, '[role="dialog"] button', /Cancel/));
     await flush();
     expect(store.getState().projects).toEqual([]);
-    expect(by(box, 'button.sample', /Try the sample project/)).toBeTruthy();
+    expect(by(box, '.first-actions button', /Try the sample project/)).toBeTruthy();
   });
 
   it('creates My prototypes once there is a link to add', async () => {
     const box = await mount(App as ComponentType<any>, {});
-    await click(by(box, '.first-link button', /Add a link/));
+    await click(by(box, '.first-actions button', /Add a link or drop a zip/));
     await flush();
     await type(box.querySelector<HTMLInputElement>('#url-address')!, 'example.com/page');
     await fire(box.querySelector('form')!, new Event('submit', { bubbles: true, cancelable: true }));

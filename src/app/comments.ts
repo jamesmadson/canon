@@ -86,22 +86,9 @@ export function PagePins({ notes, w, h, active, onOpen, holder: holderOf }: { no
   })}`;
 }
 
-function NameField({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('');
-  return html`<div class="name-ask">
-    <div class="label">First, your name</div>
-    <div class="row" style="flex-wrap:nowrap">
-      <input class="field" autofocus aria-label="Your name" autocomplete="name" placeholder="How teammates see you" value=${name} onInput=${(e: Event) => setName((e.target as HTMLInputElement).value)}
-        onKeyDown=${(e: KeyboardEvent) => e.key === 'Enter' && name.trim() && (e.preventDefault(), store.setMyName(name), onDone())} />
-      <button type="button" class="btn primary" disabled=${!name.trim()} onClick=${() => { store.setMyName(name); onDone(); }}>Save</button>
-    </div>
-  </div>`;
-}
-
 /** New note. */
 export function Composer({ at, onCancel, onSave }: { at: Draft; onCancel: () => void; onSave: (n: Pick<Note, 'said' | 'kind' | 'author'>) => void }) {
   const [body, setBody] = useState('');
-  const [, bump] = useState(0);
   const me = store.myName();
   const submit = (e?: Event) => {
     e?.preventDefault();
@@ -109,7 +96,6 @@ export function Composer({ at, onCancel, onSave }: { at: Draft; onCancel: () => 
     onSave({ kind: 'comment', author: me || 'You', said: body.trim() });
   };
   return html`<form class="composer" style=${{ left: Math.max(12, at.sx + 16), top: Math.max(12, at.sy - 20) }} onSubmit=${submit} onPointerDown=${(e: Event) => e.stopPropagation()}>
-    ${!me && html`<${NameField} onDone=${() => bump((n) => n + 1)} />`}
     <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
       <${Avatar} name=${me || 'You'} />
       <textarea class="field" rows="3" autofocus aria-label="Add a note" placeholder="Add a note" value=${body}
@@ -126,7 +112,6 @@ export function Thread({ note, sx, sy, onClose }: { note: Note; sx: number; sy: 
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim()) return;
-    if (!store.myName()) store.setMyName('You');
     await store.reply(note.id, text);
     setText('');
   };

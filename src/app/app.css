@@ -1017,23 +1017,13 @@ button.ver-chip:hover { color: var(--text); }
 .scard .st { position: absolute; top: 6px; right: 6px; background: var(--ground); box-shadow: 0 0 0 1px var(--line-strong); opacity: 0; }
 .scard .st.on, .scard .st:focus-visible, .scard:focus-within .st { opacity: 1; }
 
-/* first run: the setup line and a drop target, nothing else */
+/* first run: the sample first, one way to add your own */
 .first { flex: 1; display: grid; place-items: center; padding: 24px; overflow: auto; }
 .first-in { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
-.first-label { margin: 0; color: var(--soft); text-wrap: balance; }
-.first-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 22px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.first-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .first-start h1 { margin: 0; font-size: var(--fs-title); font-weight: 500; line-height: 1.3; text-wrap: balance; }
 .first-start p { margin: 0 0 6px; color: var(--soft); text-wrap: pretty; }
-.setup { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border: 1px solid var(--input-border); border-radius: var(--r-md); background: var(--panel); }
-.setup code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 400 var(--fs-meta) var(--mono); letter-spacing: 0; color: var(--text); }
-.first-drop {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; border-radius: var(--r-lg);
-  border: 1.5px dashed var(--input-border); background: none; color: var(--soft); transition: transform 120ms var(--ease);
-}
-.first-link { display: flex; align-items: center; gap: 12px; color: var(--soft); }
-.first-link kbd { font: 500 var(--fs-meta) var(--mono); letter-spacing: 0; background: var(--raised); color: var(--soft); border-radius: 4px; padding: 1px 5px; }
-.first-drop b { color: var(--text); font-weight: 500; }
-.first-drop:active { transform: scale(0.97); }
+.first-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* the search palette */
 .switcher li { cursor: pointer; }
@@ -1075,8 +1065,7 @@ button.ver-chip:hover { color: var(--text); }
   .add:hover { background: color-mix(in srgb, var(--text) 86%, var(--ground)); }
   .scard:hover .th { transform: translateY(-2px); }
   .scard:hover .st { opacity: 1; }
-  .first-drop:hover { background: var(--panel); }
-  .switcher li:hover { background: var(--raised); }
+    .switcher li:hover { background: var(--raised); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1086,9 +1075,7 @@ button.ver-chip:hover { color: var(--text); }
   .zip { display: none; }
   .more, .move-item, .toast-act, .settings-btn, .settings-pop .seg button { transition: none; }
   .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-pop .seg button:active { transform: none; }
-  .find, .ni, .ibtn, .util, .add, .st, .th, .first-drop, .bar .seg button { transition: none; }
-  .find:active, .ibtn:active, .util:active, .add:active, .st:active, .first-drop:active, .bar .seg button:active { transform: none; }
-  .rcard, .folder, .sheet, .fnew { transition: none; }
+  .find, .ni, .ibtn, .util, .add, .st, .th,   .find:active, .ibtn:active, .util:active, .add:active, .st:active,   .rcard, .folder, .sheet, .fnew { transition: none; }
   .rcard:has(.ropen:active), .folder:has(.fopen:active), .fnew:active { transform: none; }
   .rcard.arriving { animation: fade-in 300ms var(--ease) both; }
 }

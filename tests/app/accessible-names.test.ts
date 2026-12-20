@@ -43,11 +43,12 @@ describe('the note thread', () => {
 });
 
 describe('the composer', () => {
-  it('names the note box and the name field', async () => {
+  it('names the note box and never asks for a name', async () => {
     localStorage.clear();
     const box = await mount(Composer, { at: { sx: 0, sy: 0 } as any, onCancel: () => {}, onSave: () => {} });
     expect(label(box.querySelector('textarea'))).toBe('Add a note');
-    expect(label(box.querySelector('.name-ask input'))).toBe('Your name');
+    expect(box.querySelector('.name-ask')).toBeNull();
+    expect(box.textContent).not.toContain('First, your name');
   });
 });
 
