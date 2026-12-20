@@ -660,6 +660,7 @@ input, textarea { caret-color: var(--accent); }
 /* A note whose element is gone: shown where it was left, quieter, with a dashed edge so it does not rely on color. */
 .pin.lost { opacity: .7; outline: 1.5px dashed var(--text); outline-offset: 1px; }
 .thread .note-on { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--faint); font-size: var(--fs-meta); }
+.thread .note-on .note-label { color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread .note-on code { font: 400 var(--fs-meta) var(--mono); color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pin.active { box-shadow: 0 0 0 2px var(--accent), 0 3px 10px var(--shadow-lg); }
 .thread {

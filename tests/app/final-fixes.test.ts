@@ -147,3 +147,25 @@ describe('a popover follows its own size', () => {
     expect(parseFloat(el.style.top) + 300).toBeLessThanOrEqual(768 - 12);
   });
 });
+
+describe('a carried note finds its element in the thread', () => {
+  const rect = (l: number, t: number, w: number, h: number) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON: () => ({}) }) as DOMRect;
+  // Mutation: let the thread read the cache once, so a page that loads after it is drawn leaves it saying not found.
+  it('says nothing is missing once the page has loaded and the element is there', async () => {
+    history.replaceState(null, '', '#/f/v3/full?note=n1');
+    const box = await mount(PrototypeView as any, { address: address('v3', 'n1') });
+    const iframe = box.querySelector('iframe')!;
+    const doc = iframe.contentDocument!;
+    await act(() => { iframe.dispatchEvent(new Event('load')); });
+    expect(box.querySelector('.thread .note-on')!.textContent).toContain('Element not found');
+    doc.open();
+    doc.write('<!doctype html><body><button id="go" aria-label="Minutes outside today">Go</button></body>');
+    doc.close();
+    await new Promise((r) => setTimeout(r, 0));
+    doc.getElementById('go')!.getBoundingClientRect = () => rect(20, 100, 80, 40);
+    await act(() => { iframe.dispatchEvent(new Event('load')); });
+    expect(box.querySelector('.thread .note-on')!.textContent).not.toContain('Element not found');
+    expect(box.querySelector('.thread .note-on code')).toBeNull();
+    expect(box.querySelector('.thread .note-on .note-label')!.textContent).toBe('Go');
+  });
+});

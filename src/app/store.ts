@@ -874,7 +874,7 @@ export async function createSampleProject() {
   }
   const lane = made[2];
   await addNote({ boardId: board.id, frameId: lane.id, page: lane.entry, kind: 'comment', author: 'Sam', fx: 0.5, py: 356, said: 'Held and booked look the same. Try a dashed outline for held.' });
-  const c = await addNote({ boardId: board.id, frameId: made[0].id, page: made[0].entry, kind: 'comment', author: 'Maya', fx: 0.5, py: 300, said: 'Should the ring start empty in the morning, or show yesterday?' });
+  const c = await addNote({ boardId: board.id, frameId: made[0].id, page: made[0].entry, kind: 'comment', author: 'Maya', fx: 0.18, py: 230, said: 'Should the ring start empty in the morning, or show yesterday?' });
   await setResolved(c.id, false);
   const withReply = state.notes.find((n) => n.id === c.id)!;
   await putNote({ ...withReply, replies: [{ id: uid(), author: 'Sam', body: 'Empty. Yesterday goes on the streak screen. This one is current.', createdAt: now() }] });

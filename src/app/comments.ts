@@ -37,6 +37,16 @@ export function notePoint(n: Note, w: number, h: number): Spot {
   return { x: (n.fx ?? 0) * w, y: Math.min(store.noteY(n, h), h) };
 }
 export const isLost = (n: Note) => found.get(spotKey(n)) === false;
+// A thread is drawn apart from the pins, so it hears when a page finishes loading and a note's element is found or lost.
+const foundWatchers = new Set<() => void>();
+function useFoundChanges() {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const again = () => bump((v) => v + 1);
+    foundWatchers.add(again);
+    return () => { foundWatchers.delete(again); };
+  }, []);
+}
 
 /** The element under a click on a page, when the page can be read. `frameEl` holds the page's frame. */
 export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor | undefined {
@@ -183,7 +193,7 @@ export function PagePins({ notes, w, h, active, onOpen, holder: holderOf, placin
         const was = found.get(spotKey(n));
         if (spot === false ? was !== false : !was || was.x !== spot.x || was.y !== spot.y) { found.set(spotKey(n), spot); changed = true; }
       }
-      if (changed) redraw((v) => v + 1);
+      if (changed) { redraw((v) => v + 1); foundWatchers.forEach((w) => w()); }
     };
     const bind = () => {
       const next = holder.querySelector('iframe');
@@ -292,6 +302,7 @@ function CarriedLine({ note }: { note: Note }) {
 /** A thread: the first message, replies, a reply box, resolve. */
 export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number; sy: number; view?: View; onClose: () => void }) {
   const [text, setText] = useState('');
+  useFoundChanges();
   const pop = usePopover(sx, sy, view, { w: 344, h: 260 }, 18, 24);
   const frame = store.getState().frames.find((f) => f.id === note.frameId);
   const me = store.myName() || 'You';
@@ -325,7 +336,7 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
     </div>
     <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
       page=${note.page && frame && isMulti(frame) ? pageName(note.page) : undefined}
-      below=${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.label ?? note.anchor.selector}</code>${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
+      below=${note.anchor && html`<p class="note-on">On ${note.anchor.label ? html`<span class="note-label" title=${note.anchor.selector}>${note.anchor.label}</span>` : html`<code title=${note.anchor.selector}>${note.anchor.selector}</code>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
     ${note.carriedFrom && html`<${CarriedLine} note=${note} />`}
     ${(note.replies ?? []).map((r) => html`<${Message} key=${r.id} author=${r.author} at=${r.createdAt} editedAt=${r.editedAt} body=${r.body} mine=${r.author === me} onSave=${(b: string) => store.editReply(note.id, r.id, b)} />`)}
     ${note.resolved && html`<div class="hint" style="padding:0 2px">Resolved. Reopen to pick it back up.</div>`}

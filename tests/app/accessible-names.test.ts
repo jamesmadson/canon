@@ -46,7 +46,7 @@ describe('the note thread', () => {
 describe('the thread names what it is on', () => {
   it('says On with the label and keeps the selector in a title', async () => {
     const box = await mount(Thread, { note: note({ anchor: { selector: '.hero .cta', label: 'Sign up', ox: 0, oy: 0 } }), sx: 0, sy: 0, onClose: () => {} });
-    const code = box.querySelector('.note-on code');
+    const code = box.querySelector('.note-on .note-label');
     expect(code?.textContent).toBe('Sign up');
     expect(code?.getAttribute('title')).toBe('.hero .cta');
   });
