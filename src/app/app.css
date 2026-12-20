@@ -1074,8 +1074,8 @@ button.ver-chip:hover { color: var(--text); }
   .zip { display: none; }
   .more, .move-item, .toast-act, .settings-btn, .settings-pop .seg button { transition: none; }
   .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-pop .seg button:active { transform: none; }
-  .find, .ni, .ibtn, .util, .add, .st, .th, .bar .seg button { transition: none; }
-  .find:active, .ibtn:active, .util:active, .add:active, .st:active, .bar .seg button:active { transform: none; }
+  .find, .ni, .ibtn, .util, .add, .st, .th, .bar .seg button, .connect-btn { transition: none; }
+  .find:active, .ibtn:active, .util:active, .add:active, .st:active, .bar .seg button:active, .connect-btn:active { transform: none; }
   .rcard, .folder, .sheet, .fnew { transition: none; }
   .rcard:has(.ropen:active), .folder:has(.fopen:active), .fnew:active { transform: none; }
   .rcard.arriving { animation: fade-in 300ms var(--ease) both; }
@@ -1549,3 +1549,12 @@ button.ver-chip:hover { color: var(--text); }
   .fmenu { right: 6px; bottom: 6px; }
   .bar .seg button { height: 44px; }
 }
+
+/* Connect an agent: a quiet row at the rail foot, until an agent is paired. */
+.connect-row:empty { display: none; }
+.connect-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--h-nav); padding: 0 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; text-align: left; transition: transform 120ms var(--ease); }
+.connect-btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .connect-btn:hover { color: var(--text); background: var(--hover); } }
+.connect-code { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--panel); font-family: var(--mono, 'Geist Mono', monospace); font-size: var(--fs-meta); white-space: pre-wrap; word-break: break-all; user-select: all; }
+.connect-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--soft); }
+.connect-state { margin: 0; color: var(--text); font-weight: 500; }

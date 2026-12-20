@@ -121,7 +121,7 @@ export function PairDialog({ pair, onClose }: { pair: PairLink; onClose: () => v
     onClose();
   };
   return html`<${Modal} id="pair-title" title=${`Connect ${pair.name} to Canon?`} onClose=${onClose}>
-    <p class="soft" style="margin:0">It will be able to add prototypes to your projects, add versions, move them between boards and open views. It can’t delete anything or read your files.</p>
+    <p class="soft" style="margin:0">It will be able to add prototypes to your projects, add versions, move them between boards, open views and read the open notes on a prototype. It can’t delete anything, change a note or read your files.</p>
     ${notice && html`<p role="alert" style="margin:0;color:var(--text)">${notice}</p>`}
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="btn ghost" onClick=${onClose}>Cancel</button>

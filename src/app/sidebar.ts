@@ -14,6 +14,7 @@ import { orderProjects } from './lib/projects';
 import { askProjectName } from './lib/naming';
 import { FeedbackFoot } from './feedback';
 import { Settings } from './settings';
+import { ConnectRow } from './connect';
 import { ThemeDot } from './themedot';
 import { carries, draggedIds, moveTo } from './move';
 
@@ -126,6 +127,7 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
     <div class="rail-foot">
       ${me ? html`<div class="me"><${Avatar} name=${me} /><span>${me}</span></div>` : null}
       ${s.frames.length > 0 && html`<${Storage} />`}
+      <${ConnectRow} />
       <${Agents} />
       <${Settings} />
       <${FeedbackFoot} />
