@@ -10,6 +10,7 @@ import { SAMPLES, SAMPLE_SITE, SAMPLE_ONBOARDING } from './samples';
 import { nameFromUrl } from './lib/linkname';
 import { refusesFraming } from './lib/framing';
 import { carriedOnto as carryFrom } from './lib/carry';
+import { labelFor } from './lib/anchor';
 import { stackFor, stackKey, swapsFor, versionOf, currentOf } from './lib/versions';
 
 export interface State {
@@ -91,14 +92,6 @@ export function myName(): string {
   } catch {
     return '';
   }
-}
-export function setMyName(name: string) {
-  try {
-    localStorage.setItem(NAME_KEY, name.trim());
-  } catch {
-    /* private mode: the name lasts this session only */
-  }
-  set({});
 }
 
 export async function load() {
@@ -844,10 +837,6 @@ export async function editReply(noteId: string, replyId: string, body: string) {
   if (!note || !old || !body.trim() || body.trim() === old.body) return;
   await putNote({ ...note, replies: note.replies!.map((r) => (r.id === replyId ? { ...r, body: body.trim(), editedAt: now() } : r)) });
 }
-export async function deleteReply(noteId: string, replyId: string) {
-  const note = state.notes.find((n) => n.id === noteId);
-  if (note?.replies?.some((r) => r.id === replyId)) await putNote({ ...note, replies: note.replies.filter((r) => r.id !== replyId) });
-}
 /** Removes a note and says so, with Undo. Undo puts back the very same note: id, replies, anchor and resolved state. */
 export async function deleteNote(id: string) {
   const saved = state.notes.find((n) => n.id === id);
@@ -858,6 +847,11 @@ export async function deleteNote(id: string) {
 }
 
 /* ── The sample project ────────────────────────────────────────────────── */
+/** What a person would see the ring's number called: the words `labelFor` gives that element, as for a note placed by hand. */
+function ringTotalLabel(html: string): string {
+  const el = typeof DOMParser === 'undefined' ? null : new DOMParser().parseFromString(html, 'text/html').querySelector('#ring-total');
+  return el ? labelFor(el) : '48';
+}
 export async function createSampleProject() {
   const project = await createProject('Fernwell');
   const board = await createBoard(project.id, 'Explorations');
@@ -901,7 +895,7 @@ export async function createSampleProject() {
   const v2 = ringRounds[1];
   const carried = await addNote({
     boardId: board.id, frameId: v2.id, page: v2.entry, kind: 'comment', author: 'Maya', fx: 0.5, py: 262,
-    anchor: { selector: '#ring-total', ox: 0.5, oy: 0.5 },
+    anchor: { selector: '#ring-total', label: ringTotalLabel(ring.html), ox: 0.5, oy: 0.5 },
     said: "Make the number bigger. It\u2019s the first thing people look for.",
   });
   // Not on any board yet: shows up in the library under "Not on a board".

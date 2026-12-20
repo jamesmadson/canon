@@ -287,7 +287,7 @@ function PageInspector({ frame, page, onFocus, onPick, onComment, onOpenThread }
     <div class="insp-sec"><div class="label">Linked from · ${into.length}</div>${list(into, page === frame.entry ? 'The entry page.' : 'Nothing links here. It may be orphaned.')}</div>
     <div class="insp-sec" style="border:0">
       <div class="label">Threads · ${notes.length}</div>
-      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>C</kbd> and click this page, or use Note in the bottom bar.</p>`}
+      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>C</kbd> and click this page to leave a note.</p>`}
       ${notes.map((n) => html`<button type="button" class="thread-row" onClick=${() => onOpenThread(n)}><${NoteItem} note=${n} /></button>`)}
       ${notes.length > 0 && html`<button type="button" class="btn ghost" onClick=${onComment}><${Icon} name="comment" />Add a note</button>`}
     </div>

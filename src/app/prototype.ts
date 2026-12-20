@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Frame, Note } from './db';
-import { Composer, PagePins, Thread, anchorIn, notePoint, sizeOf, stepOpen, type Draft } from './comments';
+import { Composer, PagePins, Thread, anchorIn, notePoint, stageView, stepOpen, usePageScroll, type Draft } from './comments';
 import { type Address, buildAddress, joinPath } from './lib/address';
 import { leave, openHash, replaceAddress } from './lib/nav';
 import { currentOf, isLocal, versionOf } from './lib/versions';
@@ -202,9 +202,28 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const notes = store.notesOf(here.id, notePage).filter((n) => !n.resolved || n.id === openThread);
   const thread = store.shownNote(openThread, [here.id]);
   const threadPoint = thread ? notePoint(thread, pageW, pageH) : null;
-  // A link can open a note's thread; it opens once, then the usual reset applies.
-  const linkedNote = useRef(address?.note ?? null);
-  useEffect(() => { setTool('select'); setDraft(null); setOpenThread(linkedNote.current); linkedNote.current = null; }, [here.id, notePage, view]);
+  // How far the page is scrolled inside its frame. Notes stay in the page's own pixels; the pin layer shifts by this.
+  const scroll = usePageScroll(() => frameBox.current, [here.id, view, shown.show, known, src]);
+  useEffect(() => { setTool('select'); setDraft(null); setOpenThread(null); }, [here.id, notePage, view]);
+  // A link can open a note's thread, also when the view is already on that prototype. Declared after the reset above, so it wins.
+  const linked = address?.note ?? null;
+  const opened = useRef<{ id: string | null; seen: boolean }>({ id: null, seen: false });
+  useEffect(() => {
+    if (!linked) { opened.current = { id: null, seen: false }; return; }
+    if (store.shownNote(linked, [here.id])?.frameId !== here.id) return;
+    opened.current = { id: linked, seen: false };
+    setOpenThread(linked);
+  }, [linked, here.id]);
+  // Once that thread is closed the link has done its job, so a reload or another version does not open it again.
+  useEffect(() => {
+    const o = opened.current;
+    if (!o.id) return;
+    if (openThread === o.id) o.seen = true;
+    else if (o.seen) {
+      opened.current = { id: null, seen: false };
+      if (address && address.note) replaceAddress({ ...address, note: undefined });
+    }
+  }, [openThread, linked, here.id]);
   // N and Shift N: the next and previous open note on this page, with the stage scrolled to its pin.
   const stepNote = (back: boolean) => {
     const next = stepOpen(notes, openThread, back);
@@ -219,9 +238,11 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     if (e.button !== 0 || tool !== 'comment') return;
     const box = frameBox.current;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
+    // The layer does not scroll with the page, so a point on it is a point in the page plus how far the page is scrolled.
+    const vx = (e.clientX - r.left) / z, vy = (e.clientY - r.top) / z;
+    const x = vx + scroll.x, y = vy + scroll.y;
     setOpenThread(null);
-    setDraft({ frameId: here.id, page: notePage, fx: pageW ? x / pageW : 0, py: y, anchor: anchorIn(box, x, y), sx: x * z, sy: y * z });
+    setDraft({ frameId: here.id, page: notePage, fx: pageW ? x / pageW : 0, py: y, anchor: anchorIn(box, x, y), sx: vx * z, sy: vy * z });
   };
 
   const pageName_ = view === 'page' && pg && pg !== here.entry ? pageName(pg) : '';
@@ -259,16 +280,18 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
             : html`<div class="focus-frame" ref=${frameBox} style=${{ width: width ? `${width * z}px` : '100%' }}>
               <iframe key=${src} src=${src} title=${here.name} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})` }} sandbox=${SANDBOX} onLoad=${(e: Event) => { noteOpen(Math.round(performance.now() - opening.current.t0)); adoptTitle(here, e.currentTarget as HTMLIFrameElement); }}></iframe>
               <div class=${`focus-pins${tool === 'comment' ? ' placing' : ''}`} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})`, '--inv': 1 / z }} onPointerDown=${place}>
-                <${PagePins} notes=${notes} w=${pageW} h=${pageH} active=${openThread} holder=${() => frameBox.current} placing=${tool === 'comment'} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
-                ${draft && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * pageW, top: draft.py }}>+</span>`}
+                <div class="pins-page" style=${{ transform: `translate(${-scroll.x}px, ${-scroll.y}px)` }}>
+                  <${PagePins} notes=${notes} w=${pageW} h=${pageH} maxY=${Math.max(pageH, scroll.h)} active=${openThread} holder=${() => frameBox.current} placing=${tool === 'comment'} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
+                  ${draft && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * pageW, top: draft.py }}>+</span>`}
+                </div>
               </div>
-              ${draft && html`<${Composer} at=${draft} view=${sizeOf(frameBox.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
+              ${draft && html`<${Composer} at=${draft} view=${stageView(stage.current, frameBox.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
                 await store.addNote({ boardId: address?.board ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, source: 'canvas', said: '', ...n });
                 setDraft(null);
                 setTool('select');
                 store.toast('Note added.');
               }} />`}
-              ${thread && threadPoint && html`<${Thread} note=${thread} sx=${threadPoint.x * z} sy=${Math.min(threadPoint.y, pageH) * z} view=${sizeOf(frameBox.current)} onClose=${() => setOpenThread(null)} />`}
+              ${thread && threadPoint && html`<${Thread} note=${thread} sx=${(threadPoint.x - scroll.x) * z} sy=${(Math.min(threadPoint.y, Math.max(pageH, scroll.h)) - scroll.y) * z} view=${stageView(stage.current, frameBox.current)} onClose=${() => setOpenThread(null)} />`}
             </div>`}
     </div>`}
     ${here.note && html`<p class="hint view-note view-note-text">${here.note}</p>`}

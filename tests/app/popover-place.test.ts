@@ -30,4 +30,21 @@ describe('where a popover opens', () => {
     expect(small.left).toBe(12);
     expect(small.top).toBe(12);
   });
+
+  // Mutation: clamp to the frame box and cover the pin.
+  it('sits beside a narrow frame, inside the stage around it, and not on the pin', () => {
+    // A 390px frame in an 800px stage: the frame starts 205px into the stage, the pin is 200px along the frame.
+    const p = placePopover({ x: 200, y: 300, w: 344, h: 260, viewW: 800, viewH: 600, viewX: -205, viewY: -4 });
+    expect(p.left).toBeGreaterThanOrEqual(200 + 16);
+    expect(p.left + 344).toBeLessThanOrEqual(-205 + 800 - 12);
+    const small = placePopover({ x: 40, y: 300, w: 344, h: 260, viewW: 800, viewH: 600, viewX: -205 });
+    expect(small.left).toBe(40 + 16);
+  });
+
+  it('takes the side with more room when neither side has enough', () => {
+    const right = placePopover({ x: 100, y: 100, w: 300, h: 100, viewW: 420, viewH: 600 });
+    expect(right.left).toBeGreaterThan(100);
+    const left = placePopover({ x: 320, y: 100, w: 300, h: 100, viewW: 420, viewH: 600 });
+    expect(left.left + 300).toBeLessThanOrEqual(320);
+  });
 });

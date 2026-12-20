@@ -548,7 +548,7 @@ function Inspector({ frame, askUrl, onFocus, onEnter, onRemove, onComment, onOpe
     </div>
     <div class="insp-sec">
       <div class="label">Threads · ${multi ? `${notes.length} here, ${all.length} in all` : notes.length}</div>
-      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>C</kbd>, then click the prototype. Or use Note in the prototype view.</p>`}
+      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>C</kbd>, then click the prototype to leave a note. It works in the prototype view too.</p>`}
       ${notes.map((n) => html`<button class="thread-row" onClick=${() => onOpenThread(n)}><${NoteItem} note=${n} /></button>`)}
       ${notes.length > 0 && html`<button class="btn ghost" onClick=${onComment}><${Icon} name="comment" />Add a note</button>`}
     </div>

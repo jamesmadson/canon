@@ -45,8 +45,14 @@ export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor 
 }
 
 /** The size of the view a popover must stay inside, from the element it is placed in. */
-export type View = { w: number; h: number };
+export type View = { w: number; h: number; x?: number; y?: number };
 export const sizeOf = (el: Element | null | undefined): View => ({ w: el?.clientWidth || innerWidth, h: el?.clientHeight || innerHeight });
+/** The stage around a frame, as a view in the frame's own coordinates, so a popover can sit beside a narrow frame. */
+export const stageView = (stage: Element | null | undefined, frame: Element | null | undefined): View => {
+  if (!stage || !frame) return sizeOf(frame);
+  const s = stage.getBoundingClientRect(), f = frame.getBoundingClientRect();
+  return { w: stage.clientWidth || innerWidth, h: stage.clientHeight || innerHeight, x: s.left - f.left, y: s.top - f.top };
+};
 
 /** Places a popover on screen. Its size is measured after the first render; until then a guess stands in. */
 function usePopover(sx: number, sy: number, view: View | undefined, guess: View, gap: number, lift: number) {
@@ -56,8 +62,57 @@ function usePopover(sx: number, sy: number, view: View | undefined, guess: View,
     const el = ref.current;
     if (el && (el.offsetWidth !== size.w || el.offsetHeight !== size.h)) setSize({ w: el.offsetWidth, h: el.offsetHeight });
   });
+  // The popover grows when a message is edited or the reply field gets taller, with no render of its own to measure on.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setSize((was) => (was.w === el.offsetWidth && was.h === el.offsetHeight ? was : { w: el.offsetWidth, h: el.offsetHeight })));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   const v = view ?? { w: innerWidth, h: innerHeight };
-  return { ref, style: placePopover({ x: sx, y: sy, w: size.w, h: size.h, viewW: v.w, viewH: v.h, gap, lift }) };
+  return { ref, style: placePopover({ x: sx, y: sy, w: size.w, h: size.h, viewW: v.w, viewH: v.h, viewX: v.x, viewY: v.y, gap, lift }) };
+}
+
+/**
+ * How far the page inside a frame is scrolled, and how tall it is, in the page's own pixels. Notes are kept
+ * in those pixels on every view; a view whose frame scrolls inside itself shifts its pin layer by this.
+ */
+export type PageScroll = { x: number; y: number; h: number };
+const NO_SCROLL: PageScroll = { x: 0, y: 0, h: 0 };
+export function usePageScroll(holder: () => Element | null, deps: unknown[]): PageScroll {
+  const [scroll, setScroll] = useState(NO_SCROLL);
+  useEffect(() => {
+    const box = holder();
+    if (!box) return setScroll(NO_SCROLL);
+    let frame: HTMLIFrameElement | null = null;
+    let view: Window | null = null;
+    const read = () => {
+      const doc = readableDoc(frame);
+      const next = doc ? { x: doc.defaultView?.scrollX ?? 0, y: doc.defaultView?.scrollY ?? 0, h: doc.documentElement.scrollHeight } : NO_SCROLL;
+      setScroll((was) => (was.x === next.x && was.y === next.y && was.h === next.h ? was : next));
+    };
+    const attach = () => {
+      view?.removeEventListener('scroll', read);
+      view = readableDoc(frame)?.defaultView ?? null;
+      view?.addEventListener('scroll', read, { passive: true });
+      read();
+    };
+    const bind = () => {
+      const next = box.querySelector('iframe');
+      if (next === frame) return;
+      frame?.removeEventListener('load', attach);
+      view?.removeEventListener('scroll', read);
+      frame = next;
+      frame?.addEventListener('load', attach);
+      attach();
+    };
+    bind();
+    const watch = new MutationObserver(bind);
+    watch.observe(box, { childList: true, subtree: true });
+    return () => { watch.disconnect(); frame?.removeEventListener('load', attach); view?.removeEventListener('scroll', read); };
+  }, deps);
+  return scroll;
 }
 
 /**
@@ -69,7 +124,8 @@ function HoverOutline({ on, holder }: { on: boolean; holder?: () => Element | nu
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const out = box.current;
-    const layer = out?.parentElement;
+    // The layer that gets the pointer: the pins layer itself, which does not move when the page scrolls inside it.
+    const layer = out?.closest<HTMLElement>('.focus-pins') ?? out?.parentElement;
     if (!on || !out || !layer) return;
     let raf = 0;
     let last: PointerEvent | null = null;
@@ -82,7 +138,9 @@ function HoverOutline({ on, holder }: { on: boolean; holder?: () => Element | nu
       if (!e || !doc || !frame) return hide();
       const r = frame.getBoundingClientRect();
       const scale = frame.offsetWidth ? r.width / frame.offsetWidth : 1;
-      const el = elementAtPage(doc, (e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
+      // The pointer is over the frame's window; the page's own pixels start where the page is scrolled to.
+      const sx = doc.defaultView?.scrollX ?? 0, sy = doc.defaultView?.scrollY ?? 0;
+      const el = elementAtPage(doc, (e.clientX - r.left) / scale + sx, (e.clientY - r.top) / scale + sy);
       if (!el) return hide();
       const b = pageRect(doc, el);
       Object.assign(out.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
@@ -107,7 +165,7 @@ function HoverOutline({ on, holder }: { on: boolean; holder?: () => Element | nu
  * page has loaded, and again whenever the page inside is swapped. The pins find
  * the page's iframe in their parent, or in `holder` when they sit beside it.
  */
-export function PagePins({ notes, w, h, active, onOpen, holder: holderOf, placing }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void; holder?: () => Element | null; placing?: boolean }) {
+export function PagePins({ notes, w, h, active, onOpen, holder: holderOf, placing, maxY }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void; holder?: () => Element | null; placing?: boolean; maxY?: number }) {
   const probe = useRef<HTMLSpanElement>(null);
   const [, redraw] = useState(0);
   const key = notes.map((n) => n.id).join();
@@ -142,7 +200,7 @@ export function PagePins({ notes, w, h, active, onOpen, holder: holderOf, placin
   }, [key]);
   return html`<span ref=${probe} hidden></span><${HoverOutline} on=${!!placing} holder=${holderOf} />${notes.map((n, i) => {
     const p = notePoint(n, w, h);
-    return html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${p.x} top=${Math.min(p.y, h)} lost=${isLost(n)} active=${active === n.id} onOpen=${() => onOpen(n)} />`;
+    return html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${p.x} top=${Math.min(p.y, maxY ?? h)} lost=${isLost(n)} active=${active === n.id} onOpen=${() => onOpen(n)} />`;
   })}`;
 }
 

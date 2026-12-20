@@ -116,7 +116,7 @@ describe('the canvas bottom bar', () => {
     const field = box.querySelector<HTMLTextAreaElement>('textarea')!;
     expect(field.value).toBe('Ask Sam');
     expect(document.activeElement).toBe(field);
-    expect(nameOf(field)).toBe('Prototype note for Three tiers');
+    expect(nameOf(field)).toBe('Brief for your agent, Three tiers');
     await type(field, 'Ask Sam about the copy');
     await key(field, 'Escape');
     await flush();
