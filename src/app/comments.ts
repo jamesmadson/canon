@@ -218,6 +218,19 @@ function Message({ author, at, editedAt, body, mine, onSave, page, below }: { au
   </div></div>`;
 }
 
+/** "3", "3 and 4", "3, 4 and 5". */
+const listed = (ns: number[]) => (ns.length < 2 ? `${ns[0]}` : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`);
+
+/** For a carried note: the version it was left on, what came after, and a way back to it. */
+function CarriedLine({ note }: { note: Note }) {
+  const left = store.versionNumber(note.carriedFrom!);
+  const here = store.versionNumber(note.frameId!);
+  const added: number[] = [];
+  for (let n = left + 1; n <= here; n++) added.push(n);
+  const since = added.length ? ` ${added.length === 1 ? 'Version' : 'Versions'} ${listed(added)} ${added.length === 1 ? 'was' : 'were'} added since.` : '';
+  return html`<p class="note-carried">Left on version ${left}.${since} <a href=${`#/f/${note.carriedFrom}/full?note=${note.id}`}>See version ${left}</a></p>`;
+}
+
 /** A thread: the first message, replies, a reply box, resolve. */
 export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number; sy: number; view?: View; onClose: () => void }) {
   const [text, setText] = useState('');
@@ -254,7 +267,8 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
     </div>
     <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
       page=${note.page && frame && isMulti(frame) ? pageName(note.page) : undefined}
-      below=${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.label ?? note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
+      below=${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.label ?? note.anchor.selector}</code>${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
+    ${note.carriedFrom && html`<${CarriedLine} note=${note} />`}
     ${(note.replies ?? []).map((r) => html`<${Message} key=${r.id} author=${r.author} at=${r.createdAt} editedAt=${r.editedAt} body=${r.body} mine=${r.author === me} onSave=${(b: string) => store.editReply(note.id, r.id, b)} />`)}
     ${note.resolved && html`<div class="hint" style="padding:0 2px">Resolved. Reopen to pick it back up.</div>`}
     <form class="reply" onSubmit=${send}>

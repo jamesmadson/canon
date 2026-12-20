@@ -1570,3 +1570,5 @@ button.ver-chip:hover { color: var(--text); }
 .pin-outline { position: absolute; z-index: 6; box-sizing: border-box; border: calc(1.5px * var(--inv, 1)) solid #0062CC; border-radius: calc(4px * var(--inv, 1)); pointer-events: none; }
 .pin-outline[hidden] { display: none; }
 .composer-on { margin: 0; color: var(--faint); font-size: var(--fs-meta); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread .note-carried { margin: 0; color: var(--faint); font-size: var(--fs-meta); text-wrap: pretty; }
+.thread .note-carried a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
