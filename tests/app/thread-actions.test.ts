@@ -201,3 +201,63 @@ describe('N and Shift N in the prototype view', () => {
     expect(shown(box)).toBe('Said n1');
   });
 });
+
+describe('one primary and sensible focus', () => {
+  it('never shows two solid primaries, even while editing', async () => {
+    localStorage.setItem('canon-name', 'Jo');
+    const box = await mountThread('n1');
+    expect(box.querySelectorAll('.btn.primary')).toHaveLength(1);
+    await click(buttons(box, 'Edit')[0]);
+    expect(box.querySelector('textarea.msg-field')).toBeTruthy();
+    expect(box.querySelectorAll('.btn.primary')).toHaveLength(1);
+  });
+  it('returns focus to the Edit button after save and after cancel', async () => {
+    localStorage.setItem('canon-name', 'Jo');
+    const box = await mountThread('n1');
+    await click(buttons(box, 'Edit')[0]);
+    const area = box.querySelector<HTMLTextAreaElement>('textarea.msg-field')!;
+    await type(area, 'Reworded');
+    await key(area, 'Enter');
+    await flush();
+    expect(document.activeElement).toBe(buttons(box, 'Edit')[0]);
+    await click(buttons(box, 'Edit')[1]);
+    await key(box.querySelector('textarea.msg-field')!, 'Escape');
+    expect(document.activeElement).toBe(buttons(box, 'Edit')[1]);
+  });
+  it('moves focus to Undo after Delete, and to the pin after Undo', async () => {
+    const Both = () => {
+      const s = useStore();
+      const n = s.notes.find((x) => x.id === 'n1');
+      return h('div', null,
+        n ? h(Thread, { note: n, sx: 0, sy: 0, onClose: () => {} }) : null,
+        n ? h('button', { class: 'pin', 'data-note': 'n1' }, 'pin') : null,
+        s.toast ? h('div', { class: 'toast' }, s.toastAction && h('button', { class: 'toast-act', onClick: () => { const r = s.toastAction!.run; store.dismissToast(); r(); } }, 'Undo')) : null);
+    };
+    const raf = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    const box = await mount(Both as any, {});
+    await click(buttons(box, 'Delete')[0]);
+    await raf();
+    expect(document.activeElement?.classList.contains('toast-act')).toBe(true);
+    await click(document.activeElement!);
+    await raf();
+    expect(document.activeElement?.getAttribute('data-note')).toBe('n1');
+  });
+});
+
+describe('N on the board', () => {
+  it('opens the next open note on the board and skips resolved ones', async () => {
+    const { BoardView } = await import('../../src/app/canvas');
+    db.lists.boards = [{ id: 'b1', projectId: 'p1', name: 'Board', createdAt: 1, updatedAt: 1, arrangement: 'free' }];
+    db.lists.placements = [{ id: 'pl1', boardId: 'b1', frameId: 'v1', x: 0, y: 0 }];
+    db.lists.notes = [note('n1', { boardId: 'b1' }), note('n2', { boardId: 'b1', resolved: true, py: 60 }), note('n3', { boardId: 'b1', py: 90 })];
+    await store.load();
+    const box = await mount(BoardView as any, { id: 'b1', frameId: null, full: null, askUrl: async () => null });
+    const said = () => box.querySelector('.thread .msg-main p')?.textContent;
+    await key(window, 'n');
+    expect(said()).toBe('Said n1');
+    await key(window, 'n');
+    expect(said()).toBe('Said n3');
+    await key(window, 'N', { shiftKey: true });
+    expect(said()).toBe('Said n1');
+  });
+});

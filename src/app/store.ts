@@ -854,7 +854,7 @@ export async function deleteNote(id: string) {
   if (!saved) return;
   await db.remove('notes', id);
   set({ notes: state.notes.filter((n) => n.id !== id) });
-  toast('Deleted', { label: 'Undo', run: () => { void putNote(saved); } });
+  toast('Deleted', { label: 'Undo', run: () => { void putNote(saved).then(() => setTimeout(() => document.querySelector<HTMLElement>(`.pin[data-note="${id}"]`)?.focus(), 0)); } });
 }
 
 /* ── The sample project ────────────────────────────────────────────────── */

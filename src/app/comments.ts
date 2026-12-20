@@ -20,7 +20,7 @@ export const Avatar = ({ name, size = 22 }: { name: string; size?: number }) =>
 export function Pin({ n, note, left, top, active, lost, onOpen }: { n: number; note: Note; left: number; top: number; active?: boolean; lost?: boolean; onOpen: () => void }) {
   const comment = isComment(note);
   const cls = `pin${comment ? ` comment${personTone(authorOf(note)) === 'pin' ? ' alt' : ''}` : ''}${note.source === 'preview' && !comment ? ' from-preview' : ''}${note.resolved ? ' resolved' : ''}${lost ? ' lost' : ''}${active ? ' active' : ''}`;
-  return html`<button class=${cls} style=${{ left, top }} title=${lost ? `${note.said} (element not found)` : note.said} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}${lost ? ', element not found' : ''}`}
+  return html`<button class=${cls} style=${{ left, top }} title=${lost ? `${note.said} (element not found)` : note.said} data-note=${note.id} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}${lost ? ', element not found' : ''}`}
     onPointerDown=${(e: Event) => { e.stopPropagation(); onOpen(); }}>${comment ? initials(authorOf(note)) : n}${(note.replies?.length ?? 0) > 0 && html`<i>${note.replies!.length + 1}</i>`}</button>`;
 }
 
@@ -197,10 +197,14 @@ function Message({ author, at, editedAt, body, mine, onSave, page, below }: { au
   const [draft, setDraft] = useState(body);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (editing) { const el = field.current; el?.focus({ preventScroll: true }); el?.setSelectionRange(el.value.length, el.value.length); } }, [editing]);
+  // Back from the edit field, focus returns to the Edit button that opened it.
+  const editBtn = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => { if (wasEditing.current && !editing) editBtn.current?.focus({ preventScroll: true }); wasEditing.current = editing; }, [editing]);
   const begin = () => { setDraft(body); setEditing(true); };
   const save = () => { if (!draft.trim()) return; if (draft.trim() !== body) onSave(draft); setEditing(false); };
   return html`<div class="msg"><${Avatar} name=${author} /><div class="msg-main">
-    <div class="msg-meta"><b>${author}</b><span>${ago(at)}</span>${editedAt && html`<span>edited</span>`}${page && html`<span>${page}</span>`}${mine && !editing && html`<button type="button" class="msg-edit" onClick=${begin}>Edit</button>`}</div>
+    <div class="msg-meta"><b>${author}</b><span>${ago(at)}</span>${editedAt && html`<span>edited</span>`}${page && html`<span>${page}</span>`}${mine && !editing && html`<button ref=${editBtn} type="button" class="msg-edit" onClick=${begin}>Edit</button>`}</div>
     ${editing
       ? html`<textarea ref=${field} class="field msg-field" rows="2" aria-label="Edit message" value=${draft}
           onInput=${(e: Event) => setDraft((e.target as HTMLTextAreaElement).value)}
@@ -208,7 +212,7 @@ function Message({ author, at, editedAt, body, mine, onSave, page, below }: { au
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); }
             else if (sendsOn(e)) { e.preventDefault(); save(); }
           }}></textarea>
-        <div class="row msg-actions"><span class="hint" style="margin-right:auto">Enter to save, Esc to cancel</span><button type="button" class="btn ghost" onClick=${() => setEditing(false)}>Cancel</button><button type="button" class="btn primary" disabled=${!draft.trim()} onClick=${save}>Save</button></div>`
+        <div class="row msg-actions"><span class="hint" style="margin-right:auto">Enter to save, Esc to cancel</span><button type="button" class="btn ghost" onClick=${() => setEditing(false)}>Cancel</button><button type="button" class="btn" disabled=${!draft.trim()} onClick=${save}>Save</button></div>`
       : html`<p>${body}</p>`}
     ${below}
   </div></div>`;
@@ -245,7 +249,7 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
       <span class="label">Note</span>
       <span class="spacer"></span>
       <button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button>
-      <button type="button" class="btn ghost" onClick=${() => { void store.deleteNote(note.id); onClose(); }}>Delete</button>
+      <button type="button" class="btn ghost" onClick=${async () => { const gone = store.deleteNote(note.id); onClose(); await gone; requestAnimationFrame(() => document.querySelector<HTMLElement>('.toast-act')?.focus()); }}>Delete</button>
       <button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button>
     </div>
     <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
