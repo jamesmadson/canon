@@ -832,9 +832,29 @@ export async function setResolved(noteId: string, resolved: boolean) {
   const note = state.notes.find((n) => n.id === noteId);
   if (note) await putNote({ ...note, resolved });
 }
+/** The words of a note, changed by the person who wrote it. */
+export async function editNote(id: string, said: string) {
+  const note = state.notes.find((n) => n.id === id);
+  if (!note || !said.trim() || said.trim() === note.said) return;
+  await putNote({ ...note, said: said.trim(), editedAt: now() });
+}
+export async function editReply(noteId: string, replyId: string, body: string) {
+  const note = state.notes.find((n) => n.id === noteId);
+  const old = note?.replies?.find((r) => r.id === replyId);
+  if (!note || !old || !body.trim() || body.trim() === old.body) return;
+  await putNote({ ...note, replies: note.replies!.map((r) => (r.id === replyId ? { ...r, body: body.trim(), editedAt: now() } : r)) });
+}
+export async function deleteReply(noteId: string, replyId: string) {
+  const note = state.notes.find((n) => n.id === noteId);
+  if (note?.replies?.some((r) => r.id === replyId)) await putNote({ ...note, replies: note.replies.filter((r) => r.id !== replyId) });
+}
+/** Removes a note and says so, with Undo. Undo puts back the very same note: id, replies, anchor and resolved state. */
 export async function deleteNote(id: string) {
+  const saved = state.notes.find((n) => n.id === id);
+  if (!saved) return;
   await db.remove('notes', id);
   set({ notes: state.notes.filter((n) => n.id !== id) });
+  toast('Deleted', { label: 'Undo', run: () => { void putNote(saved); } });
 }
 
 /* ── The sample project ────────────────────────────────────────────────── */

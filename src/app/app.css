@@ -673,8 +673,15 @@ input, textarea { caret-color: var(--accent); }
 .thread q { quotes: none; }
 .msg-meta { display: flex; gap: 8px; align-items: baseline; color: var(--faint); font-size: var(--fs-meta); letter-spacing: 0; flex-wrap: wrap; }
 .msg-meta b { color: var(--text); font-weight: 600; font-size: var(--fs-meta); letter-spacing: 0; }
-.reply { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.reply { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
 .reply .field { flex: 1; }
+.reply .avatar { margin-bottom: 5px; }
+.reply textarea.field { line-height: 20px; overflow-y: auto; }
+.thread .msg-main { flex: 1; min-width: 0; }
+.msg-edit { background: none; border: 0; padding: 0; color: var(--faint); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .msg-edit:hover { color: var(--text); } }
+.msg-field { margin-top: 4px; line-height: 20px; }
+.msg-actions { margin-top: 6px; }
 .composer-mode { align-self: flex-start; }
 .thread-row {
   display: flex; gap: 10px; text-align: left; width: 100%; border: 0; background: var(--panel); border-radius: var(--r-md);

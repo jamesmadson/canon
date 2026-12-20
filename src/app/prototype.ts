@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Frame, Note } from './db';
-import { Composer, PagePins, Thread, anchorIn, notePoint, sizeOf, type Draft } from './comments';
+import { Composer, PagePins, Thread, anchorIn, notePoint, sizeOf, stepOpen, type Draft } from './comments';
 import { type Address, buildAddress, joinPath } from './lib/address';
 import { leave, openHash, replaceAddress } from './lib/nav';
 import { currentOf, isLocal, versionOf } from './lib/versions';
@@ -171,7 +171,8 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
         else if (p.openThread) setOpenThread(null);
         else if (p.tool === 'comment') setTool('select');
         else now.onClose();
-      } else if ((e.key === 'c' || e.key === 'n') && !typingIn(e.target) && viewOf_.current === 'page') setTool('comment');
+      } else if (e.key === 'c' && !typingIn(e.target) && viewOf_.current === 'page') setTool('comment');
+      else if ((e.key === 'n' || e.key === 'N') && !typingIn(e.target) && viewOf_.current === 'page') p.step(e.shiftKey);
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typingIn(e.target)) {
         const left = e.key === 'ArrowLeft';
         if (left ? now.prev : now.next) { e.preventDefault(); now.step(left ? now.prev : now.next, left ? 'prev' : 'next'); }
@@ -204,8 +205,16 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   // A link can open a note's thread; it opens once, then the usual reset applies.
   const linkedNote = useRef(address?.note ?? null);
   useEffect(() => { setTool('select'); setDraft(null); setOpenThread(linkedNote.current); linkedNote.current = null; }, [here.id, notePage, view]);
-  const pins = useRef({ tool, draft, openThread });
-  pins.current = { tool, draft, openThread };
+  // N and Shift N: the next and previous open note on this page, with the stage scrolled to its pin.
+  const stepNote = (back: boolean) => {
+    const next = stepOpen(notes, openThread, back);
+    if (!next) return;
+    setDraft(null);
+    setOpenThread(next.id);
+    requestAnimationFrame(() => stage.current?.querySelector('.pin.active')?.scrollIntoView?.({ block: 'center', inline: 'center' }));
+  };
+  const pins = useRef({ tool, draft, openThread, step: stepNote });
+  pins.current = { tool, draft, openThread, step: stepNote };
   const place = (e: PointerEvent) => {
     if (e.button !== 0 || tool !== 'comment') return;
     const box = frameBox.current;

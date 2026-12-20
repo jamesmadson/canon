@@ -12,7 +12,8 @@ import { buildAddress } from './lib/address';
 import { openHash } from './lib/nav';
 import { Focus, type FullAddress } from './prototype';
 import { useWheel } from './map';
-import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, type Draft } from './comments';
+import { typingIn } from './lib/viewer';
+import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, stepOpen, type Draft } from './comments';
 import { PrototypeActions, ZoomControls } from './bar';
 import { FrameBody, LiveSwitch } from './live';
 import { Modal } from './feedback';
@@ -168,7 +169,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = /INPUT|TEXTAREA/.test((e.target as HTMLElement).tagName);
+      const typing = typingIn(e.target);
       if (e.key === 'Escape') {
         if (draft) setDraft(null);
         else if (openThread) setOpenThread(null);
@@ -178,7 +179,9 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
         return;
       }
       if (typing || focus) return;
-      if (e.key === 'c' || e.key === 'n') setTool('comment');
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'c') setTool('comment');
+      else if (e.key === 'n' || e.key === 'N') stepThread(e.shiftKey);
       else if (e.key === 'v') setTool('select');
       else if (e.key === '!' || (e.shiftKey && e.key === '1')) fit();
       else if (e.key === '=' || e.key === '+') zoomBy(1.25);
@@ -310,6 +313,12 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     if (n.resolved) setShowResolved(true);
     setOpenThread(n.id);
   };
+  // N and Shift N: the next and previous open note, in the order the pins are numbered.
+  const stepThread = (back: boolean) => {
+    const order = frames.flatMap((f) => store.notesOf(f.id).filter(visible)).concat(canvasNotes);
+    const next = stepOpen(order, openThread, back);
+    if (next) { setDraft(null); jumpTo(next); }
+  };
   const threadAt = thread ? pinScreen(thread) : null;
 
   return html`<div class="main">
@@ -407,7 +416,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
           </div>
           <span class="sep"></span>`}
           <button type="button" class="btn icon" aria-label="Select tool" aria-pressed=${tool === 'select'} onClick=${() => setTool('select')} title="Select (V)"><${Icon} name="cursor" /></button>
-          ${html`<button type="button" class="btn icon" aria-label="Pin a note on the page" aria-pressed=${tool === 'comment'} onClick=${() => setTool('comment')} title="Pin a note (N): click a prototype or the canvas"><${Icon} name="comment" /></button>`}
+          ${html`<button type="button" class="btn icon" aria-label="Pin a note on the page" aria-pressed=${tool === 'comment'} onClick=${() => setTool('comment')} title="Pin a note (C): click a prototype or the canvas"><${Icon} name="comment" /></button>`}
           <span class="sep"></span>
           <${PrototypeActions} frame=${sel ?? undefined} compact />
           <span class="sep"></span>
@@ -539,7 +548,7 @@ function Inspector({ frame, askUrl, onFocus, onEnter, onRemove, onComment, onOpe
     </div>
     <div class="insp-sec">
       <div class="label">Threads · ${multi ? `${notes.length} here, ${all.length} in all` : notes.length}</div>
-      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>N</kbd>, then click the prototype. Or use Note in the prototype view.</p>`}
+      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>C</kbd>, then click the prototype. Or use Note in the prototype view.</p>`}
       ${notes.map((n) => html`<button class="thread-row" onClick=${() => onOpenThread(n)}><${NoteItem} note=${n} /></button>`)}
       ${notes.length > 0 && html`<button class="btn ghost" onClick=${onComment}><${Icon} name="comment" />Add a note</button>`}
     </div>

@@ -33,12 +33,13 @@ describe('the note thread', () => {
   it('names its icon buttons and the reply box', async () => {
     const box = await mount(Thread, { note: note(), sx: 0, sy: 0, onClose: () => {} });
     const icons = Array.from(box.querySelectorAll('button.icon'));
-    expect(icons.map(label)).toEqual(['Resolve', 'Delete thread', 'Close']);
-    expect(label(box.querySelector('input.field'))).toBe('Reply to this note');
+    expect(icons.map(label)).toEqual(['Close']);
+    expect(Array.from(box.querySelectorAll('.thread-head button')).map((b) => label(b) ?? b.textContent)).toEqual(['Resolve', 'Delete', 'Close']);
+    expect(label(box.querySelector('textarea.field'))).toBe('Reply to this note');
   });
   it('says Reopen on a resolved thread', async () => {
     const box = await mount(Thread, { note: note({ resolved: true }), sx: 0, sy: 0, onClose: () => {} });
-    expect(label(box.querySelector('button.icon'))).toBe('Reopen');
+    expect(box.querySelector('.thread-head button')?.textContent).toBe('Reopen');
   });
 });
 

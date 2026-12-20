@@ -170,38 +170,94 @@ export function Composer({ at, view, onCancel, onSave }: { at: Draft; view?: Vie
   </form>`;
 }
 
+/**
+ * The next open note after `current`, or the one before it with `back`, in the order the pins are
+ * numbered. Resolved notes are skipped, and the ends wrap round. A note carried onto a later version
+ * appears once.
+ */
+export function stepOpen(notes: Note[], current: string | null, back = false): Note | null {
+  const all = notes.filter((n, i) => notes.findIndex((m) => m.id === n.id) === i);
+  if (!all.some((n) => !n.resolved)) return null;
+  const at = all.findIndex((n) => n.id === current);
+  const dir = back ? -1 : 1;
+  let i = at < 0 ? (back ? 0 : -1) : at;
+  for (let k = 0; k < all.length; k++) {
+    i = (i + dir + all.length) % all.length;
+    if (!all[i].resolved) return all[i];
+  }
+  return null;
+}
+
+const MAX_REPLY_LINES = 6;
+const sendsOn = (e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
+
+/** One message in a thread. The person who wrote it can edit it in place. */
+function Message({ author, at, editedAt, body, mine, onSave, page, below }: { author: string; at: number; editedAt?: number; body: string; mine: boolean; onSave: (body: string) => void; page?: string; below?: unknown }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(body);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (editing) { const el = field.current; el?.focus({ preventScroll: true }); el?.setSelectionRange(el.value.length, el.value.length); } }, [editing]);
+  const begin = () => { setDraft(body); setEditing(true); };
+  const save = () => { if (!draft.trim()) return; if (draft.trim() !== body) onSave(draft); setEditing(false); };
+  return html`<div class="msg"><${Avatar} name=${author} /><div class="msg-main">
+    <div class="msg-meta"><b>${author}</b><span>${ago(at)}</span>${editedAt && html`<span>edited</span>`}${page && html`<span>${page}</span>`}${mine && !editing && html`<button type="button" class="msg-edit" onClick=${begin}>Edit</button>`}</div>
+    ${editing
+      ? html`<textarea ref=${field} class="field msg-field" rows="2" aria-label="Edit message" value=${draft}
+          onInput=${(e: Event) => setDraft((e.target as HTMLTextAreaElement).value)}
+          onKeyDown=${(e: KeyboardEvent) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); }
+            else if (sendsOn(e)) { e.preventDefault(); save(); }
+          }}></textarea>
+        <div class="row msg-actions"><span class="hint" style="margin-right:auto">Enter to save, Esc to cancel</span><button type="button" class="btn ghost" onClick=${() => setEditing(false)}>Cancel</button><button type="button" class="btn primary" disabled=${!draft.trim()} onClick=${save}>Save</button></div>`
+      : html`<p>${body}</p>`}
+    ${below}
+  </div></div>`;
+}
+
 /** A thread: the first message, replies, a reply box, resolve. */
 export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number; sy: number; view?: View; onClose: () => void }) {
   const [text, setText] = useState('');
   const pop = usePopover(sx, sy, view, { w: 344, h: 260 }, 18, 24);
   const frame = store.getState().frames.find((f) => f.id === note.frameId);
+  const me = store.myName() || 'You';
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The reply field grows with what is typed, up to six lines, then scrolls.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
+    const pad = el.offsetHeight - el.clientHeight;
+    el.style.height = `${Math.min(el.scrollHeight + pad, line * MAX_REPLY_LINES + 14)}px`;
+  }, [text]);
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim()) return;
     await store.reply(note.id, text);
     setText('');
   };
+  const toggle = () => {
+    void store.setResolved(note.id, !note.resolved);
+    if (!note.resolved) store.toast('Resolved', { label: 'Undo', run: () => { void store.setResolved(note.id, false); } });
+  };
   return html`<div ref=${pop.ref} class="thread" style=${pop.style} onPointerDown=${(e: Event) => e.stopPropagation()}>
     <div class="thread-head">
       <span class="label">Note</span>
       <span class="spacer"></span>
-      <button class="btn ghost icon" title=${note.resolved ? 'Reopen' : 'Resolve'} aria-label=${note.resolved ? 'Reopen' : 'Resolve'} onClick=${() => store.setResolved(note.id, !note.resolved)}>${note.resolved ? html`<${Icon} name="refresh" />` : html`<${Icon} name="check" />`}</button>
-      <button class="btn ghost icon" title="Delete thread" aria-label="Delete thread" onClick=${() => confirm('Delete this thread?') && (store.deleteNote(note.id), onClose())}><${Icon} name="trash" /></button>
-      <button class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button>
+      <button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button>
+      <button type="button" class="btn ghost" onClick=${() => { void store.deleteNote(note.id); onClose(); }}>Delete</button>
+      <button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button>
     </div>
-    <div class="msg">
-      <${Avatar} name=${authorOf(note)} />
-      <div>
-        <div class="msg-meta"><b>${authorOf(note)}</b><span>${ago(note.createdAt)}</span>${note.page && frame && isMulti(frame) && html`<span>${pageName(note.page)}</span>`}</div>
-        <p>${note.said}</p>
-        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.label ?? note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
-      </div>
-    </div>
-    ${(note.replies ?? []).map((r) => html`<div class="msg"><${Avatar} name=${r.author} /><div><div class="msg-meta"><b>${r.author}</b><span>${ago(r.createdAt)}</span></div><p>${r.body}</p></div></div>`)}
+    <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
+      page=${note.page && frame && isMulti(frame) ? pageName(note.page) : undefined}
+      below=${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.label ?? note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
+    ${(note.replies ?? []).map((r) => html`<${Message} key=${r.id} author=${r.author} at=${r.createdAt} editedAt=${r.editedAt} body=${r.body} mine=${r.author === me} onSave=${(b: string) => store.editReply(note.id, r.id, b)} />`)}
     ${note.resolved && html`<div class="hint" style="padding:0 2px">Resolved. Reopen to pick it back up.</div>`}
     <form class="reply" onSubmit=${send}>
-      <${Avatar} name=${store.myName() || 'You'} />
-      <input class="field" aria-label="Reply to this note" autocomplete="off" placeholder="Reply" value=${text} onInput=${(e: Event) => setText((e.target as HTMLInputElement).value)} />
+      <${Avatar} name=${me} />
+      <textarea ref=${box} class="field" rows="1" aria-label="Reply to this note" placeholder="Reply" value=${text}
+        onInput=${(e: Event) => setText((e.target as HTMLTextAreaElement).value)}
+        onKeyDown=${(e: KeyboardEvent) => { if (sendsOn(e)) { e.preventDefault(); void send(); } }}></textarea>
       <button class="btn primary" disabled=${!text.trim()}>Reply</button>
     </form>
   </div>`;
