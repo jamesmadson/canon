@@ -3,7 +3,7 @@
  * it. The tests run this in a child process, because the Astro compiler needs
  * its own Vite server and does not run inside Vitest.
  *
- *   node tests/helpers/renderHome.mjs [waitlist url] [scatter or terminal]
+ *   node tests/helpers/renderHome.mjs [waitlist url] [scatter, cards or tabs]
  */
 import { createServer } from 'vite';
 import { getViteConfig } from 'astro/config';

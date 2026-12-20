@@ -25,11 +25,9 @@ const text = (html: string) =>
 const WAITLIST = 'https://example.test/join';
 let closed = '';
 let open = '';
-let terminal = '';
 beforeAll(() => {
   closed = render('');
   open = render(WAITLIST);
-  terminal = render('', 'terminal');
 }, 120_000);
 
 describe('the commands and feedback link', () => {
@@ -78,11 +76,6 @@ describe('the pictures', () => {
       expect(t).toContain('settings-new.zip');
       expect(t).toContain('Make Team the default plan.');
     }
-  });
-
-  it('keeps the terminal hero prompt on the earlier hero', () => {
-    expect(terminal).toContain('data-type="Add the single screen version of the welcome flow"');
-    expect(text(terminal)).toContain('“Welcome, single screen”');
   });
 
   // Mutation: rename the section back, or drop the project row under the three cards.

@@ -565,7 +565,6 @@ input, textarea { caret-color: var(--accent); }
 .narrow h1 { margin: 0; font-size: var(--fs-title); font-weight: 400; line-height: 1.3; text-wrap: balance; }
 .narrow p { margin: 0; color: var(--soft); font-size: var(--fs-base); text-wrap: pretty; }
 .narrow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.narrow-actions a.btn { text-decoration: none; }
 @media (max-width: 759.98px) {
   .shell { display: none; }
   .narrow { display: flex; min-height: 100vh; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 24px 16px; background: var(--bg); }
@@ -1441,7 +1440,7 @@ button.ver-chip:hover { color: var(--text); }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .fhome { --f-back: var(--raised); --f-front: var(--hover); --f-sheet: var(--ground); --f-new: var(--raised); --f-new-hover: var(--hover); --f-rim: var(--line-strong); --f-lift: 0 1px 1px var(--shadow), 0 10px 30px var(--shadow), 0 30px 70px var(--shadow); }
 }
-/* Dark has no light to cast shadows on, so depth comes from a lit top edge and a deep lift, as on /try/. */
+/* Dark has no light to cast shadows on, so depth comes from a lit top edge and a deep lift, as on the site. */
 :root[data-theme="dark"] .fhome { --f-back: var(--raised); --f-front: var(--hover); --f-sheet: var(--ground); --f-new: var(--raised); --f-new-hover: var(--hover); --f-rim: var(--line-strong); --f-lift: 0 1px 1px var(--shadow), 0 10px 30px var(--shadow), 0 30px 70px var(--shadow); }
 .fhome.dense { --stack-h: 104px; --f-min: 196px; --sheet-in: 16px; --front-h: 90px; }
 @container (max-width: 640px) { .fhome { padding: 20px 24px 40px; gap: 28px; --f-min: 216px; } .fhome.dense { --f-min: 180px; } }

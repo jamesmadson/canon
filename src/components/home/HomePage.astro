@@ -1,5 +1,4 @@
 ---
-import Hero from './Hero.astro';
 import HeroScatter from './HeroScatter.astro';
 import ToolsBand from './ToolsBand.astro';
 import WaysIn from './WaysIn.astro';
@@ -12,15 +11,15 @@ import AskBand from './AskBand.astro';
 
 interface Props {
   waitlistUrl?: string;
-  /** Which hero opens the page. Tabs is the homepage hero. The terminal one is the earlier hero, kept at /hero-a/. */
-  hero?: 'scatter' | 'terminal' | 'cards' | 'tabs';
+  /** Which hero opens the page. Tabs is the homepage hero. */
+  hero?: 'scatter' | 'cards' | 'tabs';
 }
 const { waitlistUrl = '', hero = 'tabs' } = Astro.props;
 ---
 
 <div class="home">
   <div class="wrap">
-    {hero === 'terminal' ? <Hero waitlistUrl={waitlistUrl} /> : <HeroScatter waitlistUrl={waitlistUrl} variant={hero} />}
+    <HeroScatter waitlistUrl={waitlistUrl} variant={hero} />
     <ToolsBand />
     <WaysIn />
     <AgentBand />

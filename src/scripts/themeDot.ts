@@ -1,5 +1,5 @@
 /**
- * The header dot is the light and dark switch, as in the app and on /try/.
+ * The header dot is the light and dark switch, as in the app.
  * It flips to whichever theme is not showing, keeps the choice under the
  * app's key so it carries between the site and the app, and keeps its label
  * and the theme-color meta in step. The head script in BaseLayout applies a
