@@ -65,8 +65,8 @@ export function PrototypeActions({ frame, compact = false, children }: { frame: 
   const word = (text: string, cls: string) => (compact ? null : html`<span class=${`lbl ${cls}`}>${text}</span>`);
   return html`<div class="bar-group" role="group" aria-label="Prototype">
     <div class="bar-note">
-      <button type="button" ref=${button} class=${`btn vb-note${compact ? ' icon' : ''}`} disabled=${!frame} aria-expanded=${open} aria-haspopup="dialog" aria-label=${frame ? `Note, ${name}${noteText ? ', has text' : ''}` : `Note: ${NONE}`} title=${frame ? 'Note' : `Note: ${NONE}`} onClick=${toggleNote}>
-        <${Icon} name="note" />${word('Note', 'lbl-note')}${noteText && html`<i class="badge" aria-hidden="true"></i>`}
+      <button type="button" ref=${button} class=${`btn vb-note${compact ? ' icon' : ''}`} disabled=${!frame} aria-expanded=${open} aria-haspopup="dialog" aria-label=${frame ? `Brief for your agent, ${name}${noteText ? ', has text' : ''}` : `Brief for your agent: ${NONE}`} title=${frame ? 'Brief for your agent' : `Brief for your agent: ${NONE}`} onClick=${toggleNote}>
+        <${Icon} name="note" />${word('Brief for your agent', 'lbl-note')}${noteText && html`<i class="badge" aria-hidden="true"></i>`}
       </button>
       ${open && frame && html`<div class="bar-pop" role="dialog" aria-label=${`Prototype note for ${name}`}>
         <label class="sr" for="proto-note">Prototype note for ${name}</label>

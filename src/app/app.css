@@ -489,6 +489,10 @@ input, textarea { caret-color: var(--accent); }
 .focus-stage { flex: 1; display: grid; place-items: center; padding: 20px; overflow: auto; }
 .focus-stage { place-items: stretch center; }
 .focus-frame { height: 100%; max-width: 100%; position: relative; }
+.focus-pins { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 5; }
+.focus-pins .pin { pointer-events: auto; }
+.focus-pins.placing { pointer-events: auto; cursor: crosshair; }
+.focus-frame .composer, .focus-frame .thread { position: absolute; }
 .focus-stage iframe { border: 0; background: #fff; border-radius: 10px; max-width: none; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--line-strong); }
 .focus-stage.map-stage { padding: 0; display: flex; overflow: hidden; }
 /* Page-only controls keep their room on Map, so the View control does not move. */
