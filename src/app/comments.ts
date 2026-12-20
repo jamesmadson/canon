@@ -44,14 +44,15 @@ export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor 
 
 /**
  * The pins on one page. Anchored notes are placed on their element once the
- * page has loaded, and again whenever the page inside is swapped.
+ * page has loaded, and again whenever the page inside is swapped. The pins find
+ * the page's iframe in their parent, or in `holder` when they sit beside it.
  */
-export function PagePins({ notes, w, h, active, onOpen }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void }) {
+export function PagePins({ notes, w, h, active, onOpen, holder: holderOf }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void; holder?: () => Element | null }) {
   const probe = useRef<HTMLSpanElement>(null);
   const [, redraw] = useState(0);
   const key = notes.map((n) => n.id).join();
   useEffect(() => {
-    const holder = probe.current?.parentElement;
+    const holder = holderOf?.() ?? probe.current?.parentElement;
     if (!holder) return;
     let frame: HTMLIFrameElement | null = null;
     const place = () => {

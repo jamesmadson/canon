@@ -90,7 +90,7 @@ describe('the bottom bar of the prototype view', () => {
     expect(at(/^Versions of/)).toBe(-1);
     expect(at(/^Archive, /)).toBeLessThan(at(/^Zoom out/));
     expect(at(/^Fit everything/)).toBeLessThan(order.indexOf('Live'));
-    expect(Array.from(acts.querySelectorAll('.lbl')).map((l) => l.textContent)).toEqual(['Brief for your agent', 'Star', 'Archive', 'Move']);
+    expect(Array.from(acts.querySelectorAll('.lbl')).map((l) => l.textContent)).toEqual(['Brief', 'Star', 'Archive', 'Move']);
   });
 
   it('reads Starred with a filled icon when on, and never marks it orange', async () => {

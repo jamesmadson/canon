@@ -42,7 +42,7 @@ describe('button names start with the visible label', () => {
     const s = useStore();
     return h(PrototypeActions, { frame: s.frames.find((f) => f.id === id), compact });
   };
-  const words = ['Brief for your agent', 'Star', 'Archive'];
+  const words = ['Brief', 'Star', 'Archive'];
 
   it('holds for Note, Star and Archive, full and icon only, off and on', async () => {
     for (const compact of [false, true]) {

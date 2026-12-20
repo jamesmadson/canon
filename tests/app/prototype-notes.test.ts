@@ -88,4 +88,23 @@ describe('notes in the full-size prototype view', () => {
     expect(nameOf(b)).toBe('Brief for your agent, Toggle');
     expect(b.getAttribute('title')).toBe('Brief for your agent');
   });
+
+  it('places an anchored note on its element and marks one whose element is gone', async () => {
+    db.lists.notes = [note('here', 'v2', { anchor: { selector: '.card', ox: 0.5, oy: 0.5 } }), note('gone', 'v2', { anchor: { selector: '.missing', ox: 0.5, oy: 0.5 } })];
+    await store.load();
+    const box = await open('v2');
+    const doc = document.implementation.createHTMLDocument('page');
+    doc.body.innerHTML = '<div class="card"></div>';
+    Object.defineProperty(doc, 'readyState', { value: 'complete' });
+    doc.querySelector('.card')!.getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 100, right: 300, bottom: 150, x: 100, y: 50, toJSON() {} });
+    const iframe = box.querySelector('iframe')!;
+    Object.defineProperty(iframe, 'contentDocument', { get: () => doc });
+    await act(() => { iframe.dispatchEvent(new Event('load')); });
+    const byLabel = (id: string) => pins(box).find((p) => p.getAttribute('title')!.startsWith(`Said ${id}`)) as HTMLElement;
+    expect(byLabel('here').style.left).toBe('200px');
+    expect(byLabel('here').classList.contains('lost')).toBe(false);
+    expect(byLabel('gone').classList.contains('lost')).toBe(true);
+    await fire(byLabel('gone'), new Event('PointerDown', { bubbles: true }));
+    expect(box.querySelector('.thread')!.textContent).toContain('Element not found');
+  });
 });

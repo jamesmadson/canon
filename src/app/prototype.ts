@@ -248,7 +248,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
             : html`<div class="focus-frame" ref=${frameBox} style=${{ width: width ? `${width * z}px` : '100%' }}>
               <iframe key=${src} src=${src} title=${here.name} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})` }} sandbox=${SANDBOX} onLoad=${(e: Event) => { noteOpen(Math.round(performance.now() - opening.current.t0)); adoptTitle(here, e.currentTarget as HTMLIFrameElement); }}></iframe>
               <div class=${`focus-pins${tool === 'comment' ? ' placing' : ''}`} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})`, '--inv': 1 / z }} onPointerDown=${place}>
-                <${PagePins} notes=${notes} w=${pageW} h=${pageH} active=${openThread} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
+                <${PagePins} notes=${notes} w=${pageW} h=${pageH} active=${openThread} holder=${() => frameBox.current} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
                 ${draft && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * pageW, top: draft.py }}>+</span>`}
               </div>
               ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
