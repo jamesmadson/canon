@@ -850,7 +850,7 @@ export async function deleteNote(id: string) {
 /** What a person would see the ring's number called: the words `labelFor` gives that element, as for a note placed by hand. */
 function ringTotalLabel(html: string): string {
   const el = typeof DOMParser === 'undefined' ? null : new DOMParser().parseFromString(html, 'text/html').querySelector('#ring-total');
-  return el ? labelFor(el) : '48';
+  return el ? labelFor(el) : 'Minutes outside today';
 }
 export async function createSampleProject() {
   const project = await createProject('Fernwell');

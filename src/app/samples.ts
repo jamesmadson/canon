@@ -29,7 +29,7 @@ export const SAMPLES: { name: string; w: number; h: number; html: string }[] = [
 <div class="card" style="display:grid;place-items:center;padding:36px 18px">
 <svg width="210" height="210" viewBox="0 0 210 210"><circle cx="105" cy="105" r="88" fill="none" stroke="#e7e3d9" stroke-width="18"/>
 <circle cx="105" cy="105" r="88" fill="none" stroke="#3f6b4f" stroke-width="18" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="111" transform="rotate(-90 105 105)"/>
-<text id="ring-total" x="105" y="102" text-anchor="middle" font-size="40" font-weight="300" fill="#1d1c19">48</text>
+<text id="ring-total" aria-label="Minutes outside today" x="105" y="102" text-anchor="middle" font-size="40" font-weight="300" fill="#1d1c19">48</text>
 <text x="105" y="128" text-anchor="middle" font-size="13" fill="#6d6a62">of 60 minutes</text></svg></div>
 <div class="card"><div class="muted">Nearest green space</div><div style="font-size:18px;margin-top:6px">Alder Park · 6 min walk</div></div>
 <div style="padding:8px 16px"><button>Start a walk</button></div>`
