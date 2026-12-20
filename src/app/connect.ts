@@ -1,6 +1,6 @@
 /** The "Connect an agent" row at the rail foot, and the dialog it opens. It shows until an agent is paired. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { bridgeView, subscribeBridge } from './bridge/client';
+import { CHROME_BLOCKED, bridgeView, subscribeBridge } from './bridge/client';
 import { SETUP_AGENTS } from './lib/setup';
 import { Modal } from './feedback';
 import { html, Icon } from './shared';
@@ -18,7 +18,7 @@ function useBridgeView() {
 }
 
 function ConnectDialog({ onClose, returnTo }: { onClose: () => void; returnTo: HTMLElement | null }) {
-  const { agents, connected } = useBridgeView();
+  const { agents, connected, connecting, blocked } = useBridgeView();
   const [pick, setPick] = useState<number>(0);
   const [note, setNote] = useState('');
   const agent = SETUP_AGENTS[pick];
@@ -37,7 +37,7 @@ function ConnectDialog({ onClose, returnTo }: { onClose: () => void; returnTo: H
       <span class="hint" role="status">${note}</span>
     </div>
     <ol class="connect-steps">${STEPS.map((s) => html`<li key=${s}>${s}</li>`)}</ol>
-    <p class="connect-state" role="status">${on ? `Connected to ${on.name}` : 'Waiting for your agent'}</p>
+    <p class="connect-state" role="status">${on ? `Connected to ${on.name}` : blocked ? CHROME_BLOCKED : connecting.size ? 'Connecting…' : 'Waiting for your agent'}</p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" onClick=${onClose}>Close</button></div>
   <//>`;
 }
@@ -46,6 +46,12 @@ export function ConnectRow() {
   const { agents } = useBridgeView();
   const [open, setOpen] = useState(false);
   const back = useRef<HTMLElement | null>(null);
+  const was = useRef(false);
+  // Once paired, this row is gone, so closing the dialog hands focus to the agent list that replaced it.
+  useEffect(() => {
+    if (was.current && !open && !back.current?.isConnected) document.querySelector<HTMLElement>('.agents button')?.focus();
+    was.current = open;
+  }, [open]);
   return html`<div class="connect-row">
     ${agents.length === 0 && html`<button type="button" class="connect-btn" onClick=${(e: Event) => { back.current = e.currentTarget as HTMLElement; setOpen(true); }}>
       <${Icon} name="plus" size=${14} />Connect an agent

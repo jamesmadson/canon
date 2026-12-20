@@ -48,6 +48,26 @@ describe('Connect an agent', () => {
     expect(box.querySelector('.connect-state')!.textContent).toBe('Connected to Claude Code');
     expect(btn(box)).toBeUndefined();
   });
+  it('returns focus to the agent list when the row vanished while the dialog was open', async () => {
+    const list = document.createElement('div');
+    list.className = 'agents';
+    list.innerHTML = '<button type="button">Disconnect</button>';
+    document.body.appendChild(list);
+    const box = await mount(ConnectRow, {});
+    await click(btn(box)!);
+    await set({ agents: [{ id: 'a1', name: 'Claude Code' }], connected: new Set(['a1']) });
+    await click([...box.querySelectorAll('button')].find((b) => b.textContent === 'Close')!);
+    expect(document.activeElement).toBe(list.querySelector('button'));
+  });
+  it('says when Chrome blocks it, and when it is connecting', async () => {
+    const box = await mount(ConnectRow, {});
+    await click(btn(box)!);
+    await set({ blocked: true });
+    expect(box.querySelector('.connect-state')!.textContent).toMatch(/Chrome is blocking Canon/);
+    await set({ blocked: false, connecting: new Set(['a1']) });
+    expect(box.querySelector('.connect-state')!.textContent).toBe('Connecting…');
+    await set({ connecting: new Set() });
+  });
   it('is gone when an agent is already paired', async () => {
     await set({ agents: [{ id: 'a1', name: 'Claude Code' }] });
     const box = await mount(ConnectRow, {});
