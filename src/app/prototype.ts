@@ -201,7 +201,9 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const notes = store.notesOf(here.id, notePage).filter((n) => !n.resolved || n.id === openThread);
   const thread = store.shownNote(openThread, [here.id]);
   const threadPoint = thread ? notePoint(thread, pageW, pageH) : null;
-  useEffect(() => { setTool('select'); setDraft(null); setOpenThread(null); }, [here.id, notePage, view]);
+  // A link can open a note's thread; it opens once, then the usual reset applies.
+  const linkedNote = useRef(address?.note ?? null);
+  useEffect(() => { setTool('select'); setDraft(null); setOpenThread(linkedNote.current); linkedNote.current = null; }, [here.id, notePage, view]);
   const pins = useRef({ tool, draft, openThread });
   pins.current = { tool, draft, openThread };
   const place = (e: PointerEvent) => {

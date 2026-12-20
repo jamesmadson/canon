@@ -38,10 +38,10 @@ const tryAtLoad = takeTryLink();
  */
 async function openTry(link: TryLink) {
   if (getState().projects.length > 0) return;
-  const { project, board } = await createSampleProject();
+  const { project, board, ring, note } = await createSampleProject();
   const name = link.target ? TRY_TARGETS[link.target].frame : null;
-  const frame = name ? getState().frames.find((f) => f.projectId === project.id && f.name === name) : undefined;
-  history.replaceState(null, '', location.pathname + location.search + tryDestination(project.id, board.id, link, frame?.id ?? null));
+  const frame = link.target ? (name ? getState().frames.find((f) => f.projectId === project.id && f.name === name) : undefined) : ring;
+  history.replaceState(null, '', location.pathname + location.search + tryDestination(project.id, board.id, link, frame?.id ?? null, link.target ? null : note.id));
 }
 
 // Chromium offers installing as an app through this event; keep it for the Install button.
