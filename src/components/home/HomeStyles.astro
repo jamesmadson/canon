@@ -3071,4 +3071,88 @@
       gap: 20px;
     }
   }
+  /* The note loop band */
+  .loop {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .loop-step {
+    min-height: 216px;
+    padding: 52px 20px 20px;
+  }
+  .loop-pic {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+  }
+  .loop-pic p {
+    margin: 0;
+  }
+  .loop-target {
+    position: relative;
+    display: inline-flex;
+    justify-self: start;
+  }
+  .loop-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--color-recess);
+    color: var(--color-ink);
+    font-size: 15px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  /* A pin sits on the button's top right corner. White initials on #0062CC. */
+  .loop-pin {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--color-pin);
+    color: #fff;
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 500;
+  }
+  .loop-note,
+  .loop-say {
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: var(--color-ground);
+    font-size: 14px;
+    line-height: 20px;
+    text-wrap: pretty;
+  }
+  .loop-tool {
+    color: var(--color-ink-soft);
+  }
+  .loop-ver {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+  .loop-from {
+    color: var(--color-ink-soft);
+    font-size: 13px;
+    line-height: 20px;
+  }
+  @media (max-width: 900px) {
+    .loop {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .loop-step {
+      min-height: 0;
+    }
+  }
 </style>

@@ -40,6 +40,12 @@ Cursor, in `.cursor/mcp.json`:
 The server runs on your machine and talks only to the Canon tab you have
 open. More in [cli/README.md](cli/README.md).
 
+## Notes your agent can act on
+
+1. Pin a note to any element of a prototype in Canon, for example "Make the Team plan the default." on the Start a trial button.
+2. Ask your agent: "Read the notes on the pricing page and fix them." It reads your notes with `canon_notes`, which names each element with a selector, so it can find it in the code.
+3. The fix comes back as the next version. Your note stays on the element it was about, marked as from the earlier version.
+
 ## Skills
 
 Canon also ships three Claude Code plugins of its own:

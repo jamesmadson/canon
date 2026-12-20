@@ -1,0 +1,46 @@
+---
+import { tie } from '../../lib/words';
+
+/**
+ * The note loop in three drawn steps: a note pinned to a button, the agent
+ * line that reads it, and the next version with the note still on the same
+ * element. Drawn in HTML and CSS, so there is nothing to load.
+ */
+---
+
+<section class="band" id="loop" aria-labelledby="h-loop">
+  <div class="bhead">
+    <h2 id="h-loop"><span class="sent">Leave a note.</span><span class="sent">Your agent does the rest.</span></h2>
+    <p class="lede">{tie('Pin a note to any element of a prototype. Ask your agent to read the notes and fix them. The fix comes back as the next version, with your note still on the element it was about.')}</p>
+  </div>
+  <ol class="loop">
+    <li class="panel loop-step">
+      <span class="num" aria-hidden="true">1</span>
+      <div class="loop-pic" role="img" aria-label="A Team plan page with a Start a trial button. A pin on the button carries the note: Make the Team plan the default.">
+        <div class="loop-target" aria-hidden="true">
+          <span class="loop-btn">Start a trial</span>
+          <span class="loop-pin">JM</span>
+        </div>
+        <p class="loop-note" aria-hidden="true">{tie('Make the Team plan the default.')}</p>
+      </div>
+    </li>
+    <li class="panel loop-step">
+      <span class="num" aria-hidden="true">2</span>
+      <div class="loop-pic" role="img" aria-label="Your agent is asked: Read the notes on the pricing page and fix them. It reads them with the canon_notes tool.">
+        <p class="loop-say" aria-hidden="true">{tie('Read the notes on the pricing page and fix them.')}</p>
+        <p class="loop-tool mono" aria-hidden="true">canon_notes</p>
+      </div>
+    </li>
+    <li class="panel loop-step">
+      <span class="num" aria-hidden="true">3</span>
+      <div class="loop-pic" role="img" aria-label="Version 4 of the page. The same pin is on the same button, marked From version 3.">
+        <p class="loop-ver" aria-hidden="true">{tie('Version 4')}</p>
+        <div class="loop-target" aria-hidden="true">
+          <span class="loop-btn">Start a trial</span>
+          <span class="loop-pin">JM</span>
+        </div>
+        <p class="loop-from" aria-hidden="true">{tie('From version 3')}</p>
+      </div>
+    </li>
+  </ol>
+</section>

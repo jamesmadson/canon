@@ -275,7 +275,7 @@ describe('words', () => {
   // Mutation: go back to a line break, or drop the tie on a sentence's last two words.
   it('sets each sentence of a two-sentence heading in its own block span, tied at the end', () => {
     const heads = [...closed.matchAll(/<h([12])\b[^>]*>((?:<span class="sent">[^<]*<\/span>)+)<\/h\1>/g)];
-    expect(heads).toHaveLength(5);
+    expect(heads).toHaveLength(6);
     for (const h of heads) {
       const spans = [...h[2].matchAll(/<span class="sent">([^<]*)<\/span>/g)].map((m) => m[1]);
       expect(spans).toHaveLength(2);
