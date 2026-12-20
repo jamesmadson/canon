@@ -1560,6 +1560,6 @@ button.ver-chip:hover { color: var(--text); }
 .connect-state { margin: 0; color: var(--text); font-weight: 500; }
 
 /* ── Where a note will attach ──────────────────────────────────────────── */
-.pin-outline { position: absolute; z-index: 6; box-sizing: border-box; border: 1.5px solid #0062CC; border-radius: 4px; pointer-events: none; }
+.pin-outline { position: absolute; z-index: 6; box-sizing: border-box; border: calc(1.5px * var(--inv, 1)) solid #0062CC; border-radius: calc(4px * var(--inv, 1)); pointer-events: none; }
 .pin-outline[hidden] { display: none; }
 .composer-on { margin: 0; color: var(--faint); font-size: var(--fs-meta); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

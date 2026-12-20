@@ -78,11 +78,25 @@ export function labelFor(el: Element): string {
   return ROLE_WORDS[el.tagName.toLowerCase()] ?? ARIA_ROLES[el.getAttribute('role') ?? ''] ?? 'Element';
 }
 
+/** The element a note placed at `x`, `y` (the page's own pixels) attaches to, or null when only the page is there. */
+export function elementAtPage(doc: Document, x: number, y: number): Element | null {
+  const s = scrollOf(doc);
+  const el = doc.elementFromPoint?.(x - s.x, y - s.y);
+  return !el || el === doc.documentElement || el === doc.body ? null : el;
+}
+
+/** An element's box in the page's own pixels, where a pin on it would be laid out. */
+export function pageRect(doc: Document, el: Element) {
+  const r = el.getBoundingClientRect();
+  const s = scrollOf(doc);
+  return { left: r.left + s.x, top: r.top + s.y, width: r.width, height: r.height };
+}
+
 /** The anchor for a click at `x`, `y` in the page's own pixels, or null when only the page is there. */
 export function anchorAt(doc: Document, x: number, y: number): Anchor | null {
   const s = scrollOf(doc);
-  const el = doc.elementFromPoint?.(x - s.x, y - s.y);
-  if (!el || el === doc.documentElement || el === doc.body) return null;
+  const el = elementAtPage(doc, x, y);
+  if (!el) return null;
   const selector = selectorFor(el);
   if (!selector) return null;
   const r = el.getBoundingClientRect();
