@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Frame, Note } from './db';
-import { Composer, PagePins, Thread, anchorIn, notePoint, type Draft } from './comments';
+import { Composer, PagePins, Thread, anchorIn, notePoint, sizeOf, type Draft } from './comments';
 import { type Address, buildAddress, joinPath } from './lib/address';
 import { leave, openHash, replaceAddress } from './lib/nav';
 import { currentOf, isLocal, versionOf } from './lib/versions';
@@ -250,16 +250,16 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
             : html`<div class="focus-frame" ref=${frameBox} style=${{ width: width ? `${width * z}px` : '100%' }}>
               <iframe key=${src} src=${src} title=${here.name} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})` }} sandbox=${SANDBOX} onLoad=${(e: Event) => { noteOpen(Math.round(performance.now() - opening.current.t0)); adoptTitle(here, e.currentTarget as HTMLIFrameElement); }}></iframe>
               <div class=${`focus-pins${tool === 'comment' ? ' placing' : ''}`} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})`, '--inv': 1 / z }} onPointerDown=${place}>
-                <${PagePins} notes=${notes} w=${pageW} h=${pageH} active=${openThread} holder=${() => frameBox.current} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
+                <${PagePins} notes=${notes} w=${pageW} h=${pageH} active=${openThread} holder=${() => frameBox.current} placing=${tool === 'comment'} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
                 ${draft && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * pageW, top: draft.py }}>+</span>`}
               </div>
-              ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
+              ${draft && html`<${Composer} at=${draft} view=${sizeOf(frameBox.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
                 await store.addNote({ boardId: address?.board ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, source: 'canvas', said: '', ...n });
                 setDraft(null);
                 setTool('select');
                 store.toast('Note added.');
               }} />`}
-              ${thread && threadPoint && html`<${Thread} note=${thread} sx=${threadPoint.x * z} sy=${Math.min(threadPoint.y, pageH) * z} onClose=${() => setOpenThread(null)} />`}
+              ${thread && threadPoint && html`<${Thread} note=${thread} sx=${threadPoint.x * z} sy=${Math.min(threadPoint.y, pageH) * z} view=${sizeOf(frameBox.current)} onClose=${() => setOpenThread(null)} />`}
             </div>`}
     </div>`}
     ${here.note && html`<p class="hint view-note view-note-text">${here.note}</p>`}

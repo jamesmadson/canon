@@ -12,6 +12,8 @@ export interface Anchor {
   /** Where in the element the click was, from 0 to 1 across and down. */
   ox: number;
   oy: number;
+  /** The element in words, such as "Sign up" or "Button", for the thread to say what the note is on. */
+  label?: string;
 }
 
 export interface Spot { x: number; y: number }
@@ -62,6 +64,20 @@ export function selectorFor(el: Element): string | null {
 
 const scrollOf = (doc: Document) => ({ x: doc.defaultView?.scrollX ?? 0, y: doc.defaultView?.scrollY ?? 0 });
 
+const ROLE_WORDS: Record<string, string> = { button: 'Button', a: 'Link', img: 'Image', h1: 'Heading', h2: 'Heading', h3: 'Heading', h4: 'Heading', h5: 'Heading', h6: 'Heading', input: 'Field', textarea: 'Field', select: 'Field' };
+const ARIA_ROLES: Record<string, string> = { button: 'Button', link: 'Link', img: 'Image', heading: 'Heading', textbox: 'Field', combobox: 'Field' };
+
+/** The element in words: its aria-label, its visible text, its alt text, else a role word. */
+export function labelFor(el: Element): string {
+  const aria = el.getAttribute('aria-label')?.trim();
+  if (aria) return aria;
+  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  if (text) return text.length > 40 ? `${text.slice(0, 40)}\u2026` : text;
+  const alt = el.getAttribute('alt')?.trim();
+  if (alt) return alt;
+  return ROLE_WORDS[el.tagName.toLowerCase()] ?? ARIA_ROLES[el.getAttribute('role') ?? ''] ?? 'Element';
+}
+
 /** The anchor for a click at `x`, `y` in the page's own pixels, or null when only the page is there. */
 export function anchorAt(doc: Document, x: number, y: number): Anchor | null {
   const s = scrollOf(doc);
@@ -71,7 +87,7 @@ export function anchorAt(doc: Document, x: number, y: number): Anchor | null {
   if (!selector) return null;
   const r = el.getBoundingClientRect();
   const clamp = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
-  return { selector, ox: clamp((x - s.x - r.left) / r.width), oy: clamp((y - s.y - r.top) / r.height) };
+  return { selector, label: labelFor(el), ox: clamp((x - s.x - r.left) / r.width), oy: clamp((y - s.y - r.top) / r.height) };
 }
 
 /** Where an anchor sits now, in the page's own pixels, or null when its element is gone. */

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Note } from './db';
 import { initials, personTone } from './lib/library';
 import { anchorAt, placeAnchor, readableDoc, type Anchor, type Spot } from './lib/anchor';
+import { placePopover } from './lib/place';
+import { isMulti } from './lib/pageview';
 import { html, Icon, ago, pageName } from './shared';
 
 /** Where a new thread will go, plus where on screen to open the composer. */
@@ -42,12 +44,70 @@ export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor 
   return (doc && anchorAt(doc, x, y)) || undefined;
 }
 
+/** The size of the view a popover must stay inside, from the element it is placed in. */
+export type View = { w: number; h: number };
+export const sizeOf = (el: Element | null | undefined): View => ({ w: el?.clientWidth || innerWidth, h: el?.clientHeight || innerHeight });
+
+/** Places a popover on screen. Its size is measured after the first render; until then a guess stands in. */
+function usePopover(sx: number, sy: number, view: View | undefined, guess: View, gap: number, lift: number) {
+  const ref = useRef<HTMLElement>(null);
+  const [size, setSize] = useState(guess);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && (el.offsetWidth !== size.w || el.offsetHeight !== size.h)) setSize({ w: el.offsetWidth, h: el.offsetHeight });
+  });
+  const v = view ?? { w: innerWidth, h: innerHeight };
+  return { ref, style: placePopover({ x: sx, y: sy, w: size.w, h: size.h, viewW: v.w, viewH: v.h, gap, lift }) };
+}
+
+/**
+ * While the pin tool is on, an outline around the element under the pointer, so the person sees what
+ * a note will attach to. It sits in the pins layer, so it moves with the page's own pixels, and is left
+ * out when the page can't be read.
+ */
+function HoverOutline({ on, holder }: { on: boolean; holder?: () => Element | null }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const out = box.current;
+    const layer = out?.parentElement;
+    if (!on || !out || !layer) return;
+    let raf = 0;
+    let last: PointerEvent | null = null;
+    const hide = () => { out.hidden = true; };
+    const draw = () => {
+      raf = 0;
+      const e = last;
+      const doc = readableDoc((holder?.() ?? layer).querySelector('iframe'));
+      const frame = doc?.defaultView?.frameElement as HTMLElement | null | undefined;
+      if (!e || !doc || !frame) return hide();
+      const r = frame.getBoundingClientRect();
+      const scale = frame.offsetWidth ? r.width / frame.offsetWidth : 1;
+      const el = doc.elementFromPoint?.((e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
+      if (!el || el === doc.documentElement || el === doc.body) return hide();
+      const b = el.getBoundingClientRect();
+      Object.assign(out.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+      out.hidden = false;
+    };
+    const move = (e: PointerEvent) => { last = e; if (!raf) raf = requestAnimationFrame(draw); };
+    const leave = () => { last = null; hide(); };
+    layer.addEventListener('pointermove', move);
+    layer.addEventListener('pointerleave', leave);
+    return () => {
+      layer.removeEventListener('pointermove', move);
+      layer.removeEventListener('pointerleave', leave);
+      if (raf) cancelAnimationFrame(raf);
+      hide();
+    };
+  }, [on]);
+  return html`<span ref=${box} class="pin-outline" hidden aria-hidden="true"></span>`;
+}
+
 /**
  * The pins on one page. Anchored notes are placed on their element once the
  * page has loaded, and again whenever the page inside is swapped. The pins find
  * the page's iframe in their parent, or in `holder` when they sit beside it.
  */
-export function PagePins({ notes, w, h, active, onOpen, holder: holderOf }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void; holder?: () => Element | null }) {
+export function PagePins({ notes, w, h, active, onOpen, holder: holderOf, placing }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void; holder?: () => Element | null; placing?: boolean }) {
   const probe = useRef<HTMLSpanElement>(null);
   const [, redraw] = useState(0);
   const key = notes.map((n) => n.id).join();
@@ -80,25 +140,29 @@ export function PagePins({ notes, w, h, active, onOpen, holder: holderOf }: { no
     watch.observe(holder, { childList: true, subtree: true });
     return () => { watch.disconnect(); frame?.removeEventListener('load', place); };
   }, [key]);
-  return html`<span ref=${probe} hidden></span>${notes.map((n, i) => {
+  return html`<span ref=${probe} hidden></span><${HoverOutline} on=${!!placing} holder=${holderOf} />${notes.map((n, i) => {
     const p = notePoint(n, w, h);
     return html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${p.x} top=${Math.min(p.y, h)} lost=${isLost(n)} active=${active === n.id} onOpen=${() => onOpen(n)} />`;
   })}`;
 }
 
 /** New note. */
-export function Composer({ at, onCancel, onSave }: { at: Draft; onCancel: () => void; onSave: (n: Pick<Note, 'said' | 'kind' | 'author'>) => void }) {
+export function Composer({ at, view, onCancel, onSave }: { at: Draft; view?: View; onCancel: () => void; onSave: (n: Pick<Note, 'said' | 'kind' | 'author'>) => void }) {
   const [body, setBody] = useState('');
+  const pop = usePopover(at.sx, at.sy, view, { w: 324, h: 150 }, 16, 20);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus({ preventScroll: true }), []);
   const me = store.myName();
   const submit = (e?: Event) => {
     e?.preventDefault();
     if (!body.trim()) return;
     onSave({ kind: 'comment', author: me || 'You', said: body.trim() });
   };
-  return html`<form class="composer" style=${{ left: Math.max(12, at.sx + 16), top: Math.max(12, at.sy - 20) }} onSubmit=${submit} onPointerDown=${(e: Event) => e.stopPropagation()}>
+  return html`<form ref=${pop.ref} class="composer" style=${pop.style} onSubmit=${submit} onPointerDown=${(e: Event) => e.stopPropagation()}>
+    ${at.anchor?.label && html`<p class="composer-on" title=${at.anchor.selector}>On ${at.anchor.label}</p>`}
     <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
       <${Avatar} name=${me || 'You'} />
-      <textarea class="field" rows="3" autofocus aria-label="Add a note" placeholder="Add a note" value=${body}
+      <textarea ref=${field} class="field" rows="3" aria-label="Add a note" placeholder="Add a note" value=${body}
         onInput=${(e: Event) => setBody((e.target as HTMLTextAreaElement).value)}
         onKeyDown=${(e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), submit())}></textarea>
     </div>
@@ -107,15 +171,17 @@ export function Composer({ at, onCancel, onSave }: { at: Draft; onCancel: () => 
 }
 
 /** A thread: the first message, replies, a reply box, resolve. */
-export function Thread({ note, sx, sy, onClose }: { note: Note; sx: number; sy: number; onClose: () => void }) {
+export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number; sy: number; view?: View; onClose: () => void }) {
   const [text, setText] = useState('');
+  const pop = usePopover(sx, sy, view, { w: 344, h: 260 }, 18, 24);
+  const frame = store.getState().frames.find((f) => f.id === note.frameId);
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim()) return;
     await store.reply(note.id, text);
     setText('');
   };
-  return html`<div class="thread" style=${{ left: Math.max(12, sx + 18), top: Math.max(12, sy - 24) }} onPointerDown=${(e: Event) => e.stopPropagation()}>
+  return html`<div ref=${pop.ref} class="thread" style=${pop.style} onPointerDown=${(e: Event) => e.stopPropagation()}>
     <div class="thread-head">
       <span class="label">Note</span>
       <span class="spacer"></span>
@@ -126,9 +192,9 @@ export function Thread({ note, sx, sy, onClose }: { note: Note; sx: number; sy: 
     <div class="msg">
       <${Avatar} name=${authorOf(note)} />
       <div>
-        <div class="msg-meta"><b>${authorOf(note)}</b><span>${ago(note.createdAt)}</span>${note.page && html`<span>${pageName(note.page)}</span>`}</div>
+        <div class="msg-meta"><b>${authorOf(note)}</b><span>${ago(note.createdAt)}</span>${note.page && frame && isMulti(frame) && html`<span>${pageName(note.page)}</span>`}</div>
         <p>${note.said}</p>
-        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
+        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.label ?? note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
       </div>
     </div>
     ${(note.replies ?? []).map((r) => html`<div class="msg"><${Avatar} name=${r.author} /><div><div class="msg-meta"><b>${r.author}</b><span>${ago(r.createdAt)}</span></div><p>${r.body}</p></div></div>`)}

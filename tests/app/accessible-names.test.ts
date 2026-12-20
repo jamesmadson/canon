@@ -42,6 +42,19 @@ describe('the note thread', () => {
   });
 });
 
+describe('the thread names what it is on', () => {
+  it('says On with the label and keeps the selector in a title', async () => {
+    const box = await mount(Thread, { note: note({ anchor: { selector: '.hero .cta', label: 'Sign up', ox: 0, oy: 0 } }), sx: 0, sy: 0, onClose: () => {} });
+    const code = box.querySelector('.note-on code');
+    expect(code?.textContent).toBe('Sign up');
+    expect(code?.getAttribute('title')).toBe('.hero .cta');
+  });
+  it('shows the selector for an anchor without a label', async () => {
+    const box = await mount(Thread, { note: note({ anchor: { selector: '.hero .cta', ox: 0, oy: 0 } }), sx: 0, sy: 0, onClose: () => {} });
+    expect(box.querySelector('.note-on code')?.textContent).toBe('.hero .cta');
+  });
+});
+
 describe('the composer', () => {
   it('names the note box and never asks for a name', async () => {
     localStorage.clear();

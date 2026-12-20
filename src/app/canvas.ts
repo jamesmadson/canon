@@ -12,7 +12,7 @@ import { buildAddress } from './lib/address';
 import { openHash } from './lib/nav';
 import { Focus, type FullAddress } from './prototype';
 import { useWheel } from './map';
-import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, type Draft } from './comments';
+import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, type Draft } from './comments';
 import { PrototypeActions, ZoomControls } from './bar';
 import { FrameBody, LiveSwitch } from './live';
 import { Modal } from './feedback';
@@ -368,7 +368,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
                   : html`<${FrameBody} frame=${f} />`}
                 <div class="frame-shield"></div>
               </div>
-              <${PagePins} notes=${notes} w=${f.w} h=${f.h} active=${openThread} onOpen=${(n: Note) => setOpenThread(n.id)} />
+              <${PagePins} placing=${tool === 'comment'} notes=${notes} w=${f.w} h=${f.h} active=${openThread} onOpen=${(n: Note) => setOpenThread(n.id)} />
               ${draft?.frameId === f.id && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * f.w, top: draft.py }}>+</span>`}
             </div>`;
           })}
@@ -388,14 +388,14 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
         </div></div>`}
 
         ${dragOver && html`<div class="dropzone">Drop to add to ${board.name}</div>`}
-        ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
+        ${draft && html`<${Composer} at=${draft} view=${sizeOf(canvasRef.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
           const made = await store.addNote({ boardId: id, frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
           setDraft(null);
           setTool('select');
           setOpenThread(isComment(made) ? null : null);
           store.toast('Note added.');
         }} />`}
-        ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} onClose=${() => setOpenThread(null)} />`}
+        ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} view=${sizeOf(canvasRef.current)} onClose=${() => setOpenThread(null)} />`}
 
         <div class="toolbar" onPointerDown=${(e: Event) => e.stopPropagation()}>
           ${html`<div style="position:relative">

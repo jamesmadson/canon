@@ -8,7 +8,7 @@ import * as store from './store';
 import type { Frame, Note } from './db';
 import { type Camera, fitCamera, screenToWorld, zoomAt } from './lib/layout';
 import { iaLayout, splitNav } from './lib/bundle';
-import { Composer, PagePins, Pin, Thread, anchorIn, notePoint, type Draft } from './comments';
+import { Composer, PagePins, Pin, Thread, anchorIn, notePoint, sizeOf, type Draft } from './comments';
 import { html, Icon, useStore, frameSrc, previewUrl, pageName, SANDBOX, NoteItem } from './shared';
 
 /* ── Camera: pinch or Cmd/Ctrl + scroll zooms at the pointer, scroll pans ── */
@@ -213,7 +213,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
                 <iframe src=${frameSrc(frame, page)} title=${page} loading="lazy" sandbox=${SANDBOX}></iframe>
                 <div class="frame-shield"></div>
               </div>
-              <${PagePins} notes=${notes} w=${w} h=${h} active=${openThread} onOpen=${(n: Note) => { setSelected(page); setOpenThread(n.id); }} />
+              <${PagePins} placing=${tool === 'comment'} notes=${notes} w=${w} h=${h} active=${openThread} onOpen=${(n: Note) => { setSelected(page); setOpenThread(n.id); }} />
               ${draft?.page === page && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * w, top: draft.py }}>+</span>`}
             </div>`;
           })}
@@ -221,13 +221,13 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
           ${draft && draft.wx !== undefined && html`<span class="pin draft" style=${{ left: draft.wx, top: draft.wy }}>+</span>`}
         </div>
 
-        ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
+        ${draft && html`<${Composer} at=${draft} view=${sizeOf(canvasRef.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
           await store.addNote({ boardId: board?.id ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
           setDraft(null);
           setTool('select');
           store.toast('Note added.');
         }} />`}
-        ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} onClose=${() => setOpenThread(null)} />`}
+        ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} view=${sizeOf(canvasRef.current)} onClose=${() => setOpenThread(null)} />`}
 
         <div class="toolbar map-tools" onPointerDown=${(e: Event) => e.stopPropagation()}>
           <button type="button" class="btn icon" aria-label="Select tool" aria-pressed=${tool === 'select'} onClick=${() => setTool('select')} title="Select (V)"><${Icon} name="cursor" /></button>
