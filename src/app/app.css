@@ -676,7 +676,6 @@ input, textarea { caret-color: var(--accent); }
 .reply { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
 .reply .field { flex: 1; }
 .composer-mode { align-self: flex-start; }
-.name-ask { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .thread-row {
   display: flex; gap: 10px; text-align: left; width: 100%; border: 0; background: var(--panel); border-radius: var(--r-md);
   padding: 10px; color: var(--text);
@@ -1065,7 +1064,7 @@ button.ver-chip:hover { color: var(--text); }
   .add:hover { background: color-mix(in srgb, var(--text) 86%, var(--ground)); }
   .scard:hover .th { transform: translateY(-2px); }
   .scard:hover .st { opacity: 1; }
-    .switcher li:hover { background: var(--raised); }
+  .switcher li:hover { background: var(--raised); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1075,7 +1074,9 @@ button.ver-chip:hover { color: var(--text); }
   .zip { display: none; }
   .more, .move-item, .toast-act, .settings-btn, .settings-pop .seg button { transition: none; }
   .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-pop .seg button:active { transform: none; }
-  .find, .ni, .ibtn, .util, .add, .st, .th,   .find:active, .ibtn:active, .util:active, .add:active, .st:active,   .rcard, .folder, .sheet, .fnew { transition: none; }
+  .find, .ni, .ibtn, .util, .add, .st, .th, .bar .seg button { transition: none; }
+  .find:active, .ibtn:active, .util:active, .add:active, .st:active, .bar .seg button:active { transform: none; }
+  .rcard, .folder, .sheet, .fnew { transition: none; }
   .rcard:has(.ropen:active), .folder:has(.fopen:active), .fnew:active { transform: none; }
   .rcard.arriving { animation: fade-in 300ms var(--ease) both; }
 }
