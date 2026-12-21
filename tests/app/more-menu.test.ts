@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
+import { useState } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 
 const db = vi.hoisted(() => ({ lists: {} as Record<string, any[]> }));
@@ -26,6 +27,28 @@ const mountMenu = (menuItems: MenuItem[], extra: object = {}) => mount(MoreMenu 
 const plain = (n: number, onSelect = () => {}): MenuItem[] => Array.from({ length: n }, (_, i) => ({ label: `Item ${i + 1}`, onSelect }));
 
 describe('MoreMenu', () => {
+  it('closes a panel quietly when its item is gone after the items change', async () => {
+    const panel: MenuItem = { kind: 'panel', label: 'Move', panelLabel: 'Move it', panel: () => 'Pick one' };
+    let swap: (n: MenuItem[]) => void = () => {};
+    const Swapping = () => {
+      const [list, setList] = useState<MenuItem[]>([panel, ...plain(1)]);
+      swap = setList;
+      return h(MoreMenu as any, { label: 'More', items: list });
+    };
+    const box = await mount(Swapping as any, {});
+    const errors: unknown[] = [];
+    const onError = (e: PromiseRejectionEvent) => errors.push(e.reason);
+    addEventListener('unhandledrejection', onError);
+    await click(trigger(box));
+    await click(items(box)[0]);
+    expect(box.querySelector('[role="dialog"]')).not.toBeNull();
+    await act(async () => { swap(plain(2)); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    removeEventListener('unhandledrejection', onError);
+    expect(errors).toEqual([]);
+    expect(box.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('opens from Enter and ArrowDown on the trigger and focuses the first item', async () => {
     for (const k of ['Enter', 'ArrowDown']) {
       clear();

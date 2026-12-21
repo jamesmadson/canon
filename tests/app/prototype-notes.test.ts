@@ -44,6 +44,22 @@ describe('notes in the full-size prototype view', () => {
     expect(pins(box)).toHaveLength(1);
   });
 
+  it('Escape in the thread\'s More menu closes only the menu, then the thread, then the view', async () => {
+    const box = await open('v2');
+    await fire(pins(box)[0], new Event('PointerDown', { bubbles: true }));
+    const more = box.querySelector<HTMLButtonElement>('.thread button[aria-label="More actions for this note"]')!;
+    await click(more);
+    const menuItem = box.querySelector<HTMLElement>('.thread [role="menu"] [role="menuitem"]')!;
+    expect(document.activeElement).toBe(menuItem);
+    await key(menuItem, 'Escape');
+    expect(box.querySelector('.thread [role="menu"]')).toBeNull();
+    expect(box.querySelector('.thread')).toBeTruthy();
+    expect(document.activeElement).toBe(more);
+    expect(box.querySelector('.focus')).toBeTruthy();
+    await key(window, 'Escape');
+    expect(box.querySelector('.thread')).toBeNull();
+  });
+
   it('shows a note carried from an earlier version', async () => {
     const box = await open('v2');
     expect(pins(box)).toHaveLength(2);

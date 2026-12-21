@@ -92,7 +92,9 @@ export function MoreMenu({ label, items, text, icon, chevron, className = '', al
   };
 
   const shown = icon === undefined ? (text ? null : 'more') : icon;
-  const active = panel !== null ? (items[panel] as Extract<MenuItem, { kind: 'panel' }>) : null;
+  // The items can change while a panel is open, so the index may no longer point at a panel.
+  const found = panel !== null ? items[panel] : null;
+  const active = found && found.kind === 'panel' ? found : null;
   return html`<div class=${`rowmenu ${className}${open ? ' open' : ''}`} ref=${wrap} onClick=${(e: Event) => e.stopPropagation()}
     onKeyDown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && open && panel === null) close(); }}>
     <button type="button" ref=${button} class=${text ? 'btn menu-trigger' : 'more'} aria-haspopup="menu" aria-expanded=${open} aria-label=${label} title=${text ? undefined : label} onClick=${toggle}
