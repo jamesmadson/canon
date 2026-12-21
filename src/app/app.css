@@ -427,6 +427,10 @@ input, textarea { caret-color: var(--accent); }
 .add-version button:hover { background: var(--hover); }
 .add-version button[disabled] { opacity: .45; }
 .add-version small { margin-left: auto; color: var(--faint); font: 500 var(--fs-meta) var(--mono); letter-spacing: 0; }
+.menu [role="menuitemradio"], .menu [role="menuitemcheckbox"] { white-space: nowrap; }
+.menu .mi-ck { flex: none; display: grid; place-items: center; width: 16px; margin-left: auto; color: var(--text); }
+.menu-head { padding: 8px 12px 4px; color: var(--soft); font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; }
+.menu-sep { height: 1px; margin: 6px; background: var(--line); }
 .menu small { margin-left: auto; color: var(--faint); font: 500 var(--fs-meta) var(--mono); letter-spacing: 0; }
 
 .empty-board {

@@ -9,7 +9,7 @@ import { filterPrototypes, sortPrototypes, type LibraryFilter, type LibrarySort 
 import { Home } from './home';
 import { ActiveFilters, FilterPop } from './libfilter';
 import { AddMenu, LinkTile, ProtoRow, StarButton, Tags, metaOf } from './parts';
-import { MoveMenu, RowMenu, carries, startDrag, useDismiss, useMenuKeys } from './move';
+import { MoveMenu, RowMenu, carries, startDrag, useDismiss } from './move';
 import { pagesOf } from './lib/pageview';
 import { currentOf, stackKey } from './lib/versions';
 import { ENTER_ADDRESS, OWN_ORIGIN_MESSAGE, checkPrototypeUrl } from './lib/resolve';
@@ -29,6 +29,7 @@ import { ReachNote, useHomeProbe } from './live';
 import { record } from './lib/tester';
 import { html, Icon, useStore, go, ago, pageCount, frameSrc, SANDBOX, addGroups, openWhatIsAdded, runWay, showsCover, coverSrc, type Way } from './shared';
 import { Modal } from './feedback';
+import { MoreMenu } from './menu';
 
 export { BASE } from './shared';
 
@@ -150,17 +151,7 @@ const boardRects = (boardId: string) => store.framesOf(boardId).map((f) => ({ x:
 /** The project page's "more" menu. It holds one item that pins the project to the top of the sidebar, or unpins it. */
 export const pinLabel = (pinned: boolean) => (pinned ? 'Unpin' : 'Pin to top');
 export function ProjectMenu({ id, name, pinned }: { id: string; name: string; pinned: boolean }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useDismiss(open, () => setOpen(false), wrap, button);
-  useMenuKeys(open, wrap);
-  return html`<div class=${`rowmenu${open ? ' open' : ''}`} ref=${wrap} style="position:relative">
-    <button type="button" ref=${button} class="more" aria-haspopup="menu" aria-expanded=${open} aria-label=${`More actions for ${name}`} title="More actions" onClick=${() => setOpen(!open)}><${Icon} name="more" size=${16} /></button>
-    ${open && html`<div class="menu rowmenu-pop" role="menu" style="top:calc(100% + 6px);bottom:auto;left:auto;right:0">
-      <button type="button" role="menuitem" onClick=${() => { setOpen(false); void store.pinProject(id, !pinned); }}><${Icon} name="pin" />${pinLabel(pinned)}</button>
-    </div>`}
-  </div>`;
+  return html`<${MoreMenu} label=${`More actions for ${name}`} items=${[{ label: pinLabel(pinned), icon: 'pin', onSelect: () => void store.pinProject(id, !pinned) }]} />`;
 }
 
 /* ── Project ───────────────────────────────────────────────────────────── */

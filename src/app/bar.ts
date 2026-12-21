@@ -10,6 +10,7 @@ import { LiveToggle } from './live';
 import { record } from './lib/tester';
 import { MoveMenu, useDismiss } from './move';
 import { askRename } from './rename';
+import { archiveWithToast } from './protomenu';
 
 const NONE = 'select a prototype first';
 
@@ -52,13 +53,7 @@ export function PrototypeActions({ frame, compact = false, children }: { frame: 
     button.current?.focus();
   };
   const star = () => { if (!frame) return; record('star', { on: !frame.starred }); void store.setStarred(frame.id, !frame.starred); };
-  const archive = async () => {
-    if (!frame) return;
-    const next = !frame.archived;
-    record('archive', { on: next });
-    await store.setArchived(frame.id, next);
-    store.toast(next ? `Archived ${frame.name}. It is out of Home and the project list until you bring it back.` : `${frame.name} is back in Home and the project list.`);
-  };
+  const archive = () => { if (frame) void archiveWithToast(frame); };
 
   const starred = !!frame?.starred;
   const archived = !!frame?.archived;
