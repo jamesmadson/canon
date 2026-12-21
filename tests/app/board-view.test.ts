@@ -19,7 +19,8 @@ vi.mock('../../src/app/db', async (orig) => ({
 import * as store from '../../src/app/store';
 import { App } from '../../src/app/ui';
 import { resetLive } from '../../src/app/live';
-import { clear, click, frame, key, mount, project, type as typeInto } from './helpers/dom';
+import { clear, click, frame, key, mount, nameOf, project, type as typeInto } from './helpers/dom';
+import { readFileSync } from 'node:fs';
 
 const board = (id: string, projectId: string, name: string, updatedAt = 1) => ({ id, projectId, name, createdAt: 1, updatedAt, arrangement: 'free' as const });
 const spot = (id: string, boardId: string, frameId: string, x = 0, y = 0) => ({ id, boardId, frameId, x, y });
@@ -187,5 +188,102 @@ describe('the project page with a board view', () => {
     await settle();
     expect(location.hash).toBe('#/p/many/board?board=m2');
     expect(box.querySelector('.canvas')).toBeTruthy();
+  });
+});
+
+const stored = (id: string) => db.writes.filter(([n, v]) => n === 'frames' && v.id === id).map(([, v]) => v);
+const bar = (box: HTMLElement) => box.querySelector<HTMLElement>('.canvas .toolbar')!;
+const barNames = (box: HTMLElement) => Array.from(bar(box).querySelectorAll<HTMLButtonElement>(':scope > button, :scope > .rowmenu > button')).map((b) => nameOf(b));
+const select = async (box: HTMLElement, fid: string) => { await go(`#/p/many/board?board=m1&show=${fid}`); return box; };
+
+describe('the board toolbar', () => {
+  it('has Add, Pin a note, the zoom menu and Fit in the toolbar, and nothing else with nothing selected', async () => {
+    const box = await opened();
+    await go('#/p/many/board?board=m1');
+    expect(barNames(box).map((n) => n.replace(/^Zoom, \d+%$/, 'Zoom'))).toEqual(['Add prototypes', 'Pin a note', 'Zoom', 'Fit everything']);
+    const pin = bar(box).querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    expect(pin.textContent).toContain('Pin a note');
+    expect(pin.getAttribute('aria-pressed')).toBe('false');
+    await click(pin);
+    expect(pin.getAttribute('aria-pressed')).toBe('true');
+    await click(bar(box).querySelector<HTMLButtonElement>('button[aria-label^="Zoom"]')!);
+    expect(Array.from(box.querySelectorAll('.rowmenu-pop [role="menuitem"]')).map((i) => i.textContent)).toEqual(['Zoom in', 'Zoom out', 'Zoom to 100%', 'Fit']);
+  });
+
+  it('adds a More menu with Star and Archive while a prototype is selected', async () => {
+    const box = await opened();
+    await select(box, 'fb');
+    const more = bar(box).querySelector<HTMLButtonElement>('button[aria-label="More actions for Three tiers"]')!;
+    expect(more).toBeTruthy();
+    await click(more);
+    expect(Array.from(box.querySelectorAll('.rowmenu-pop [role="menuitem"]')).map((i) => i.textContent)).toEqual(['Star', 'Archive']);
+  });
+
+  it('stars and archives the selected prototype from it', async () => {
+    const box = await opened();
+    await select(box, 'fb');
+    const more = () => bar(box).querySelector<HTMLButtonElement>('button[aria-label="More actions for Three tiers"]')!;
+    await click(more());
+    await click(item(box, 'Star'));
+    await settle();
+    expect(stored('fb').at(-1)!.starred).toBe(true);
+    await click(more());
+    await click(item(box, 'Archive'));
+    await settle();
+    expect(stored('fb').at(-1)!.archived).toBe(true);
+    expect(store.getState().toast).toMatch(/^Archived Three tiers\./);
+  });
+
+  it('labels frames with the name only, and keeps the size for the selected frame', async () => {
+    const box = await opened();
+    await select(box, 'fb');
+    const labels = Array.from(box.querySelectorAll<HTMLElement>('.canvas .frame'));
+    for (const f of labels) {
+      expect(f.querySelector('.frame-label .frame-name')).toBeTruthy();
+      expect(f.querySelector('.pages-chip, .ver-chip')).toBeNull();
+    }
+    expect(box.querySelector('.frame[data-frame="fb"]')!.classList.contains('selected')).toBe(true);
+    expect(box.querySelector('.frame[data-frame="fb"] .kind')!.textContent).toBe('400×300');
+    expect(box.querySelector('.frame[data-frame="fc"]')!.classList.contains('selected')).toBe(false);
+  });
+
+  it('keeps the hover rule for the size behind a fine pointer', () => {
+    const css = readFileSync('src/app/app.css', 'utf8');
+    expect(css).toMatch(/^\.frame-label \.kind \{ display: none;/m);
+    expect(css).toMatch(/\.frame\.selected \.frame-label \.kind, \.frame\.live \.frame-label \.kind \{ display: inline; \}/);
+    expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{ \.frame:hover \.frame-label \.kind \{ display: inline; \} \}/);
+  });
+});
+
+describe('the board keys', () => {
+  it('keeps the selection when Escape closes a menu', async () => {
+    const box = await opened();
+    await select(box, 'fb');
+    await click(bar(box).querySelector<HTMLButtonElement>('button[aria-label^="Zoom"]')!);
+    const first = box.querySelector<HTMLElement>('[role="menu"] [role="menuitem"]')!;
+    expect(first).toBeTruthy();
+    await key(first, 'Escape');
+    expect(box.querySelector('[role="menu"]')).toBeNull();
+    expect(box.querySelector('.frame[data-frame="fb"]')!.classList.contains('selected')).toBe(true);
+  });
+
+  it('ignores Escape that was already handled, and still clears the selection from the canvas', async () => {
+    const box = await opened();
+    await select(box, 'fb');
+    const handled = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    handled.preventDefault();
+    await act(() => { window.dispatchEvent(handled); });
+    expect(box.querySelector('.frame[data-frame="fb"]')!.classList.contains('selected')).toBe(true);
+    await key(box.querySelector('.canvas')!, 'Escape');
+    expect(box.querySelector('.frame[data-frame="fb"]')!.classList.contains('selected')).toBe(false);
+  });
+
+  it('does not open the prototype on Enter pressed on a focused button', async () => {
+    const box = await opened();
+    await select(box, 'fb');
+    const pin = bar(box).querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    await key(pin, 'Enter');
+    await settle();
+    expect(location.hash).toBe('#/p/many/board?board=m1&show=fb');
   });
 });

@@ -7,18 +7,36 @@ import { type Camera, type Point, fitCamera, screenToWorld, tidyPositions, zoomA
 import { iaLayout, splitNav, teaseSlots } from './lib/bundle';
 import { sortPrototypes, type LibrarySort } from './lib/library';
 import { currentOf, versionOf } from './lib/versions';
+import { MoreMenu, ZoomMenu, type MenuItem } from './menu';
+import { prototypeItems } from './protomenu';
 import { safeFrameUrl } from './lib/resolve';
 import { openPrototype } from './prototype';
 import { useWheel } from './map';
 import { typingIn } from './lib/viewer';
 import { Composer, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, stepOpen, type Draft } from './comments';
-import { PrototypeActions, ZoomControls } from './bar';
 import { FrameBody, LiveSwitch } from './live';
 import { Modal } from './feedback';
 import {
   html, Icon, useStore, go, ago, frameSrc, previewUrl, pageCount, pageName, SANDBOX, KIND, SIZES, showsCover, coverSrc,
   addGroups, addVersion, runWay, WayButtons, NoteItem, type Way,
 } from './shared';
+
+/**
+ * Escape and Enter belong to whatever has focus when it is a menu, dialog, field or button that
+ * is already handling them. The board only reads them when focus is on the canvas, or in a note
+ * being written on it.
+ */
+function ignoresKey(e: KeyboardEvent): boolean {
+  if (e.key !== 'Escape' && e.key !== 'Enter') return false;
+  const el = e.target instanceof Element ? e.target : null;
+  if (!el) return false;
+  if (e.key === 'Escape' && el.closest('.composer, .thread')) return false;
+  if (el.closest('[role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return true;
+  const button = el.closest('button, a');
+  if (!button) return false;
+  // Enter on a button presses it. Escape only yields to a button that opens a menu.
+  return e.key === 'Enter' || button.hasAttribute('aria-haspopup');
+}
 
 /* ── The hover tease: up to four more pages, peeking out from behind ────── */
 function Teases({ frame, onEnter }: { frame: Frame; onEnter: (page: string) => void }) {
@@ -78,7 +96,6 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
   const [live, setLive] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [tool, setTool] = useState<'select' | 'comment'>('select');
-  const [menu, setMenu] = useState(false);
   const [picker, setPicker] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [openThread, setOpenThread] = useState<string | null>(null);
@@ -174,6 +191,7 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || ignoresKey(e)) return;
       const typing = typingIn(e.target);
       if (e.key === 'Escape') {
         if (draft) setDraft(null);
@@ -206,7 +224,6 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
   const drag = useRef<null | { kind: 'pan' | 'frame'; sx: number; sy: number; ox: number; oy: number; id?: string; pl?: string; moved: boolean }>(null);
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 && e.button !== 1) return;
-    setMenu(false);
     const frameEl = (e.target as HTMLElement).closest('[data-frame]') as HTMLElement | null;
     const rect = canvasRef.current!.getBoundingClientRect();
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -275,7 +292,6 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
     await addGroups(board.projectId, groups, { boardId: id, at });
   };
   const way = async (w: Way) => {
-    setMenu(false);
     if (board) await runWay(w, board.projectId, id, askUrl);
   };
   const onHover = (fid: string | null) => {
@@ -285,7 +301,8 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
   };
 
   if (!s.ready) return html`<div class="board"></div>`;
-  if (!board) return html`<div class="board"><div class="empty">That board is not in this browser. <a href="#/">Back home</a></div></div>`;
+  // The router shows the message for an unknown board address, so there is nothing to say here.
+  if (!board) return html`<div class="board"></div>`;
 
   // Selection follows the board spot, so swapping in another version keeps its panel open.
   let sel = frames.find((f) => f.id === selected) ?? null;
@@ -326,6 +343,13 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
   jumpRef.current = jumpTo;
   const threadAt = thread ? pinScreen(thread) : null;
 
+  const addItems: MenuItem[] = [
+    { label: 'From the library…', icon: 'grid', onSelect: () => setPicker(true) },
+    { label: 'HTML or zip files…', icon: 'file', onSelect: () => way('files') },
+    { label: 'A folder…', icon: 'folder', onSelect: () => way('folder') },
+    { label: 'A link…', icon: 'globe', onSelect: () => way('url') },
+    { label: canLinkFolders() ? 'Link a folder on your machine…' : 'Link a folder on your machine… (Chromium only)', icon: 'link', onSelect: () => way('link'), disabled: !canLinkFolders() },
+  ];
   return html`<div class="board">
       <div
         ref=${canvasRef}
@@ -354,9 +378,7 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
               onPointerEnter=${() => multi && onHover(f.id)} onPointerLeave=${() => multi && onHover(null)}>
               <div class="frame-label" style=${{ maxWidth: f.w * cam.zoom }}>
                 <span class="frame-name">${f.name}</span>
-                ${multi ? html`<span class="pages-chip"><${Icon} name="pages" size=${12} />${pageCount(f)} pages</span>` : null}
-                ${versionChip(f)}
-                ${(live === f.id || f.w * cam.zoom > 260) && html`<span class="kind">${live === f.id ? 'Live · Esc to leave' : `${f.w}×${f.h}`}</span>`}
+                <span class="kind">${live === f.id ? 'Live · Esc to leave' : `${f.w}×${f.h}`}</span>
               </div>
               ${teasing && html`<${Teases} frame=${f} onEnter=${(page: string) => enter(f, page)} />`}
               <div class="frame-body">
@@ -395,35 +417,18 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
         ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} view=${sizeOf(canvasRef.current)} onClose=${() => setOpenThread(null)} />`}
 
         <div class="toolbar" onPointerDown=${(e: Event) => e.stopPropagation()}>
-          ${html`<div style="position:relative">
-            <button class="btn" onClick=${() => setMenu(!menu)} title="Add prototypes"><${Icon} name="plus" />Add</button>
-            ${menu && html`<div class="menu">
-              <button onClick=${() => { setMenu(false); setPicker(true); }}><${Icon} name="grid" />From the library…</button>
-              <${WayButtons} pick=${way} />
-            </div>`}
-          </div>
-          <span class="sep"></span>`}
-          <button type="button" class="btn icon" aria-label="Select tool" aria-pressed=${tool === 'select'} onClick=${() => setTool('select')} title="Select (V)"><${Icon} name="cursor" /></button>
-          ${html`<button type="button" class="btn icon" aria-label="Pin a note on the page" aria-pressed=${tool === 'comment'} onClick=${() => setTool('comment')} title="Pin a note (C): click a prototype or the canvas"><${Icon} name="comment" /></button>`}
-          <span class="sep"></span>
-          <${PrototypeActions} frame=${sel ?? undefined} compact />
-          <span class="sep"></span>
-          <${ZoomControls} zoom=${cam.zoom} onOut=${() => zoomBy(0.8)} onIn=${() => zoomBy(1.25)} onFit=${fit}
+          <${MoreMenu} label="Add prototypes" text="Add" icon="plus" align="start" items=${addItems} />
+          <button type="button" class="btn" aria-pressed=${tool === 'comment'} onClick=${() => setTool(tool === 'comment' ? 'select' : 'comment')} title="Pin a note (C): click a prototype or the canvas"><${Icon} name="comment" />Pin a note</button>
+          <${ZoomMenu} zoom=${cam.zoom} onOut=${() => zoomBy(0.8)} onIn=${() => zoomBy(1.25)} onFit=${fit}
             onReset=${() => setCam((c) => zoomAt(c, { x: canvasRef.current!.clientWidth / 2, y: canvasRef.current!.clientHeight / 2 }, 1))} />
+          <button type="button" class="btn icon" aria-label="Fit everything" title="Fit everything (Shift 1)" onClick=${fit}><${Icon} name="fit" /></button>
+          ${sel && html`<${MoreMenu} label=${`More actions for ${sel.name}`} items=${prototypeItems(sel, { move: false })} />`}
         </div>
       </div>
 
     ${sel && html`<${Inspector} frame=${sel} askUrl=${askUrl} onFocus=${() => openPrototype(sel)} onEnter=${() => enter(sel)} onRemove=${removeSelected} onComment=${() => setTool('comment')} onOpenThread=${jumpTo} />`}
     ${picker && html`<${LibraryPicker} projectId=${board.projectId} boardId=${id} onClose=${() => setPicker(false)} />`}
   </div>`;
-}
-
-/** v2 of 3 on a board label; dimmed when it is not the current version. */
-function versionChip(f: Frame) {
-  const stack = store.stackOf(f.id);
-  if (stack.length < 2) return null;
-  const cur = currentOf(stack).id === f.id;
-  return html`<span class=${`ver-chip${cur ? '' : ' old'}`} title=${cur ? 'The current version' : 'An older version. Select it to show the current one here.'}>v${versionOf(stack, f.id)}/${stack.length}${cur ? '' : ' · not current'}</span>`;
 }
 
 /**

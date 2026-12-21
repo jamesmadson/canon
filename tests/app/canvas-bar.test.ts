@@ -79,35 +79,7 @@ describe('button names start with the visible label', () => {
   });
 });
 
-describe('the canvas bottom bar', () => {
-  it('stars the selected prototype, across its versions, and shows it pressed', async () => {
-    const box = await mount(Bar, { id: 'a2' });
-    const star = btn(box, /^Star, /);
-    expect(nameOf(star)).toBe('Star, Annual toggle v2');
-    expect(star.getAttribute('aria-pressed')).toBe('false');
-    await click(star);
-    await flush();
-    expect(stored('a').at(-1)!.starred).toBe(true);
-    expect(stored('a2').at(-1)!.starred).toBe(true);
-    expect(btn(box, /^Starred, /).getAttribute('aria-pressed')).toBe('true');
-    await click(btn(box, /^Starred, /));
-    await flush();
-    expect(stored('a2').at(-1)!.starred).toBe(false);
-  });
-
-  it('archives and unarchives, and says what happened', async () => {
-    const box = await mount(Bar, { id: 'b' });
-    await click(btn(box, /^Archive, /));
-    await flush();
-    expect(stored('b').at(-1)!.archived).toBe(true);
-    expect(btn(box, /^Archived, /).getAttribute('aria-pressed')).toBe('true');
-    expect(store.getState().toast).toMatch(/^Archived Three tiers\./);
-    await click(btn(box, /^Archived, /));
-    await flush();
-    expect(stored('b').at(-1)!.archived).toBe(false);
-    expect(store.getState().toast).toBe('Three tiers is back in Home and the project list.');
-  });
-
+describe('the prototype note button', () => {
   it('opens the prototype note with its text, saves a change, and returns focus to the button', async () => {
     const box = await mount(Bar, { id: 'b' });
     const open = btn(box, /^Brief for your agent, /);
@@ -162,20 +134,6 @@ describe('the canvas bottom bar', () => {
     expect(unnamed(box)).toEqual([]);
     await click(btn(box, /^Brief for your agent, /));
     expect(unnamed(box)).toEqual([]);
-  });
-});
-
-describe('where the bar appears', () => {
-  it('is in the bottom bar of a board, and the page map uses the prototype view\'s own bar', async () => {
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync('src/app/canvas.ts', 'utf8');
-    expect(src.match(/<\$\{PrototypeActions\} frame=/g)).toHaveLength(1);
-    expect(src.match(/<\$\{ZoomControls\} zoom=/g)).toHaveLength(1);
-    // The board bar acts on the selected prototype.
-    expect(src).toContain('<${PrototypeActions} frame=${sel ?? undefined} compact />');
-    // The map draws no bar of its own: the view shows one bar on Page and on Map.
-    expect(readFileSync('src/app/map.ts', 'utf8')).not.toMatch(/PrototypeActions|ZoomControls|PrototypeBar/);
-    expect(readFileSync('src/app/prototype.ts', 'utf8').match(/<\$\{PrototypeBar\}/g)).toHaveLength(1);
   });
 });
 
