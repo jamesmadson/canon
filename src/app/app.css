@@ -489,6 +489,11 @@ input, textarea { caret-color: var(--accent); }
 .focus-stage { flex: 1; display: grid; place-items: center; padding: 20px; overflow: auto; }
 .focus-stage { place-items: stretch center; }
 .focus-frame { height: 100%; max-width: 100%; position: relative; }
+.focus-pins { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 5; }
+.focus-pins .pins-page { position: absolute; left: 0; top: 0; }
+.focus-pins .pin { pointer-events: auto; }
+.focus-pins.placing { pointer-events: auto; cursor: crosshair; }
+.focus-frame .composer, .focus-frame .thread { position: absolute; }
 .focus-stage iframe { border: 0; background: #fff; border-radius: 10px; max-width: none; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--line-strong); }
 .focus-stage.map-stage { padding: 0; display: flex; overflow: hidden; }
 /* Page-only controls keep their room on Map, so the View control does not move. */
@@ -654,6 +659,7 @@ input, textarea { caret-color: var(--accent); }
 /* A note whose element is gone: shown where it was left, quieter, with a dashed edge so it does not rely on color. */
 .pin.lost { opacity: .7; outline: 1.5px dashed var(--text); outline-offset: 1px; }
 .thread .note-on { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--faint); font-size: var(--fs-meta); }
+.thread .note-on .note-label { color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread .note-on code { font: 400 var(--fs-meta) var(--mono); color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pin.active { box-shadow: 0 0 0 2px var(--accent), 0 3px 10px var(--shadow-lg); }
 .thread {
@@ -668,10 +674,16 @@ input, textarea { caret-color: var(--accent); }
 .thread q { quotes: none; }
 .msg-meta { display: flex; gap: 8px; align-items: baseline; color: var(--faint); font-size: var(--fs-meta); letter-spacing: 0; flex-wrap: wrap; }
 .msg-meta b { color: var(--text); font-weight: 600; font-size: var(--fs-meta); letter-spacing: 0; }
-.reply { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.reply { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
 .reply .field { flex: 1; }
+.reply .avatar { margin-bottom: 5px; }
+.reply textarea.field { line-height: 20px; overflow-y: auto; }
+.thread .msg-main { flex: 1; min-width: 0; }
+.msg-edit { background: none; border: 0; padding: 0; color: var(--faint); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .msg-edit:hover { color: var(--text); } }
+.msg-field { margin-top: 4px; line-height: 20px; }
+.msg-actions { margin-top: 6px; }
 .composer-mode { align-self: flex-start; }
-.name-ask { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .thread-row {
   display: flex; gap: 10px; text-align: left; width: 100%; border: 0; background: var(--panel); border-radius: var(--r-md);
   padding: 10px; color: var(--text);
@@ -1012,23 +1024,13 @@ button.ver-chip:hover { color: var(--text); }
 .scard .st { position: absolute; top: 6px; right: 6px; background: var(--ground); box-shadow: 0 0 0 1px var(--line-strong); opacity: 0; }
 .scard .st.on, .scard .st:focus-visible, .scard:focus-within .st { opacity: 1; }
 
-/* first run: the setup line and a drop target, nothing else */
+/* first run: the sample first, one way to add your own */
 .first { flex: 1; display: grid; place-items: center; padding: 24px; overflow: auto; }
 .first-in { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
-.first-label { margin: 0; color: var(--soft); text-wrap: balance; }
-.first-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 22px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.first-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .first-start h1 { margin: 0; font-size: var(--fs-title); font-weight: 500; line-height: 1.3; text-wrap: balance; }
 .first-start p { margin: 0 0 6px; color: var(--soft); text-wrap: pretty; }
-.setup { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border: 1px solid var(--input-border); border-radius: var(--r-md); background: var(--panel); }
-.setup code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 400 var(--fs-meta) var(--mono); letter-spacing: 0; color: var(--text); }
-.first-drop {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; border-radius: var(--r-lg);
-  border: 1.5px dashed var(--input-border); background: none; color: var(--soft); transition: transform 120ms var(--ease);
-}
-.first-link { display: flex; align-items: center; gap: 12px; color: var(--soft); }
-.first-link kbd { font: 500 var(--fs-meta) var(--mono); letter-spacing: 0; background: var(--raised); color: var(--soft); border-radius: 4px; padding: 1px 5px; }
-.first-drop b { color: var(--text); font-weight: 500; }
-.first-drop:active { transform: scale(0.97); }
+.first-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* the search palette */
 .switcher li { cursor: pointer; }
@@ -1070,7 +1072,6 @@ button.ver-chip:hover { color: var(--text); }
   .add:hover { background: color-mix(in srgb, var(--text) 86%, var(--ground)); }
   .scard:hover .th { transform: translateY(-2px); }
   .scard:hover .st { opacity: 1; }
-  .first-drop:hover { background: var(--panel); }
   .switcher li:hover { background: var(--raised); }
 }
 
@@ -1081,8 +1082,8 @@ button.ver-chip:hover { color: var(--text); }
   .zip { display: none; }
   .more, .move-item, .toast-act, .settings-btn, .settings-pop .seg button { transition: none; }
   .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-pop .seg button:active { transform: none; }
-  .find, .ni, .ibtn, .util, .add, .st, .th, .first-drop, .bar .seg button { transition: none; }
-  .find:active, .ibtn:active, .util:active, .add:active, .st:active, .first-drop:active, .bar .seg button:active { transform: none; }
+  .find, .ni, .ibtn, .util, .add, .st, .th, .bar .seg button, .connect-btn { transition: none; }
+  .find:active, .ibtn:active, .util:active, .add:active, .st:active, .bar .seg button:active, .connect-btn:active { transform: none; }
   .rcard, .folder, .sheet, .fnew { transition: none; }
   .rcard:has(.ropen:active), .folder:has(.fopen:active), .fnew:active { transform: none; }
   .rcard.arriving { animation: fade-in 300ms var(--ease) both; }
@@ -1556,3 +1557,19 @@ button.ver-chip:hover { color: var(--text); }
   .fmenu { right: 6px; bottom: 6px; }
   .bar .seg button { height: 44px; }
 }
+
+/* Connect an agent: a quiet row at the rail foot, until an agent is paired. */
+.connect-row:empty { display: none; }
+.connect-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--h-nav); padding: 0 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; text-align: left; transition: transform 120ms var(--ease); }
+.connect-btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .connect-btn:hover { color: var(--text); background: var(--hover); } }
+.connect-code { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--panel); font-family: var(--mono, 'Geist Mono', monospace); font-size: var(--fs-meta); white-space: pre-wrap; word-break: break-all; user-select: all; }
+.connect-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--soft); }
+.connect-state { margin: 0; color: var(--text); font-weight: 500; }
+
+/* ── Where a note will attach ──────────────────────────────────────────── */
+.pin-outline { position: absolute; z-index: 6; box-sizing: border-box; border: calc(1.5px * var(--inv, 1)) solid #0062CC; border-radius: calc(4px * var(--inv, 1)); pointer-events: none; }
+.pin-outline[hidden] { display: none; }
+.composer-on { margin: 0; color: var(--faint); font-size: var(--fs-meta); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread .note-carried { margin: 0; color: var(--faint); font-size: var(--fs-meta); text-wrap: pretty; }
+.thread .note-carried a { white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 2px; }

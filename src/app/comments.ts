@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Note } from './db';
 import { initials, personTone } from './lib/library';
-import { anchorAt, placeAnchor, readableDoc, type Anchor, type Spot } from './lib/anchor';
+import { anchorAt, elementAtPage, pageRect, placeAnchor, readableDoc, type Anchor, type Spot } from './lib/anchor';
+import { placePopover } from './lib/place';
+import { isMulti } from './lib/pageview';
 import { html, Icon, ago, pageName } from './shared';
 
 /** Where a new thread will go, plus where on screen to open the composer. */
@@ -18,7 +20,7 @@ export const Avatar = ({ name, size = 22 }: { name: string; size?: number }) =>
 export function Pin({ n, note, left, top, active, lost, onOpen }: { n: number; note: Note; left: number; top: number; active?: boolean; lost?: boolean; onOpen: () => void }) {
   const comment = isComment(note);
   const cls = `pin${comment ? ` comment${personTone(authorOf(note)) === 'pin' ? ' alt' : ''}` : ''}${note.source === 'preview' && !comment ? ' from-preview' : ''}${note.resolved ? ' resolved' : ''}${lost ? ' lost' : ''}${active ? ' active' : ''}`;
-  return html`<button class=${cls} style=${{ left, top }} title=${lost ? `${note.said} (element not found)` : note.said} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}${lost ? ', element not found' : ''}`}
+  return html`<button class=${cls} style=${{ left, top }} title=${lost ? `${note.said} (element not found)` : note.said} data-note=${note.id} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}${lost ? ', element not found' : ''}`}
     onPointerDown=${(e: Event) => { e.stopPropagation(); onOpen(); }}>${comment ? initials(authorOf(note)) : n}${(note.replies?.length ?? 0) > 0 && html`<i>${note.replies!.length + 1}</i>`}</button>`;
 }
 
@@ -35,6 +37,16 @@ export function notePoint(n: Note, w: number, h: number): Spot {
   return { x: (n.fx ?? 0) * w, y: Math.min(store.noteY(n, h), h) };
 }
 export const isLost = (n: Note) => found.get(spotKey(n)) === false;
+// A thread is drawn apart from the pins, so it hears when a page finishes loading and a note's element is found or lost.
+const foundWatchers = new Set<() => void>();
+function useFoundChanges() {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const again = () => bump((v) => v + 1);
+    foundWatchers.add(again);
+    return () => { foundWatchers.delete(again); };
+  }, []);
+}
 
 /** The element under a click on a page, when the page can be read. `frameEl` holds the page's frame. */
 export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor | undefined {
@@ -42,16 +54,133 @@ export function anchorIn(frameEl: Element | null, x: number, y: number): Anchor 
   return (doc && anchorAt(doc, x, y)) || undefined;
 }
 
+/** The size of the view a popover must stay inside, from the element it is placed in. */
+export type View = { w: number; h: number; x?: number; y?: number };
+export const sizeOf = (el: Element | null | undefined): View => ({ w: el?.clientWidth || innerWidth, h: el?.clientHeight || innerHeight });
+/** The stage around a frame, as a view in the frame's own coordinates, so a popover can sit beside a narrow frame. */
+export const stageView = (stage: Element | null | undefined, frame: Element | null | undefined): View => {
+  if (!stage || !frame) return sizeOf(frame);
+  const s = stage.getBoundingClientRect(), f = frame.getBoundingClientRect();
+  return { w: stage.clientWidth || innerWidth, h: stage.clientHeight || innerHeight, x: s.left - f.left, y: s.top - f.top };
+};
+
+/** Places a popover on screen. Its size is measured after the first render; until then a guess stands in. */
+function usePopover(sx: number, sy: number, view: View | undefined, guess: View, gap: number, lift: number) {
+  const ref = useRef<HTMLElement>(null);
+  const [size, setSize] = useState(guess);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && (el.offsetWidth !== size.w || el.offsetHeight !== size.h)) setSize({ w: el.offsetWidth, h: el.offsetHeight });
+  });
+  // The popover grows when a message is edited or the reply field gets taller, with no render of its own to measure on.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setSize((was) => (was.w === el.offsetWidth && was.h === el.offsetHeight ? was : { w: el.offsetWidth, h: el.offsetHeight })));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const v = view ?? { w: innerWidth, h: innerHeight };
+  return { ref, style: placePopover({ x: sx, y: sy, w: size.w, h: size.h, viewW: v.w, viewH: v.h, viewX: v.x, viewY: v.y, gap, lift }) };
+}
+
+/**
+ * How far the page inside a frame is scrolled, and how tall it is, in the page's own pixels. Notes are kept
+ * in those pixels on every view; a view whose frame scrolls inside itself shifts its pin layer by this.
+ */
+export type PageScroll = { x: number; y: number; h: number };
+const NO_SCROLL: PageScroll = { x: 0, y: 0, h: 0 };
+export function usePageScroll(holder: () => Element | null, deps: unknown[]): PageScroll {
+  const [scroll, setScroll] = useState(NO_SCROLL);
+  useEffect(() => {
+    const box = holder();
+    if (!box) return setScroll(NO_SCROLL);
+    let frame: HTMLIFrameElement | null = null;
+    let view: Window | null = null;
+    const read = () => {
+      const doc = readableDoc(frame);
+      const next = doc ? { x: doc.defaultView?.scrollX ?? 0, y: doc.defaultView?.scrollY ?? 0, h: doc.documentElement.scrollHeight } : NO_SCROLL;
+      setScroll((was) => (was.x === next.x && was.y === next.y && was.h === next.h ? was : next));
+    };
+    const attach = () => {
+      view?.removeEventListener('scroll', read);
+      view = readableDoc(frame)?.defaultView ?? null;
+      view?.addEventListener('scroll', read, { passive: true });
+      read();
+    };
+    const bind = () => {
+      const next = box.querySelector('iframe');
+      if (next === frame) return;
+      frame?.removeEventListener('load', attach);
+      view?.removeEventListener('scroll', read);
+      frame = next;
+      frame?.addEventListener('load', attach);
+      attach();
+    };
+    bind();
+    const watch = new MutationObserver(bind);
+    watch.observe(box, { childList: true, subtree: true });
+    return () => { watch.disconnect(); frame?.removeEventListener('load', attach); view?.removeEventListener('scroll', read); };
+  }, deps);
+  return scroll;
+}
+
+/**
+ * While the pin tool is on, an outline around the element under the pointer, so the person sees what
+ * a note will attach to. It sits in the pins layer, so it moves with the page's own pixels, and is left
+ * out when the page can't be read.
+ */
+function HoverOutline({ on, holder }: { on: boolean; holder?: () => Element | null }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const out = box.current;
+    // The layer that gets the pointer: the pins layer itself, which does not move when the page scrolls inside it.
+    const layer = out?.closest<HTMLElement>('.focus-pins') ?? out?.parentElement;
+    if (!on || !out || !layer) return;
+    let raf = 0;
+    let last: PointerEvent | null = null;
+    const hide = () => { out.hidden = true; };
+    const draw = () => {
+      raf = 0;
+      const e = last;
+      const doc = readableDoc((holder?.() ?? layer).querySelector('iframe'));
+      const frame = doc?.defaultView?.frameElement as HTMLElement | null | undefined;
+      if (!e || !doc || !frame) return hide();
+      const r = frame.getBoundingClientRect();
+      const scale = frame.offsetWidth ? r.width / frame.offsetWidth : 1;
+      // The pointer is over the frame's window; the page's own pixels start where the page is scrolled to.
+      const sx = doc.defaultView?.scrollX ?? 0, sy = doc.defaultView?.scrollY ?? 0;
+      const el = elementAtPage(doc, (e.clientX - r.left) / scale + sx, (e.clientY - r.top) / scale + sy);
+      if (!el) return hide();
+      const b = pageRect(doc, el);
+      Object.assign(out.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+      out.hidden = false;
+    };
+    const move = (e: PointerEvent) => { last = e; if (!raf) raf = requestAnimationFrame(draw); };
+    const leave = () => { last = null; hide(); };
+    layer.addEventListener('pointermove', move);
+    layer.addEventListener('pointerleave', leave);
+    return () => {
+      layer.removeEventListener('pointermove', move);
+      layer.removeEventListener('pointerleave', leave);
+      if (raf) cancelAnimationFrame(raf);
+      hide();
+    };
+  }, [on]);
+  return html`<span ref=${box} class="pin-outline" hidden aria-hidden="true"></span>`;
+}
+
 /**
  * The pins on one page. Anchored notes are placed on their element once the
- * page has loaded, and again whenever the page inside is swapped.
+ * page has loaded, and again whenever the page inside is swapped. The pins find
+ * the page's iframe in their parent, or in `holder` when they sit beside it.
  */
-export function PagePins({ notes, w, h, active, onOpen }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void }) {
+export function PagePins({ notes, w, h, active, onOpen, holder: holderOf, placing, maxY }: { notes: Note[]; w: number; h: number; active: string | null; onOpen: (n: Note) => void; holder?: () => Element | null; placing?: boolean; maxY?: number }) {
   const probe = useRef<HTMLSpanElement>(null);
   const [, redraw] = useState(0);
   const key = notes.map((n) => n.id).join();
   useEffect(() => {
-    const holder = probe.current?.parentElement;
+    const holder = holderOf?.() ?? probe.current?.parentElement;
     if (!holder) return;
     let frame: HTMLIFrameElement | null = null;
     const place = () => {
@@ -64,7 +193,7 @@ export function PagePins({ notes, w, h, active, onOpen }: { notes: Note[]; w: nu
         const was = found.get(spotKey(n));
         if (spot === false ? was !== false : !was || was.x !== spot.x || was.y !== spot.y) { found.set(spotKey(n), spot); changed = true; }
       }
-      if (changed) redraw((v) => v + 1);
+      if (changed) { redraw((v) => v + 1); foundWatchers.forEach((w) => w()); }
     };
     const bind = () => {
       const next = holder.querySelector('iframe');
@@ -79,39 +208,29 @@ export function PagePins({ notes, w, h, active, onOpen }: { notes: Note[]; w: nu
     watch.observe(holder, { childList: true, subtree: true });
     return () => { watch.disconnect(); frame?.removeEventListener('load', place); };
   }, [key]);
-  return html`<span ref=${probe} hidden></span>${notes.map((n, i) => {
+  return html`<span ref=${probe} hidden></span><${HoverOutline} on=${!!placing} holder=${holderOf} />${notes.map((n, i) => {
     const p = notePoint(n, w, h);
-    return html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${p.x} top=${Math.min(p.y, h)} lost=${isLost(n)} active=${active === n.id} onOpen=${() => onOpen(n)} />`;
+    return html`<${Pin} key=${n.id} n=${i + 1} note=${n} left=${p.x} top=${Math.min(p.y, maxY ?? h)} lost=${isLost(n)} active=${active === n.id} onOpen=${() => onOpen(n)} />`;
   })}`;
 }
 
-function NameField({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('');
-  return html`<div class="name-ask">
-    <div class="label">First, your name</div>
-    <div class="row" style="flex-wrap:nowrap">
-      <input class="field" autofocus aria-label="Your name" autocomplete="name" placeholder="How teammates see you" value=${name} onInput=${(e: Event) => setName((e.target as HTMLInputElement).value)}
-        onKeyDown=${(e: KeyboardEvent) => e.key === 'Enter' && name.trim() && (e.preventDefault(), store.setMyName(name), onDone())} />
-      <button type="button" class="btn primary" disabled=${!name.trim()} onClick=${() => { store.setMyName(name); onDone(); }}>Save</button>
-    </div>
-  </div>`;
-}
-
 /** New note. */
-export function Composer({ at, onCancel, onSave }: { at: Draft; onCancel: () => void; onSave: (n: Pick<Note, 'said' | 'kind' | 'author'>) => void }) {
+export function Composer({ at, view, onCancel, onSave }: { at: Draft; view?: View; onCancel: () => void; onSave: (n: Pick<Note, 'said' | 'kind' | 'author'>) => void }) {
   const [body, setBody] = useState('');
-  const [, bump] = useState(0);
+  const pop = usePopover(at.sx, at.sy, view, { w: 324, h: 150 }, 16, 20);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus({ preventScroll: true }), []);
   const me = store.myName();
   const submit = (e?: Event) => {
     e?.preventDefault();
     if (!body.trim()) return;
     onSave({ kind: 'comment', author: me || 'You', said: body.trim() });
   };
-  return html`<form class="composer" style=${{ left: Math.max(12, at.sx + 16), top: Math.max(12, at.sy - 20) }} onSubmit=${submit} onPointerDown=${(e: Event) => e.stopPropagation()}>
-    ${!me && html`<${NameField} onDone=${() => bump((n) => n + 1)} />`}
+  return html`<form ref=${pop.ref} class="composer" style=${pop.style} onSubmit=${submit} onPointerDown=${(e: Event) => e.stopPropagation()}>
+    ${at.anchor?.label && html`<p class="composer-on" title=${at.anchor.selector}>On ${at.anchor.label}</p>`}
     <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
       <${Avatar} name=${me || 'You'} />
-      <textarea class="field" rows="3" autofocus aria-label="Add a note" placeholder="Add a note" value=${body}
+      <textarea ref=${field} class="field" rows="3" aria-label="Add a note" placeholder="Add a note" value=${body}
         onInput=${(e: Event) => setBody((e.target as HTMLTextAreaElement).value)}
         onKeyDown=${(e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), submit())}></textarea>
     </div>
@@ -119,37 +238,113 @@ export function Composer({ at, onCancel, onSave }: { at: Draft; onCancel: () => 
   </form>`;
 }
 
+/**
+ * The next open note after `current`, or the one before it with `back`, in the order the pins are
+ * numbered. Resolved notes are skipped, and the ends wrap round. A note carried onto a later version
+ * appears once.
+ */
+export function stepOpen(notes: Note[], current: string | null, back = false): Note | null {
+  const all = notes.filter((n, i) => notes.findIndex((m) => m.id === n.id) === i);
+  if (!all.some((n) => !n.resolved)) return null;
+  const at = all.findIndex((n) => n.id === current);
+  const dir = back ? -1 : 1;
+  let i = at < 0 ? (back ? 0 : -1) : at;
+  for (let k = 0; k < all.length; k++) {
+    i = (i + dir + all.length) % all.length;
+    if (!all[i].resolved) return all[i];
+  }
+  return null;
+}
+
+const MAX_REPLY_LINES = 6;
+const sendsOn = (e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
+
+/** One message in a thread. The person who wrote it can edit it in place. */
+function Message({ author, at, editedAt, body, mine, onSave, page, below }: { author: string; at: number; editedAt?: number; body: string; mine: boolean; onSave: (body: string) => void; page?: string; below?: unknown }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(body);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (editing) { const el = field.current; el?.focus({ preventScroll: true }); el?.setSelectionRange(el.value.length, el.value.length); } }, [editing]);
+  // Back from the edit field, focus returns to the Edit button that opened it.
+  const editBtn = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => { if (wasEditing.current && !editing) editBtn.current?.focus({ preventScroll: true }); wasEditing.current = editing; }, [editing]);
+  const begin = () => { setDraft(body); setEditing(true); };
+  const save = () => { if (!draft.trim()) return; if (draft.trim() !== body) onSave(draft); setEditing(false); };
+  return html`<div class="msg"><${Avatar} name=${author} /><div class="msg-main">
+    <div class="msg-meta"><b>${author}</b><span>${ago(at)}</span>${editedAt && html`<span>edited</span>`}${page && html`<span>${page}</span>`}${mine && !editing && html`<button ref=${editBtn} type="button" class="msg-edit" onClick=${begin}>Edit</button>`}</div>
+    ${editing
+      ? html`<textarea ref=${field} class="field msg-field" rows="2" aria-label="Edit message" value=${draft}
+          onInput=${(e: Event) => setDraft((e.target as HTMLTextAreaElement).value)}
+          onKeyDown=${(e: KeyboardEvent) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); }
+            else if (sendsOn(e)) { e.preventDefault(); save(); }
+          }}></textarea>
+        <div class="row msg-actions"><span class="hint" style="margin-right:auto">Enter to save, Esc to cancel</span><button type="button" class="btn ghost" onClick=${() => setEditing(false)}>Cancel</button><button type="button" class="btn" disabled=${!draft.trim()} onClick=${save}>Save</button></div>`
+      : html`<p>${body}</p>`}
+    ${below}
+  </div></div>`;
+}
+
+/** "3", "3 and 4", "3, 4 and 5". */
+const listed = (ns: number[]) => (ns.length < 2 ? `${ns[0]}` : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`);
+
+/** For a carried note: the version it was left on, what came after, and a way back to it. */
+function CarriedLine({ note }: { note: Note }) {
+  const left = store.versionNumber(note.carriedFrom!);
+  const here = store.versionNumber(note.frameId!);
+  const added: number[] = [];
+  for (let n = left + 1; n <= here; n++) added.push(n);
+  const since = added.length ? ` ${added.length === 1 ? 'Version' : 'Versions'} ${listed(added)} ${added.length === 1 ? 'was' : 'were'} added since.` : '';
+  return html`<p class="note-carried">Left on version ${left}.${since} <a href=${`#/f/${note.carriedFrom}/full?note=${note.id}`}>See version ${left}</a></p>`;
+}
+
 /** A thread: the first message, replies, a reply box, resolve. */
-export function Thread({ note, sx, sy, onClose }: { note: Note; sx: number; sy: number; onClose: () => void }) {
+export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number; sy: number; view?: View; onClose: () => void }) {
   const [text, setText] = useState('');
+  useFoundChanges();
+  const pop = usePopover(sx, sy, view, { w: 344, h: 260 }, 18, 24);
+  const frame = store.getState().frames.find((f) => f.id === note.frameId);
+  const me = store.myName() || 'You';
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The reply field grows with what is typed, up to six lines, then scrolls.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
+    const pad = el.offsetHeight - el.clientHeight;
+    el.style.height = `${Math.min(el.scrollHeight + pad, line * MAX_REPLY_LINES + 14)}px`;
+  }, [text]);
   const send = async (e?: Event) => {
     e?.preventDefault();
     if (!text.trim()) return;
-    if (!store.myName()) store.setMyName('You');
     await store.reply(note.id, text);
     setText('');
   };
-  return html`<div class="thread" style=${{ left: Math.max(12, sx + 18), top: Math.max(12, sy - 24) }} onPointerDown=${(e: Event) => e.stopPropagation()}>
+  const toggle = () => {
+    void store.setResolved(note.id, !note.resolved);
+    if (!note.resolved) store.toast('Resolved', { label: 'Undo', run: () => { void store.setResolved(note.id, false); } });
+  };
+  return html`<div ref=${pop.ref} class="thread" style=${pop.style} onPointerDown=${(e: Event) => e.stopPropagation()}>
     <div class="thread-head">
       <span class="label">Note</span>
       <span class="spacer"></span>
-      <button class="btn ghost icon" title=${note.resolved ? 'Reopen' : 'Resolve'} aria-label=${note.resolved ? 'Reopen' : 'Resolve'} onClick=${() => store.setResolved(note.id, !note.resolved)}>${note.resolved ? html`<${Icon} name="refresh" />` : html`<${Icon} name="check" />`}</button>
-      <button class="btn ghost icon" title="Delete thread" aria-label="Delete thread" onClick=${() => confirm('Delete this thread?') && (store.deleteNote(note.id), onClose())}><${Icon} name="trash" /></button>
-      <button class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button>
+      <button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button>
+      <button type="button" class="btn ghost" onClick=${async () => { const gone = store.deleteNote(note.id); onClose(); await gone; requestAnimationFrame(() => document.querySelector<HTMLElement>('.toast-act')?.focus()); }}>Delete</button>
+      <button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button>
     </div>
-    <div class="msg">
-      <${Avatar} name=${authorOf(note)} />
-      <div>
-        <div class="msg-meta"><b>${authorOf(note)}</b><span>${ago(note.createdAt)}</span>${note.page && html`<span>${pageName(note.page)}</span>`}</div>
-        <p>${note.said}</p>
-        ${note.anchor && html`<p class="note-on">On <code title=${note.anchor.selector}>${note.anchor.selector}</code>${note.carriedFrom && html`<span>From version ${store.versionNumber(note.carriedFrom)}</span>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`}
-      </div>
-    </div>
-    ${(note.replies ?? []).map((r) => html`<div class="msg"><${Avatar} name=${r.author} /><div><div class="msg-meta"><b>${r.author}</b><span>${ago(r.createdAt)}</span></div><p>${r.body}</p></div></div>`)}
+    <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
+      page=${note.page && frame && isMulti(frame) ? pageName(note.page) : undefined}
+      below=${note.anchor && html`<p class="note-on">On ${note.anchor.label ? html`<span class="note-label" title=${note.anchor.selector}>${note.anchor.label}</span>` : html`<code title=${note.anchor.selector}>${note.anchor.selector}</code>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
+    ${note.carriedFrom && html`<${CarriedLine} note=${note} />`}
+    ${(note.replies ?? []).map((r) => html`<${Message} key=${r.id} author=${r.author} at=${r.createdAt} editedAt=${r.editedAt} body=${r.body} mine=${r.author === me} onSave=${(b: string) => store.editReply(note.id, r.id, b)} />`)}
     ${note.resolved && html`<div class="hint" style="padding:0 2px">Resolved. Reopen to pick it back up.</div>`}
     <form class="reply" onSubmit=${send}>
-      <${Avatar} name=${store.myName() || 'You'} />
-      <input class="field" aria-label="Reply to this note" autocomplete="off" placeholder="Reply" value=${text} onInput=${(e: Event) => setText((e.target as HTMLInputElement).value)} />
+      <${Avatar} name=${me} />
+      <textarea ref=${box} class="field" rows="1" aria-label="Reply to this note" placeholder="Reply" value=${text}
+        onInput=${(e: Event) => setText((e.target as HTMLTextAreaElement).value)}
+        onKeyDown=${(e: KeyboardEvent) => { if (sendsOn(e)) { e.preventDefault(); void send(); } }}></textarea>
       <button class="btn primary" disabled=${!text.trim()}>Reply</button>
     </form>
   </div>`;

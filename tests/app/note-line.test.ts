@@ -67,6 +67,6 @@ describe('the project Notes tab with no boards', () => {
     db.tables.boards = [{ id: 'b1', projectId: 'p1', name: 'Board', createdAt: 1, updatedAt: 1, arrangement: 'free' }];
     await store.load();
     const box = await mount(App as ComponentType<any>, {});
-    expect(box.querySelector('.record .empty')!.textContent).toBe('Nothing open. Press N on a board and click anywhere.');
+    expect(box.querySelector('.record .empty')!.textContent).toBe('Nothing open. Press C on a board and click anywhere.');
   });
 });

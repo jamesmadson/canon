@@ -85,12 +85,12 @@ describe('the bottom bar of the prototype view', () => {
     const acts = (await open('a2')).querySelector('.vb-acts')!;
     const order = labels(acts);
     const at = (re: RegExp) => order.findIndex((l) => re.test(l));
-    expect(at(/^Note, /)).toBeLessThan(at(/^Star, /));
+    expect(at(/^Brief for your agent, /)).toBeLessThan(at(/^Star, /));
     expect(at(/^Star, /)).toBeLessThan(at(/^Archive, /));
     expect(at(/^Versions of/)).toBe(-1);
     expect(at(/^Archive, /)).toBeLessThan(at(/^Zoom out/));
     expect(at(/^Fit everything/)).toBeLessThan(order.indexOf('Live'));
-    expect(Array.from(acts.querySelectorAll('.lbl')).map((l) => l.textContent)).toEqual(['Note', 'Star', 'Archive', 'Move']);
+    expect(Array.from(acts.querySelectorAll('.lbl')).map((l) => l.textContent)).toEqual(['Brief', 'Star', 'Archive', 'Move']);
   });
 
   it('reads Starred with a filled icon when on, and never marks it orange', async () => {
@@ -112,7 +112,7 @@ describe('the bottom bar of the prototype view', () => {
       expect(nameOf(b), b.outerHTML.slice(0, 80)).toBeTruthy();
       expect(b.getAttribute('title') || b.getAttribute('aria-label'), b.outerHTML.slice(0, 80)).toBeTruthy();
     }
-    expect(box.querySelector('.vb-note')!.getAttribute('title')).toBe('Note');
+    expect(box.querySelector('.vb-note')!.getAttribute('title')).toBe('Brief for your agent');
     expect(box.querySelector('.vb-archive')!.getAttribute('title')).toBe('Archive');
   });
 

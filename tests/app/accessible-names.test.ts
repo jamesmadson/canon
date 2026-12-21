@@ -33,21 +33,36 @@ describe('the note thread', () => {
   it('names its icon buttons and the reply box', async () => {
     const box = await mount(Thread, { note: note(), sx: 0, sy: 0, onClose: () => {} });
     const icons = Array.from(box.querySelectorAll('button.icon'));
-    expect(icons.map(label)).toEqual(['Resolve', 'Delete thread', 'Close']);
-    expect(label(box.querySelector('input.field'))).toBe('Reply to this note');
+    expect(icons.map(label)).toEqual(['Close']);
+    expect(Array.from(box.querySelectorAll('.thread-head button')).map((b) => label(b) ?? b.textContent)).toEqual(['Resolve', 'Delete', 'Close']);
+    expect(label(box.querySelector('textarea.field'))).toBe('Reply to this note');
   });
   it('says Reopen on a resolved thread', async () => {
     const box = await mount(Thread, { note: note({ resolved: true }), sx: 0, sy: 0, onClose: () => {} });
-    expect(label(box.querySelector('button.icon'))).toBe('Reopen');
+    expect(box.querySelector('.thread-head button')?.textContent).toBe('Reopen');
+  });
+});
+
+describe('the thread names what it is on', () => {
+  it('says On with the label and keeps the selector in a title', async () => {
+    const box = await mount(Thread, { note: note({ anchor: { selector: '.hero .cta', label: 'Sign up', ox: 0, oy: 0 } }), sx: 0, sy: 0, onClose: () => {} });
+    const code = box.querySelector('.note-on .note-label');
+    expect(code?.textContent).toBe('Sign up');
+    expect(code?.getAttribute('title')).toBe('.hero .cta');
+  });
+  it('shows the selector for an anchor without a label', async () => {
+    const box = await mount(Thread, { note: note({ anchor: { selector: '.hero .cta', ox: 0, oy: 0 } }), sx: 0, sy: 0, onClose: () => {} });
+    expect(box.querySelector('.note-on code')?.textContent).toBe('.hero .cta');
   });
 });
 
 describe('the composer', () => {
-  it('names the note box and the name field', async () => {
+  it('names the note box and never asks for a name', async () => {
     localStorage.clear();
     const box = await mount(Composer, { at: { sx: 0, sy: 0 } as any, onCancel: () => {}, onSave: () => {} });
     expect(label(box.querySelector('textarea'))).toBe('Add a note');
-    expect(label(box.querySelector('.name-ask input'))).toBe('Your name');
+    expect(box.querySelector('.name-ask')).toBeNull();
+    expect(box.textContent).not.toContain('First, your name');
   });
 });
 

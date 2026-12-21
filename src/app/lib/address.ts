@@ -8,7 +8,7 @@ export type Address =
   | { name: 'project'; project: string; tab: ProjectTab }
   | { name: 'board'; board: string; frame: string | null; /** Open the board centred on this prototype, selected. Set only by the app. */ show?: string }
   | { name: 'bundle'; frame: string; from: string | null; page: string | null }
-  | { name: 'full'; frame: string; board: string | null; width: Width; path: string | null };
+  | { name: 'full'; frame: string; board: string | null; width: Width; path: string | null; /** A note whose thread opens with the view. */ note?: string };
 
 /** The tags chosen in the address, in order, without blanks or repeats. */
 const tagsOf = (q: URLSearchParams): string[] => [...new Set(q.getAll('tag').map((t) => t.trim()).filter(Boolean))];
@@ -53,10 +53,12 @@ export function parseAddress(hash: string): Address {
   return { name: 'home' };
 }
 
-function fullQuery(q: URLSearchParams): { width: Width; path: string | null } {
+function fullQuery(q: URLSearchParams): { width: Width; path: string | null; note?: string } {
   const w = q.get('w');
   const p = q.get('path');
+  const note = q.get('note');
   return {
+    ...(note ? { note } : {}),
     width: w === 'fill' ? 'fill' : w && /^[1-9]\d*$/.test(w) ? Number(w) : null,
     path: p ? safePath(p) : null,
   };
@@ -90,6 +92,7 @@ export function buildAddress(a: Address): string {
       const q = new URLSearchParams();
       if (a.width !== null) q.set('w', String(a.width));
       if (a.path !== null) q.set('path', a.path);
+      if (a.note) q.set('note', a.note);
       const qs = q.toString();
       const base = a.board ? `#/b/${enc(a.board)}/f/${enc(a.frame)}` : `#/f/${enc(a.frame)}`;
       return `${base}/full${qs ? `?${qs}` : ''}`;

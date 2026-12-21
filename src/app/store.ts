@@ -6,10 +6,11 @@ import type { Prepared } from './intake';
 import { walkHandle, prepare } from './intake';
 import type { LibraryItem } from './lib/library';
 import { inheritedMeta, metaOf } from './lib/meta';
-import { SAMPLES, SAMPLE_SITE } from './samples';
+import { SAMPLES, SAMPLE_SITE, SAMPLE_ONBOARDING } from './samples';
 import { nameFromUrl } from './lib/linkname';
 import { refusesFraming } from './lib/framing';
 import { carriedOnto as carryFrom } from './lib/carry';
+import { labelFor } from './lib/anchor';
 import { stackFor, stackKey, swapsFor, versionOf, currentOf } from './lib/versions';
 
 export interface State {
@@ -91,14 +92,6 @@ export function myName(): string {
   } catch {
     return '';
   }
-}
-export function setMyName(name: string) {
-  try {
-    localStorage.setItem(NAME_KEY, name.trim());
-  } catch {
-    /* private mode: the name lasts this session only */
-  }
-  set({});
 }
 
 export async function load() {
@@ -832,12 +825,33 @@ export async function setResolved(noteId: string, resolved: boolean) {
   const note = state.notes.find((n) => n.id === noteId);
   if (note) await putNote({ ...note, resolved });
 }
+/** The words of a note, changed by the person who wrote it. */
+export async function editNote(id: string, said: string) {
+  const note = state.notes.find((n) => n.id === id);
+  if (!note || !said.trim() || said.trim() === note.said) return;
+  await putNote({ ...note, said: said.trim(), editedAt: now() });
+}
+export async function editReply(noteId: string, replyId: string, body: string) {
+  const note = state.notes.find((n) => n.id === noteId);
+  const old = note?.replies?.find((r) => r.id === replyId);
+  if (!note || !old || !body.trim() || body.trim() === old.body) return;
+  await putNote({ ...note, replies: note.replies!.map((r) => (r.id === replyId ? { ...r, body: body.trim(), editedAt: now() } : r)) });
+}
+/** Removes a note and says so, with Undo. Undo puts back the very same note: id, replies, anchor and resolved state. */
 export async function deleteNote(id: string) {
+  const saved = state.notes.find((n) => n.id === id);
+  if (!saved) return;
   await db.remove('notes', id);
   set({ notes: state.notes.filter((n) => n.id !== id) });
+  toast('Deleted', { label: 'Undo', run: () => { void putNote(saved).then(() => setTimeout(() => document.querySelector<HTMLElement>(`.pin[data-note="${id}"]`)?.focus(), 0)); } });
 }
 
 /* ── The sample project ────────────────────────────────────────────────── */
+/** What a person would see the ring's number called: the words `labelFor` gives that element, as for a note placed by hand. */
+function ringTotalLabel(html: string): string {
+  const el = typeof DOMParser === 'undefined' ? null : new DOMParser().parseFromString(html, 'text/html').querySelector('#ring-total');
+  return el ? labelFor(el) : 'Minutes outside today';
+}
 export async function createSampleProject() {
   const project = await createProject('Fernwell');
   const board = await createBoard(project.id, 'Explorations');
@@ -859,28 +873,37 @@ export async function createSampleProject() {
     await placeOnBoard(review.id, made[3].id, { x: 1400, y: 0 });
   }
   const lane = made[2];
-  await addNote({ boardId: board.id, frameId: lane.id, page: lane.entry, kind: 'comment', author: myName() || 'You', fx: 0.5, py: 356, said: 'Held and booked look the same. Try a dashed outline for held.' });
-  const c = await addNote({ boardId: board.id, frameId: made[0].id, page: made[0].entry, kind: 'comment', author: myName() || 'You', fx: 0.5, py: 300, said: 'Should the ring start empty in the morning, or show yesterday?' });
+  await addNote({ boardId: board.id, frameId: lane.id, page: lane.entry, kind: 'comment', author: 'Sam', fx: 0.5, py: 356, said: 'Held and booked look the same. Try a dashed outline for held.' });
+  const c = await addNote({ boardId: board.id, frameId: made[0].id, page: made[0].entry, kind: 'comment', author: 'Maya', fx: 0.18, py: 230, said: 'Should the ring start empty in the morning, or show yesterday?' });
   await setResolved(c.id, false);
   const withReply = state.notes.find((n) => n.id === c.id)!;
-  await putNote({ ...withReply, replies: [{ id: uid(), author: myName() || 'You', body: 'Empty. Yesterday goes on the streak screen. This one is current.', createdAt: now() }] });
+  await putNote({ ...withReply, replies: [{ id: uid(), author: 'Sam', body: 'Empty. Yesterday goes on the streak screen. This one is current.', createdAt: now() }] });
   // Two earlier rounds of the ring, stacked under the one on the board.
   const ring = SAMPLES[0];
   const rounds = [
     { name: 'Today ring v1', html: ring.html.replace('#3f6b4f', '#8a8577').replace('of 60 minutes', 'minutes outside') },
     { name: 'Today ring v2', html: ring.html.replace('stroke-linecap="round"', 'stroke-linecap="butt"') },
   ];
+  const ringRounds: Frame[] = [];
   for (const [i, r] of rounds.entries()) {
-    const old = await addPrepared(project.id, { name: r.name, entry: 'index.html', files: [{ path: 'index.html', blob: new Blob([r.html], { type: 'text/html' }), type: 'text/html' }] }, { size: { w: ring.w, h: ring.h }, stack: false });
-    await updateFrame(old.id, { createdAt: made[0].createdAt - (rounds.length - i) * 86_400_000 }, true, false);
-    await joinStack(old.id, made[0].id, false);
+    ringRounds.push(await addPrepared(project.id, { name: r.name, entry: 'index.html', files: [{ path: 'index.html', blob: new Blob([r.html], { type: 'text/html' }), type: 'text/html' }] }, { size: { w: ring.w, h: ring.h }, stack: false }));
+    await updateFrame(ringRounds[i].id, { createdAt: made[0].createdAt - (rounds.length - i) * 86_400_000 }, true, false);
+    await joinStack(ringRounds[i].id, made[0].id, false);
   }
   await makeCurrent(made[0].id);
+  // Maya's note on version 2, on the ring's number. It follows that element to version 3, so the loop shows from the first look.
+  const v2 = ringRounds[1];
+  const carried = await addNote({
+    boardId: board.id, frameId: v2.id, page: v2.entry, kind: 'comment', author: 'Maya', fx: 0.5, py: 262,
+    anchor: { selector: '#ring-total', label: ringTotalLabel(ring.html), ox: 0.5, oy: 0.5 },
+    said: "Make the number bigger. It\u2019s the first thing people look for.",
+  });
   // Not on any board yet: shows up in the library under "Not on a board".
+  const o = SAMPLE_ONBOARDING;
   await addPrepared(project.id, {
-    name: 'Onboarding, short',
+    name: o.name,
     entry: 'index.html',
-    files: [{ path: 'index.html', blob: new Blob([SAMPLES[0].html.replace('Today ring', 'Onboarding, short').replace('<h1>Today</h1>', '<h1>Welcome</h1>')], { type: 'text/html' }), type: 'text/html' }],
-  }, { size: { w: 390, h: 844 } });
-  return { project, board };
+    files: [{ path: 'index.html', blob: new Blob([o.html], { type: 'text/html' }), type: 'text/html' }],
+  }, { size: { w: o.w, h: o.h } });
+  return { project, board, ring: made[0], note: carried };
 }

@@ -63,7 +63,7 @@ const open = async (id: string) => {
 describe('the prototype view', () => {
   it('has the whole bar: star, note, versions, archive and zoom', async () => {
     const box = await open('b');
-    for (const label of [/^Star, /, /^Note, /, /^Versions/, /^Archive, /, /^Zoom \d+%/, /^Zoom out/, /^Zoom in/]) expect(btn(box, label), String(label)).toBeTruthy();
+    for (const label of [/^Star, /, /^Brief for your agent, /, /^Versions/, /^Archive, /, /^Zoom \d+%/, /^Zoom out/, /^Zoom in/]) expect(btn(box, label), String(label)).toBeTruthy();
   });
 
   it('puts Add a version in the version pill, even with one version', async () => {
@@ -118,7 +118,7 @@ describe('the prototype view', () => {
     await click(btn(box, /^Star, /));
     await flush();
     expect(stored('b').at(-1)!.starred).toBe(true);
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     const field = box.querySelector<HTMLTextAreaElement>('textarea')!;
     field.value = 'Check the tiers';
     await act(() => { field.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -171,7 +171,7 @@ describe('the prototype view', () => {
 
   it('leaves Escape to an open note', async () => {
     const box = await open('b');
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     await key(box.querySelector('textarea')!, 'Escape');
     expect(location.hash).toBe('#/f/b/full');
   });
@@ -194,7 +194,7 @@ describe('versions in the prototype view', () => {
 
   it('leaves the arrow keys to a field', async () => {
     const box = await open('a3');
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     await key(box.querySelector('textarea')!, 'ArrowLeft');
     expect(title(box)).toContain('Version 3 of 3');
   });

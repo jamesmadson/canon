@@ -22,9 +22,16 @@ export function parseTry(hash: string): TryLink | null {
   return { target: Object.prototype.hasOwnProperty.call(TRY_TARGETS, name) ? name : null };
 }
 
-/** The address to land on after the sample has loaded. `frameId` is the id of the target's frame, when it was found. */
-export function tryDestination(project: string, board: string, link: TryLink, frameId: string | null): string {
-  if (!link.target || !frameId) return `#/p/${encodeURIComponent(project)}`;
+/**
+ * The address to land on after the sample has loaded. `frameId` is the id of the target's frame, when it was found.
+ * With no target, a link lands on the current Today ring at full size with `noteId`'s thread open, so the first thing
+ * a person sees is a note carried from an earlier version.
+ */
+export function tryDestination(project: string, board: string, link: TryLink, frameId: string | null, noteId: string | null = null): string {
+  if (!link.target) {
+    return frameId && noteId ? `#/f/${encodeURIComponent(frameId)}/full?note=${encodeURIComponent(noteId)}` : `#/p/${encodeURIComponent(project)}`;
+  }
+  if (!frameId) return `#/p/${encodeURIComponent(project)}`;
   return TRY_TARGETS[link.target].view === 'pages'
     ? `#/f/${encodeURIComponent(frameId)}`
     : `#/b/${encodeURIComponent(board)}/f/${encodeURIComponent(frameId)}`;

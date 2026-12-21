@@ -42,7 +42,7 @@ describe('button names start with the visible label', () => {
     const s = useStore();
     return h(PrototypeActions, { frame: s.frames.find((f) => f.id === id), compact });
   };
-  const words = ['Note', 'Star', 'Archive'];
+  const words = ['Brief', 'Star', 'Archive'];
 
   it('holds for Note, Star and Archive, full and icon only, off and on', async () => {
     for (const compact of [false, true]) {
@@ -110,26 +110,26 @@ describe('the canvas bottom bar', () => {
 
   it('opens the prototype note with its text, saves a change, and returns focus to the button', async () => {
     const box = await mount(Bar, { id: 'b' });
-    const open = btn(box, /^Note, /);
-    expect(nameOf(open)).toBe('Note, Three tiers, has text');
+    const open = btn(box, /^Brief for your agent, /);
+    expect(nameOf(open)).toBe("Brief for your agent, Three tiers, has text");
     await click(open);
     const field = box.querySelector<HTMLTextAreaElement>('textarea')!;
     expect(field.value).toBe('Ask Sam');
     expect(document.activeElement).toBe(field);
-    expect(nameOf(field)).toBe('Prototype note for Three tiers');
+    expect(nameOf(field)).toBe('Brief for your agent, Three tiers');
     await type(field, 'Ask Sam about the copy');
     await key(field, 'Escape');
     await flush();
     expect(stored('b').at(-1)!.note).toBe('Ask Sam about the copy');
     expect(box.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(btn(box, /^Note, /));
+    expect(document.activeElement).toBe(btn(box, /^Brief for your agent, /));
   });
 
   it('writes nothing when the note is left as it was, or cancelled', async () => {
     const box = await mount(Bar, { id: 'b' });
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     await click(Array.from(box.querySelectorAll('button')).find((b) => b.textContent === 'Cancel')!);
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     await key(box.querySelector('textarea')!, 'Escape');
     await flush();
     expect(stored('b')).toEqual([]);
@@ -137,7 +137,7 @@ describe('the canvas bottom bar', () => {
 
   it('keeps a typed note when another prototype is selected', async () => {
     const box = await mount(Bar, { id: 'b' });
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     await type(box.querySelector('textarea')!, 'Changed my mind');
     // The selection moves to another prototype: the bar re-renders for it.
     const { render } = await import('preact');
@@ -160,7 +160,7 @@ describe('the canvas bottom bar', () => {
   it('has a name on every control, open or closed', async () => {
     const box = await mount(Bar, { id: 'b' });
     expect(unnamed(box)).toEqual([]);
-    await click(btn(box, /^Note, /));
+    await click(btn(box, /^Brief for your agent, /));
     expect(unnamed(box)).toEqual([]);
   });
 });

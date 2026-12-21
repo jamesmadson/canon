@@ -29,7 +29,7 @@ export const SAMPLES: { name: string; w: number; h: number; html: string }[] = [
 <div class="card" style="display:grid;place-items:center;padding:36px 18px">
 <svg width="210" height="210" viewBox="0 0 210 210"><circle cx="105" cy="105" r="88" fill="none" stroke="#e7e3d9" stroke-width="18"/>
 <circle cx="105" cy="105" r="88" fill="none" stroke="#3f6b4f" stroke-width="18" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="111" transform="rotate(-90 105 105)"/>
-<text x="105" y="102" text-anchor="middle" font-size="40" font-weight="300" fill="#1d1c19">48</text>
+<text id="ring-total" aria-label="Minutes outside today" x="105" y="102" text-anchor="middle" font-size="40" font-weight="300" fill="#1d1c19">48</text>
 <text x="105" y="128" text-anchor="middle" font-size="13" fill="#6d6a62">of 60 minutes</text></svg></div>
 <div class="card"><div class="muted">Nearest green space</div><div style="font-size:18px;margin-top:6px">Alder Park · 6 min walk</div></div>
 <div style="padding:8px 16px"><button>Start a walk</button></div>`
@@ -100,4 +100,20 @@ export const SAMPLE_SITE: { name: string; files: Record<string, string> } = {
     'checkout.html': sitePage('Checkout', 'pricing.html', `<section><h1>Fernwell Plus</h1><p class="lede">$3 a month, cancel any time.</p><a class="cta" href="index.html">Pay and start</a></section>`),
     'old-home.html': sitePage('Old home', '', `<section><h1>Get outside more.</h1><p class="lede">The first homepage, kept for comparison. Nothing links here any more.</p></section>`),
   },
+};
+
+/** A small welcome screen, kept off the board so it shows under "Not on a board". */
+export const SAMPLE_ONBOARDING = {
+  name: 'Onboarding, short',
+  w: 390,
+  h: 844,
+  html: page(
+    'Onboarding, short',
+    `<div class="top"><span>Fernwell</span></div>
+<div class="welcome"><h1>Welcome to Fernwell</h1>
+<p>Set a goal for the minutes you spend outside each day.</p>
+<p>We will remind you at the time you pick, and no other.</p></div>
+<div style="padding:8px 16px"><button>Set my goal</button></div>`,
+    `.welcome{display:flex;flex-direction:column;gap:14px;padding:120px 0 40px}.welcome p{padding:0 22px;font-size:17px;line-height:1.45;color:#6d6a62}`
+  ),
 };

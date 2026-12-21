@@ -1,19 +1,19 @@
-/** Home: every project with its latest prototypes, as folders, a list or a shelf. A first run shows only the agent setup line and a drop target. */
+/** Home: every project with its latest prototypes, as folders, a list or a shelf. A first run offers the sample and one way to add your own. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import { groupsFromDrop } from './intake';
 import { type Card, type Scope, cardsOf, filterByTags, groupByProject, scopeCards, tagCounts } from './lib/home';
 import { dropTarget, linksFromText, zipNames } from './lib/drop';
 import { moveSelection } from './lib/keys';
-import { SETUP_COMMAND } from './lib/setup';
 import { stackKey } from './lib/versions';
+import { tryDestination } from './lib/tryout';
 import { isMac } from './palette';
 import { record } from './lib/tester';
 import { AddMenu, BoardLinks, ProtoRow, ShelfCard } from './parts';
 import { TagBar } from './tagbar';
 import { FolderHome } from './folders';
 import { useHomeProbe } from './live';
-import { addGroups, go, html, Icon, openWhatIsAdded, runWay, useStore, type Way } from './shared';
+import { addGroups, html, Icon, openWhatIsAdded, runWay, useStore, type Way } from './shared';
 import { openPrototype } from './prototype';
 import type { Project } from './db';
 
@@ -34,56 +34,18 @@ export function useHomeView(): [HomeView, (v: HomeView) => void] {
   }];
 }
 
-/* ── First run: the setup line and a drop target, nothing else ─────────── */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand?.('copy') ?? false;
-    area.remove();
-    return ok;
-  }
-}
-
-export function FirstRun({ onChoose, onLink, onSample }: { onChoose: () => void; onLink?: () => void; onSample?: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = async () => {
-    if (!(await copyText(SETUP_COMMAND))) return store.toast('Copying did not work. Select the line and copy it by hand.');
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 2000);
-  };
+/* ── First run: the sample first, and one way to add your own ─────────── */
+export function FirstRun({ onLink, onSample }: { onLink: () => void; onSample: () => void }) {
   return html`<div class="first">
     <div class="first-in">
-      ${onSample && html`<div class="first-start">
+      <div class="first-start">
         <h1>Every prototype, in one place</h1>
-        <p>Look around a sample project first, or add your own below. Everything stays in this\u00a0browser.</p>
-        <button type="button" class="btn primary" onClick=${onSample}>Try the sample project</button>
-      </div>`}
-      <p class="first-label" id="setup-label">Run this in your terminal to add Canon to your agent</p>
-      <div class="setup">
-        <code aria-labelledby="setup-label">${SETUP_COMMAND}</code>
-        <button type="button" class="util" onClick=${copy}><${Icon} name=${copied ? 'check' : 'copy'} size=${14} />${copied ? 'Copied' : 'Copy'}</button>
+        <p>Look around a sample project first, or add your own. Everything stays in this\u00a0browser.</p>
+        <div class="first-actions">
+          <button type="button" class="btn primary" onClick=${onSample}>Try the sample project</button>
+          <button type="button" class="btn" onClick=${onLink}>Add a link or drop a zip</button>
+        </div>
       </div>
-      <span class="sr" role="status">${copied ? 'Copied the setup line.' : ''}</span>
-      <button type="button" class="first-drop" onClick=${onChoose}>
-        <b>Drop a link or a zip here</b>${" "}
-        <span>or choose files</span>
-      </button>
-      ${onLink && html`<div class="first-link">
-        <button type="button" class="btn" onClick=${onLink}><${Icon} name="link" size=${14} />Add a link</button>
-        <span>or paste one with <kbd>${isMac ? '⌘' : 'Ctrl '}V</kbd></span>
-      </div>`}
     </div>
   </div>`;
 }
@@ -287,12 +249,12 @@ export function Home({ scope, askUrl, onOpen, tags = [], onTags }: { scope: Scop
 
   const first = s.frames.length === 0 && scope.kind === 'home';
   const openSample = async () => {
-    const { project } = await store.createSampleProject();
-    go(`/p/${project.id}`);
+    const { project, board, ring, note } = await store.createSampleProject();
+    location.hash = tryDestination(project.id, board.id, { target: null }, ring.id, note.id);
   };
   const dropName = drag?.project ? s.projects.find((p) => p.id === drag.project)?.name : null;
   const body = first
-    ? html`<main class="main" aria-label="Home"><${FirstRun} onChoose=${() => way('files', null)} onLink=${() => way('url', null)} onSample=${openSample} /></main>`
+    ? html`<main class="main" aria-label="Home"><${FirstRun} onLink=${() => way('url', null)} onSample=${openSample} /></main>`
     : html`<${HomeBody} scope=${scope} cards=${cards} projects=${s.projects} view=${view} onView=${setView} chosenTags=${tags} onTags=${onTags}
         tagList=${tagList} onOpen=${onOpen} onWay=${way} arriving=${arriving} landed=${landed} />`;
   return html`<div class="home-drop" onDragOver=${(e: DragEvent) => { if (!accepts(e)) return; e.preventDefault(); setDrag({ project: hitOf(e) }); }}

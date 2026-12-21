@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'preact/test-utils';
 
 const { setStarred } = vi.hoisted(() => ({ setStarred: vi.fn() }));
 vi.mock('../../src/app/store', async (orig) => ({ ...(await orig<typeof import('../../src/app/store')>()), setStarred }));
 
 import { FirstRun, Home, HomeBody, type HomeBodyProps } from '../../src/app/home';
 import { cardsOf, scopeCards, tagCounts, type Card } from '../../src/app/lib/home';
-import { SETUP_COMMAND } from '../../src/app/lib/setup';
 import { SearchHost } from '../../src/app/palette';
 import { clear, click, fifty, fire, frame, key, mount, nameOf, project, type, unnamed } from './helpers/dom';
 
@@ -52,7 +50,7 @@ describe('every control has a real label', () => {
   });
 
   it('on the first run and in the search palette', async () => {
-    const first = await mount(FirstRun, { onChoose: () => {} });
+    const first = await mount(FirstRun, { onLink: () => {}, onSample: () => {} });
     expect(unnamed(first)).toEqual([]);
     const { frames, projects } = fifty();
     const host = await mount(SearchHost, { cards: cardsOf(frames), projectName: (id: string) => projects.find((p) => p.id === id)!.name, onPick: () => {} });
@@ -176,41 +174,26 @@ describe('home paints quickly with 50 prototypes', () => {
 });
 
 describe('first run', () => {
-  it('leads with the sample, then the setup line, a drop target and a way to add a link, and nothing else', async () => {
+  it('offers the sample first and one way to add your own, and nothing else', async () => {
     const box = await mount(Home, { scope: { kind: 'home' as const }, askUrl: async () => null, onOpen: () => {}, onTags: () => {} });
     expect(box.querySelector('h1')!.textContent).toBe('Every prototype, in one place');
-    expect(box.textContent).toContain(SETUP_COMMAND);
     const controls = Array.from(box.querySelectorAll('button, a, input, select')).map((c) => nameOf(c));
-    expect(controls).toEqual(['Try the sample project', 'Copy', 'Drop a link or a zip here or choose files', 'Add a link']);
+    expect(controls).toEqual(['Try the sample project', 'Add a link or drop a zip']);
+    expect(box.querySelectorAll('.btn.primary').length).toBe(1);
+    expect(box.querySelector('.setup')).toBeNull();
     expect(box.querySelector('.bar')).toBeNull();
     expect(box.querySelector('.hint-bar')).toBeNull();
   });
 
-  it('copies the setup line and says so', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    const box = await mount(FirstRun, { onChoose: () => {} });
-    await click(box.querySelector('.setup button')!);
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    expect(writeText).toHaveBeenCalledWith('claude mcp add canon --scope user -- npx -y usecanon mcp');
-    expect(box.querySelector('.setup button')!.textContent).toContain('Copied');
-    expect(box.querySelector('[role="status"]')!.textContent).toContain('Copied');
-  });
-
-  it('adds a link from a visible button, and says a paste works too', async () => {
+  it('opens the link dialog from the secondary button and the sample from the primary one', async () => {
     const linked = vi.fn();
-    const box = await mount(FirstRun, { onChoose: () => {}, onLink: linked });
-    const add = Array.from(box.querySelectorAll('button')).find((b) => b.textContent?.includes('Add a link'))!;
-    expect(box.querySelector('.first-link')!.textContent).toMatch(/paste one with\s*(⌘|Ctrl)\s*V/);
-    await click(add);
+    const sampled = vi.fn();
+    const box = await mount(FirstRun, { onLink: linked, onSample: sampled });
+    const named = (t: string) => Array.from(box.querySelectorAll('button')).find((b) => b.textContent?.includes(t))!;
+    await click(named('Add a link or drop a zip'));
     expect(linked).toHaveBeenCalledOnce();
-  });
-
-  it('opens the file chooser from the drop target', async () => {
-    const chosen = vi.fn();
-    const box = await mount(FirstRun, { onChoose: chosen });
-    await click(box.querySelector('.first-drop')!);
-    expect(chosen).toHaveBeenCalledOnce();
+    await click(named('Try the sample project'));
+    expect(sampled).toHaveBeenCalledOnce();
   });
 });
 

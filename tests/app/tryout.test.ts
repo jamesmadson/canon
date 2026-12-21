@@ -43,7 +43,7 @@ describe('the try link', () => {
   // Mutation: drop the projects.length guard in openTry, so a returning person gets the sample added.
   it('loads the sample only into an empty library, and clears the address', () => {
     const main = read('src/app/main.ts');
-    expect(main).toMatch(/if \(getState\(\)\.projects\.length > 0\) return;\s*\n\s*const \{ project, board \} = await createSampleProject\(\)/);
+    expect(main).toMatch(/if \(getState\(\)\.projects\.length > 0\) return;\s*\n\s*const \{ project, board, ring, note \} = await createSampleProject\(\)/);
     expect(main).toContain("history.replaceState(null, '', location.pathname + location.search);\n  return t;");
     expect(main).toContain('await openTry(tryAtLoad);');
   });

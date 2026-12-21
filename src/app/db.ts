@@ -50,7 +50,7 @@ export type FrameMeta = Pick<Frame, 'summary' | 'repo' | 'branch' | 'tool' | 'ta
  * CSS px from the top of the page), or on the open canvas (wx, wy). Older
  * notes carry fy, a fraction of the frame height, instead of py.
  */
-export interface Reply { id: string; author: string; body: string; createdAt: number }
+export interface Reply { id: string; author: string; body: string; createdAt: number; editedAt?: number }
 export interface Note {
   id: string; boardId: string; frameId?: string; page?: string;
   /** Notes are saved with kind 'comment'. 'note' and meant/participant come from older research-note data and are kept only so it still loads; they display as a plain note. */
@@ -61,7 +61,7 @@ export interface Note {
   /** Set only on a copy shown on a later version: the version the note was left on. Never saved. */
   carriedFrom?: string;
   source?: 'canvas' | 'preview';
-  said: string; meant?: string; participant?: string; createdAt: number;
+  said: string; meant?: string; participant?: string; createdAt: number; editedAt?: number;
 }
 /** A paired agent. The secret signs its requests and never leaves this store: not in backups, not in the Canon folder. */
 export interface Agent { id: string; name: string; secret: string; tabId: string; pairedAt: number }

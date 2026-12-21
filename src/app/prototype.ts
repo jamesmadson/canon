@@ -5,7 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
-import type { Frame } from './db';
+import type { Frame, Note } from './db';
+import { Composer, PagePins, Thread, anchorIn, notePoint, stageView, stepOpen, usePageScroll, type Draft } from './comments';
 import { type Address, buildAddress, joinPath } from './lib/address';
 import { leave, openHash, replaceAddress } from './lib/nav';
 import { currentOf, isLocal, versionOf } from './lib/versions';
@@ -72,6 +73,11 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const fromMap = useRef(false);
   const startPage = useRef<string | undefined>(undefined);
   const stage = useRef<HTMLDivElement>(null);
+  const frameBox = useRef<HTMLDivElement>(null);
+  const [stageH, setStageH] = useState(0);
+  const [tool, setTool] = useState<'select' | 'comment'>('select');
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [openThread, setOpenThread] = useState<string | null>(null);
 
   const fid = address ? frame.id : localId;
   const here = store.getState().frames.find((f) => f.id === fid) ?? frame;
@@ -107,9 +113,10 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   useEffect(() => {
     const el = stage.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setRoom(Math.max(0, el.clientWidth - 40)));
+    const measure = () => { setRoom(Math.max(0, el.clientWidth - 40)); setStageH(Math.max(0, el.clientHeight - 16)); };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setRoom(Math.max(0, el.clientWidth - 40));
+    measure();
     return () => ro.disconnect();
   }, [view]);
   const z = manual ?? fitZoom(width, room);
@@ -136,6 +143,8 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     record('version_step', { dir });
     show(to.id);
   };
+  const viewOf_ = useRef(view);
+  viewOf_.current = view;
   const keys = useRef({ onClose: goBack, prev, next, step });
   keys.current = { onClose: goBack, prev, next, step };
 
@@ -156,7 +165,14 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     const k = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const now = keys.current;
-      if (e.key === 'Escape') now.onClose();
+      const p = pins.current;
+      if (e.key === 'Escape') {
+        if (p.draft) setDraft(null);
+        else if (p.openThread) setOpenThread(null);
+        else if (p.tool === 'comment') setTool('select');
+        else now.onClose();
+      } else if (e.key === 'c' && !typingIn(e.target) && viewOf_.current === 'page') setTool('comment');
+      else if ((e.key === 'n' || e.key === 'N') && !typingIn(e.target) && viewOf_.current === 'page') p.step(e.shiftKey);
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typingIn(e.target)) {
         const left = e.key === 'ArrowLeft';
         if (left ? now.prev : now.next) { e.preventDefault(); now.step(left ? now.prev : now.next, left ? 'prev' : 'next'); }
@@ -178,6 +194,56 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const zoomBy = (f: number) => setManual(clampZoom(z * f));
   const fit = () => setManual(null);
   const inner = width ? `${width}px` : `${100 / z}%`;
+
+  // Notes: the pin tool, pins over the page and the thread, as on a board. Pins live in the page's own pixels.
+  const notePage = pg ?? here.entry;
+  const pageW = width ?? room / z;
+  const pageH = stageH / z;
+  const notes = store.notesOf(here.id, notePage).filter((n) => !n.resolved || n.id === openThread);
+  const thread = store.shownNote(openThread, [here.id]);
+  const threadPoint = thread ? notePoint(thread, pageW, pageH) : null;
+  // How far the page is scrolled inside its frame. Notes stay in the page's own pixels; the pin layer shifts by this.
+  const scroll = usePageScroll(() => frameBox.current, [here.id, view, shown.show, known, src]);
+  useEffect(() => { setTool('select'); setDraft(null); setOpenThread(null); }, [here.id, notePage, view]);
+  // A link can open a note's thread, also when the view is already on that prototype. Declared after the reset above, so it wins.
+  const linked = address?.note ?? null;
+  const opened = useRef<{ id: string | null; seen: boolean }>({ id: null, seen: false });
+  useEffect(() => {
+    if (!linked) { opened.current = { id: null, seen: false }; return; }
+    if (store.shownNote(linked, [here.id])?.frameId !== here.id) return;
+    opened.current = { id: linked, seen: false };
+    setOpenThread(linked);
+  }, [linked, here.id]);
+  // Once that thread is closed the link has done its job, so a reload or another version does not open it again.
+  useEffect(() => {
+    const o = opened.current;
+    if (!o.id) return;
+    if (openThread === o.id) o.seen = true;
+    else if (o.seen) {
+      opened.current = { id: null, seen: false };
+      if (address && address.note) replaceAddress({ ...address, note: undefined });
+    }
+  }, [openThread, linked, here.id]);
+  // N and Shift N: the next and previous open note on this page, with the stage scrolled to its pin.
+  const stepNote = (back: boolean) => {
+    const next = stepOpen(notes, openThread, back);
+    if (!next) return;
+    setDraft(null);
+    setOpenThread(next.id);
+    requestAnimationFrame(() => stage.current?.querySelector('.pin.active')?.scrollIntoView?.({ block: 'center', inline: 'center' }));
+  };
+  const pins = useRef({ tool, draft, openThread, step: stepNote });
+  pins.current = { tool, draft, openThread, step: stepNote };
+  const place = (e: PointerEvent) => {
+    if (e.button !== 0 || tool !== 'comment') return;
+    const box = frameBox.current;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    // The layer does not scroll with the page, so a point on it is a point in the page plus how far the page is scrolled.
+    const vx = (e.clientX - r.left) / z, vy = (e.clientY - r.top) / z;
+    const x = vx + scroll.x, y = vy + scroll.y;
+    setOpenThread(null);
+    setDraft({ frameId: here.id, page: notePage, fx: pageW ? x / pageW : 0, py: y, anchor: anchorIn(box, x, y), sx: vx * z, sy: vy * z });
+  };
 
   const pageName_ = view === 'page' && pg && pg !== here.entry ? pageName(pg) : '';
   return html`<div class="focus" role="region" aria-label=${here.name}>
@@ -211,8 +277,21 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
           ? html`<${Blocked} href=${newTab} />`
           : shown.show === 'wait'
             ? null
-            : html`<div class="focus-frame" style=${{ width: width ? `${width * z}px` : '100%' }}>
+            : html`<div class="focus-frame" ref=${frameBox} style=${{ width: width ? `${width * z}px` : '100%' }}>
               <iframe key=${src} src=${src} title=${here.name} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})` }} sandbox=${SANDBOX} onLoad=${(e: Event) => { noteOpen(Math.round(performance.now() - opening.current.t0)); adoptTitle(here, e.currentTarget as HTMLIFrameElement); }}></iframe>
+              <div class=${`focus-pins${tool === 'comment' ? ' placing' : ''}`} style=${{ width: inner, height: `${100 / z}%`, transform: `scale(${z})`, '--inv': 1 / z }} onPointerDown=${place}>
+                <div class="pins-page" style=${{ transform: `translate(${-scroll.x}px, ${-scroll.y}px)` }}>
+                  <${PagePins} notes=${notes} w=${pageW} h=${pageH} maxY=${Math.max(pageH, scroll.h)} active=${openThread} holder=${() => frameBox.current} placing=${tool === 'comment'} onOpen=${(n: Note) => { setDraft(null); setOpenThread(n.id); }} />
+                  ${draft && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * pageW, top: draft.py }}>+</span>`}
+                </div>
+              </div>
+              ${draft && html`<${Composer} at=${draft} view=${stageView(stage.current, frameBox.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
+                await store.addNote({ boardId: address?.board ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, source: 'canvas', said: '', ...n });
+                setDraft(null);
+                setTool('select');
+                store.toast('Note added.');
+              }} />`}
+              ${thread && threadPoint && html`<${Thread} note=${thread} sx=${(threadPoint.x - scroll.x) * z} sy=${(Math.min(threadPoint.y, Math.max(pageH, scroll.h)) - scroll.y) * z} view=${stageView(stage.current, frameBox.current)} onClose=${() => setOpenThread(null)} />`}
             </div>`}
     </div>`}
     ${here.note && html`<p class="hint view-note view-note-text">${here.note}</p>`}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { anchorAt, placeAnchor, readableDoc, selectorFor } from '../../src/app/lib/anchor';
+import { anchorAt, elementAtPage, labelFor, pageRect, placeAnchor, readableDoc, selectorFor } from '../../src/app/lib/anchor';
 
 const page = (body: string) => {
   const doc = document.implementation.createHTMLDocument('page');
@@ -59,7 +59,7 @@ describe('placing a note on an element', () => {
     const btn = doc.getElementById('go')!;
     doc.elementFromPoint = () => btn;
     btn.getBoundingClientRect = () => rect(100, 50, 200, 40);
-    expect(anchorAt(doc, 150, 60)).toEqual({ selector: '#go', ox: 0.25, oy: 0.25 });
+    expect(anchorAt(doc, 150, 60)).toEqual({ selector: '#go', label: 'Go', ox: 0.25, oy: 0.25 });
   });
 
   it('keeps only the page position when the click lands on the page itself', () => {
@@ -85,5 +85,49 @@ describe('placing a note on an element', () => {
     const frame = { get contentDocument(): Document { throw new DOMException('Blocked', 'SecurityError'); } } as unknown as HTMLIFrameElement;
     expect(readableDoc(frame)).toBeNull();
     expect(readableDoc(null)).toBeNull();
+  });
+});
+
+describe('naming an element in words', () => {
+  const one = (html: string) => page(html).body.firstElementChild!;
+  it('prefers aria-label, then visible text, then alt, then a role word', () => {
+    expect(labelFor(one('<button aria-label="Close menu">x</button>'))).toBe('Close menu');
+    expect(labelFor(one('<button>  Sign\n up </button>'))).toBe('Sign up');
+    expect(labelFor(one('<img alt="Team photo">'))).toBe('Team photo');
+    expect(labelFor(one('<img>'))).toBe('Image');
+    expect(labelFor(one('<a href="#"></a>'))).toBe('Link');
+    expect(labelFor(one('<button></button>'))).toBe('Button');
+    expect(labelFor(one('<h2></h2>'))).toBe('Heading');
+    expect(labelFor(one('<input>'))).toBe('Field');
+    expect(labelFor(one('<div></div>'))).toBe('Element');
+  });
+
+  it('cuts long text to 40 characters with an ellipsis', () => {
+    const label = labelFor(one(`<p>${'word '.repeat(30)}</p>`));
+    expect(label).toHaveLength(41);
+    expect(label.endsWith('\u2026')).toBe(true);
+  });
+
+  it('is stored on the anchor', () => {
+    const doc = page('<button id="go">Sign up</button>');
+    const el = doc.getElementById('go')!;
+    el.getBoundingClientRect = () => rect(0, 0, 100, 40);
+    doc.elementFromPoint = () => el;
+    expect(anchorAt(doc, 10, 10)?.label).toBe('Sign up');
+  });
+});
+
+describe('the outline and the click agree', () => {
+  it('pick the same element and draw it in page pixels when the document is scrolled', () => {
+    const doc = page('<button id="a">A</button><button id="b">B</button>');
+    const [a, b] = [doc.getElementById('a')!, doc.getElementById('b')!];
+    Object.defineProperty(doc, 'defaultView', { value: { scrollX: 0, scrollY: 300 } });
+    a.getBoundingClientRect = () => rect(10, -250, 100, 40);
+    b.getBoundingClientRect = () => rect(10, 20, 100, 40);
+    // Page point (20, 330) is viewport point (20, 30): the second button.
+    doc.elementFromPoint = (x, y) => (x === 20 && y === 30 ? b : a);
+    expect(elementAtPage(doc, 20, 330)).toBe(b);
+    expect(anchorAt(doc, 20, 330)?.selector).toBe('#b');
+    expect(pageRect(doc, b)).toEqual({ left: 10, top: 320, width: 100, height: 40 });
   });
 });

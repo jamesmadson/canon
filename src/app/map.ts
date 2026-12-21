@@ -8,7 +8,8 @@ import * as store from './store';
 import type { Frame, Note } from './db';
 import { type Camera, fitCamera, screenToWorld, zoomAt } from './lib/layout';
 import { iaLayout, splitNav } from './lib/bundle';
-import { Composer, PagePins, Pin, Thread, anchorIn, notePoint, type Draft } from './comments';
+import { Composer, PagePins, Pin, Thread, anchorIn, notePoint, sizeOf, stepOpen, type Draft } from './comments';
+import { typingIn } from './lib/viewer';
 import { html, Icon, useStore, frameSrc, previewUrl, pageName, SANDBOX, NoteItem } from './shared';
 
 /* ── Camera: pinch or Cmd/Ctrl + scroll zooms at the pointer, scroll pans ── */
@@ -97,7 +98,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName);
+      const typing = typingIn(e.target);
       if (e.key === 'Escape') {
         const took = draft || openThread || live || tool === 'comment' || selected;
         if (!took) return;
@@ -110,7 +111,9 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
         return;
       }
       if (typing) return;
-      if (e.key === 'n' || e.key === 'c') setTool('comment');
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'c') setTool('comment');
+      else if (e.key === 'n' || e.key === 'N') stepThread(e.shiftKey);
       else if (e.key === 'v') setTool('select');
       else if (e.key === '!' || (e.shiftKey && e.key === '1')) fit();
       else if (e.key === 'Enter' && selected) onPage(selected);
@@ -169,6 +172,24 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
     const at = notePoint(thread, w, h);
     return { x: cam.x + (p.x + at.x) * cam.zoom, y: cam.y + (p.y + Math.min(at.y, h)) * cam.zoom };
   })();
+  // N and Shift N: the next and previous open note, in the order the pins are numbered.
+  const stepThread = (back: boolean) => {
+    const order = pages.flatMap((page) => store.notesOf(frameId, page)).concat(store.bundleCanvasNotesOf(frameId));
+    const next = stepOpen(order, openThread, back);
+    if (!next) return;
+    const el = canvasRef.current;
+    const page = next.page ?? entry;
+    const p = next.wx === undefined ? layout.positions[page] : null;
+    if (el && (p || next.wx !== undefined)) {
+      const at = p ? notePoint(next, w, h) : null;
+      const wp = p && at ? { x: p.x + at.x, y: p.y + Math.min(at.y, h) } : { x: next.wx ?? 0, y: next.wy ?? 0 };
+      const zoom = Math.max(cam.zoom, 0.5);
+      setCam(() => ({ zoom, x: el.clientWidth * 0.4 - wp.x * zoom, y: el.clientHeight * 0.4 - wp.y * zoom }));
+    }
+    if (p) setSelected(page);
+    setDraft(null);
+    setOpenThread(next.id);
+  };
   const col = (p: string) => Math.round(layout.positions[p].x / (w + colGap));
 
   return html`<div class="board map-board">
@@ -213,7 +234,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
                 <iframe src=${frameSrc(frame, page)} title=${page} loading="lazy" sandbox=${SANDBOX}></iframe>
                 <div class="frame-shield"></div>
               </div>
-              <${PagePins} notes=${notes} w=${w} h=${h} active=${openThread} onOpen=${(n: Note) => { setSelected(page); setOpenThread(n.id); }} />
+              <${PagePins} placing=${tool === 'comment'} notes=${notes} w=${w} h=${h} active=${openThread} onOpen=${(n: Note) => { setSelected(page); setOpenThread(n.id); }} />
               ${draft?.page === page && html`<span class="pin draft" style=${{ left: (draft.fx ?? 0) * w, top: draft.py }}>+</span>`}
             </div>`;
           })}
@@ -221,17 +242,17 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
           ${draft && draft.wx !== undefined && html`<span class="pin draft" style=${{ left: draft.wx, top: draft.wy }}>+</span>`}
         </div>
 
-        ${draft && html`<${Composer} at=${draft} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
+        ${draft && html`<${Composer} at=${draft} view=${sizeOf(canvasRef.current)} onCancel=${() => setDraft(null)} onSave=${async (n: Partial<Note>) => {
           await store.addNote({ boardId: board?.id ?? '', frameId: draft.frameId, page: draft.page, fx: draft.fx, py: draft.py, anchor: draft.anchor, wx: draft.wx, wy: draft.wy, source: 'canvas', said: '', ...n });
           setDraft(null);
           setTool('select');
           store.toast('Note added.');
         }} />`}
-        ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} onClose=${() => setOpenThread(null)} />`}
+        ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} view=${sizeOf(canvasRef.current)} onClose=${() => setOpenThread(null)} />`}
 
         <div class="toolbar map-tools" onPointerDown=${(e: Event) => e.stopPropagation()}>
           <button type="button" class="btn icon" aria-label="Select tool" aria-pressed=${tool === 'select'} onClick=${() => setTool('select')} title="Select (V)"><${Icon} name="cursor" /></button>
-          <button type="button" class="btn icon" aria-label="Pin a note on the page" aria-pressed=${tool === 'comment'} onClick=${() => setTool('comment')} title="Pin a note (N): click a page"><${Icon} name="comment" /></button>
+          <button type="button" class="btn icon" aria-label="Pin a note on the page" aria-pressed=${tool === 'comment'} onClick=${() => setTool('comment')} title="Pin a note (C): click a page"><${Icon} name="comment" /></button>
           ${navigation.length > 0 && html`<span class="sep"></span>
           <div class="seg" role="group" aria-label="Links shown">
             <button type="button" aria-pressed=${!showNav} onClick=${() => setShowNav(false)} title="Links that move someone through the prototype">Flow</button>
@@ -266,7 +287,7 @@ function PageInspector({ frame, page, onFocus, onPick, onComment, onOpenThread }
     <div class="insp-sec"><div class="label">Linked from · ${into.length}</div>${list(into, page === frame.entry ? 'The entry page.' : 'Nothing links here. It may be orphaned.')}</div>
     <div class="insp-sec" style="border:0">
       <div class="label">Threads · ${notes.length}</div>
-      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>N</kbd> and click this page, or use Note in the bottom bar.</p>`}
+      ${notes.length === 0 && html`<p class="hint" style="margin:0">Press <kbd>C</kbd> and click this page to leave a note.</p>`}
       ${notes.map((n) => html`<button type="button" class="thread-row" onClick=${() => onOpenThread(n)}><${NoteItem} note=${n} /></button>`)}
       ${notes.length > 0 && html`<button type="button" class="btn ghost" onClick=${onComment}><${Icon} name="comment" />Add a note</button>`}
     </div>
