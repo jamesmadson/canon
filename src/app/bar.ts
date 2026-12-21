@@ -1,5 +1,4 @@
 /** The prototype view's shared parts: the Brief button, the version pill and the older action group. */
-import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Frame } from './db';
@@ -7,8 +6,7 @@ import { html, Icon, WayButtons, type Way } from './shared';
 import { currentOf, versionOf } from './lib/versions';
 import { neighbour, versionPill, versionRows } from './lib/viewer';
 import { record } from './lib/tester';
-import { MoveMenu, useDismiss } from './move';
-import { archiveWithToast } from './protomenu';
+import { useDismiss } from './move';
 
 const NONE = 'select a prototype first';
 
@@ -64,50 +62,6 @@ export function BriefButton({ frame, primary = false, compact = false }: { frame
         <div class="row"><button type="button" class="btn ghost" onClick=${() => close(false)}>Cancel</button><button type="button" class="btn" onClick=${() => close(true)}>Save</button></div>
       </div>`}
     </div>`;
-}
-
-/**
- * Brief, Star, Move and Archive for a prototype, with whatever the caller puts between Star and Archive.
- * Each has a word beside its icon unless compact. The accessible name and the tooltip stay either way.
- */
-export function PrototypeActions({ frame, compact = false, children }: { frame: Frame | undefined; compact?: boolean; children?: ComponentChildren }) {
-  const star = () => { if (!frame) return; record('star', { on: !frame.starred }); void store.setStarred(frame.id, !frame.starred); };
-  const archive = () => { if (frame) void archiveWithToast(frame); };
-
-  const name = frame?.name ?? '';
-  const starred = !!frame?.starred;
-  const archived = !!frame?.archived;
-  const word = (text: string, cls: string) => (compact ? null : html`<span class=${`lbl ${cls}`}>${text}</span>`);
-  return html`<div class="bar-group" role="group" aria-label="Prototype">
-    <${BriefButton} frame=${frame} compact=${compact} />
-    <button type="button" class=${`btn vb-star${compact ? ' icon' : ''}`} disabled=${!frame} aria-pressed=${starred} aria-label=${frame ? `${starred ? 'Starred' : 'Star'}, ${name}` : `Star: ${NONE}`} title=${frame ? (starred ? 'Starred' : 'Star') : `Star: ${NONE}`} onClick=${star}><${Icon} name="star" fill=${starred} />${word(starred ? 'Starred' : 'Star', 'lbl-star')}</button>
-    ${children}
-    <button type="button" class=${`btn vb-archive${compact ? ' icon' : ''}`} disabled=${!frame} aria-pressed=${archived} aria-label=${frame ? `${archived ? 'Archived' : 'Archive'}, ${name}` : `Archive: ${NONE}`} title=${frame ? (archived ? 'Archived' : 'Archive') : `Archive: ${NONE}`} onClick=${archive}><${Icon} name="archive" />${word(archived ? 'Archived' : 'Archive', 'lbl-archive')}</button>
-    ${!compact && frame && html`<${MoveButton} frame=${frame} />`}
-  </div>`;
-}
-
-/** Move: opens the project picker above the bar. Its word drops just after Archive's does. */
-function MoveButton({ frame }: { frame: Frame }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useDismiss(open, () => setOpen(false), wrap, button);
-  useEffect(() => setOpen(false), [frame.id]);
-  return html`<div class="bar-note" ref=${wrap}>
-    <button type="button" ref=${button} class="btn vb-move" aria-expanded=${open} aria-haspopup="dialog" aria-label=${`Move ${frame.name} to a project`} title="Move to project" onClick=${() => setOpen(!open)}><${Icon} name="move" /><span class="lbl lbl-move">Move</span></button>
-    ${open && html`<div class="bar-pop move-pop" role="dialog" aria-label=${`Move ${frame.name} to a project`}><${MoveMenu} ids=${[frame.id]} onDone=${() => setOpen(false)} /></div>`}
-  </div>`;
-}
-
-export function ZoomControls({ zoom, onOut, onIn, onReset, onFit }: { zoom: number; onOut?: () => void; onIn?: () => void; onReset?: () => void; onFit: () => void }) {
-  const pct = `${Math.round(zoom * 100)}%`;
-  return html`<div class="bar-group zoom-group" role="group" aria-label="Zoom">
-    ${onOut && html`<button type="button" class="btn icon" aria-label="Zoom out" title="Zoom out (-)" onClick=${onOut}><${Icon} name="minus" /></button>`}
-    <button type="button" class="btn zoom" aria-label=${`Zoom ${pct}${onReset ? ', press for 100%' : ', press to fit'}`} title=${onReset ? 'Zoom to 100%' : 'Fit (Shift+1)'} onClick=${onReset ?? onFit}>${pct}</button>
-    ${onIn && html`<button type="button" class="btn icon" aria-label="Zoom in" title="Zoom in (+)" onClick=${onIn}><${Icon} name="plus" /></button>`}
-    <button type="button" class="btn icon" aria-label="Fit everything" title="Fit everything (Shift+1)" onClick=${onFit}><${Icon} name="fit" /></button>
-  </div>`;
 }
 
 /**

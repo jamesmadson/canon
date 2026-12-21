@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Composer, CommentsPanel, Pin, Thread } from '../../src/app/comments';
+import { Composer, Pin, Thread } from '../../src/app/comments';
 import { NoteItem } from '../../src/app/shared';
 import type { Note } from '../../src/app/db';
 import { clear, mount } from './helpers/dom';
@@ -66,11 +66,7 @@ describe('the composer', () => {
   });
 });
 
-describe('the notes panel and a note in a list', () => {
-  it('names the panel close button', async () => {
-    const box = await mount(CommentsPanel, { notes: [], onPick: () => {}, onClose: () => {} });
-    expect(label(box.querySelector('button.icon'))).toBe('Close notes');
-  });
+describe('a note in a list', () => {
   it('names the delete button on a note', async () => {
     const box = await mount(NoteItem, { note: note() });
     expect(label(box.querySelector('.foot button'))).toBe('Delete note');

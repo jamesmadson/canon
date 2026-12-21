@@ -360,31 +360,3 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
     </form>
   </div>`;
 }
-
-/** The comments sidebar: every thread on this surface, open first. */
-export function CommentsPanel({ notes, onPick, onClose }: { notes: Note[]; onPick: (n: Note) => void; onClose: () => void }) {
-  const [show, setShow] = useState<'open' | 'resolved'>('open');
-  const list = notes.filter((n) => (show === 'open' ? !n.resolved : n.resolved)).sort((a, b) => b.createdAt - a.createdAt);
-  const frames = store.getState().frames;
-  return html`<aside class="inspector" onPointerDown=${(e: Event) => e.stopPropagation()}>
-    <div class="insp-sec" style="flex-direction:row;align-items:center">
-      <div class="label" style="flex:1">Notes</div>
-      <div class="seg"><button aria-pressed=${show === 'open'} onClick=${() => setShow('open')}>Open</button><button aria-pressed=${show === 'resolved'} onClick=${() => setShow('resolved')}>Resolved</button></div>
-      <button class="btn ghost icon" onClick=${onClose} title="Close" aria-label="Close notes"><${Icon} name="x" /></button>
-    </div>
-    <div class="insp-sec" style="border:0;gap:8px">
-      ${list.length === 0 && html`<p class="hint" style="margin:0">${show === 'open' ? 'No open threads. Press C and click anywhere to start one.' : 'Nothing resolved yet.'}</p>`}
-      ${list.map((n) => {
-        const f = frames.find((x) => x.id === n.frameId);
-        return html`<button class="thread-row" onClick=${() => onPick(n)}>
-          <${Avatar} name=${authorOf(n)} />
-          <span class="thread-row-body">
-            <span class="msg-meta"><b>${authorOf(n)}</b><span>${ago(n.createdAt)}</span></span>
-            <span class="thread-row-text">${n.said}</span>
-            <span class="faint" style="font-size:var(--fs-meta)">${f ? f.name : 'On the canvas'}${(n.replies?.length ?? 0) > 0 ? ` · ${n.replies!.length} ${n.replies!.length === 1 ? 'reply' : 'replies'}` : ''}</span>
-          </span>
-        </button>`;
-      })}
-    </div>
-  </aside>`;
-}

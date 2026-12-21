@@ -10,13 +10,13 @@ vi.mock('../../src/app/db', async (orig) => ({
 }));
 
 import * as store from '../../src/app/store';
-import { PrototypeActions, VersionPill, ZoomControls } from '../../src/app/bar';
+import { BriefButton, VersionPill } from '../../src/app/bar';
 import { useStore } from '../../src/app/shared';
 import { clear, click, frame, key, mount, nameOf, project, type, unnamed } from './helpers/dom';
 
 const Bar = ({ id }: { id: string | null }) => {
   const s = useStore();
-  return h(PrototypeActions, { frame: id ? s.frames.find((f) => f.id === id) : undefined });
+  return h(BriefButton, { frame: id ? s.frames.find((f) => f.id === id) : undefined });
 };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const stored = (id: string) => db.writes.filter(([n, v]) => n === 'frames' && v.id === id).map(([, v]) => v);
@@ -38,32 +38,20 @@ afterEach(clear);
 const btn = (box: HTMLElement, label: RegExp) => Array.from(box.querySelectorAll<HTMLButtonElement>('button')).find((b) => label.test(nameOf(b)))!;
 
 describe('button names start with the visible label', () => {
-  const Compact = ({ id, compact }: { id: string; compact: boolean }) => {
-    const s = useStore();
-    return h(PrototypeActions, { frame: s.frames.find((f) => f.id === id), compact });
-  };
-  const words = ['Brief', 'Star', 'Archive'];
-
-  it('holds for Note, Star and Archive, full and icon only, off and on', async () => {
-    for (const compact of [false, true]) {
+  it('holds for Brief, full, icon only and primary, with and without text', async () => {
+    const Variant = ({ id, mode }: { id: string; mode: 'full' | 'compact' | 'primary' }) => {
+      const s = useStore();
+      return h(BriefButton, { frame: s.frames.find((f) => f.id === id), compact: mode === 'compact', primary: mode === 'primary' });
+    };
+    for (const mode of ['full', 'compact', 'primary'] as const) {
       for (const on of [false, true]) {
-        db.lists.frames = [frame({ id: 'z', name: 'Zed', starred: on, archived: on, note: on ? 'Hi' : '', createdAt: 1, updatedAt: 1 })];
+        db.lists.frames = [frame({ id: 'z', name: 'Zed', note: on ? 'Hi' : '', createdAt: 1, updatedAt: 1 })];
         await store.load();
-        const box = await mount(Compact, { id: 'z', compact });
-        const buttons = Array.from(box.querySelectorAll<HTMLButtonElement>('button.vb-note, button.vb-star, button.vb-archive'));
-        expect(buttons).toHaveLength(3);
-        for (const b of buttons) {
-          const name = nameOf(b);
-          const visible = (b.textContent ?? '').trim();
-          if (visible) expect(name.startsWith(visible), `${visible} in ${name}`).toBe(true);
-          const word = words.find((w) => name.startsWith(w))!;
-          expect(word, name).toBeTruthy();
-          expect(name).toContain('Zed');
-        }
-        const star = buttons.find((b) => b.classList.contains('vb-star'))!;
-        expect(nameOf(star)).toBe(on ? 'Starred, Zed' : 'Star, Zed');
-        expect(star.getAttribute('aria-pressed')).toBe(String(on));
-        expect(nameOf(buttons.find((b) => b.classList.contains('vb-archive'))!)).toBe(on ? 'Archived, Zed' : 'Archive, Zed');
+        const box = await mount(Variant, { id: 'z', mode });
+        const b = box.querySelector<HTMLButtonElement>('button.vb-note')!;
+        const visible = (b.textContent ?? '').trim();
+        expect(nameOf(b)).toBe(on ? 'Brief for your agent, Zed, has text' : 'Brief for your agent, Zed');
+        if (visible) expect(nameOf(b).startsWith(visible)).toBe(true);
         clear();
       }
     }
@@ -126,7 +114,7 @@ describe('the prototype note button', () => {
       expect(b.disabled).toBe(true);
       expect(nameOf(b)).toMatch(/select a prototype first$/);
     }
-    expect(box.querySelectorAll('button').length).toBe(3);
+    expect(box.querySelectorAll('button').length).toBe(1);
   });
 
   it('has a name on every control, open or closed', async () => {
@@ -134,23 +122,6 @@ describe('the prototype note button', () => {
     expect(unnamed(box)).toEqual([]);
     await click(btn(box, /^Brief for your agent, /));
     expect(unnamed(box)).toEqual([]);
-  });
-});
-
-describe('zoom', () => {
-  it('zooms out, resets, zooms in and fits, each by name', async () => {
-    const calls: string[] = [];
-    const box = await mount(ZoomControls, { zoom: 0.5, onOut: () => calls.push('out'), onIn: () => calls.push('in'), onReset: () => calls.push('reset'), onFit: () => calls.push('fit') });
-    for (const label of ['Zoom out', 'Zoom 50%, press for 100%', 'Zoom in', 'Fit everything']) await click(btn(box, new RegExp(`^${label}$`)));
-    expect(calls).toEqual(['out', 'reset', 'in', 'fit']);
-    expect(box.textContent).toContain('50%');
-    expect(unnamed(box)).toEqual([]);
-  });
-
-  it('shows just the percentage and fit when the view cannot zoom by steps', async () => {
-    const box = await mount(ZoomControls, { zoom: 0.3, onFit: () => {} });
-    expect(box.querySelectorAll('button').length).toBe(2);
-    expect(nameOf(box.querySelector('.zoom')!)).toBe('Zoom 30%, press to fit');
   });
 });
 

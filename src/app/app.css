@@ -802,7 +802,7 @@ button.install:hover { background: var(--raised); }
 .store-tools { display: flex; gap: 2px; flex-wrap: wrap; margin-left: -6px; }
 .store-tools button { display: inline-flex; align-items: center; background: none; border: 0; color: var(--faint); font-size: var(--fs-meta); letter-spacing: 0; height: 30px; padding: 0 12px; border-radius: var(--r-btn); }
 .store-tools button:hover { color: var(--text); background: var(--hover); }
-button.link { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; text-underline-offset: 2px; font: inherit; }
+button.link, a.link { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; text-underline-offset: 2px; font: inherit; }
 button.link:hover { color: var(--text); }
 
 /* A link whose server is not running, in place of its frame. */

@@ -4,7 +4,7 @@ import type { BoardFrame } from './store';
 import type { Frame, Note } from './db';
 import { canLinkFolders, groupsFromDrop } from './intake';
 import { type Camera, type Point, fitCamera, screenToWorld, tidyPositions, zoomAt } from './lib/layout';
-import { iaLayout, splitNav, teaseSlots } from './lib/bundle';
+import { teaseSlots } from './lib/bundle';
 import { sortPrototypes, type LibrarySort } from './lib/library';
 import { currentOf, versionOf } from './lib/versions';
 import { MoreMenu, ZoomMenu, type MenuItem } from './menu';
