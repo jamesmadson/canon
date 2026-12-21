@@ -4,6 +4,7 @@ import type { ComponentType } from 'preact';
 import { BoardLinks } from '../../src/app/parts';
 import { RowMenu } from '../../src/app/move';
 import { ProjectMenu } from '../../src/app/ui';
+import { MoreMenu } from '../../src/app/menu';
 import { clear, click, key, mount } from './helpers/dom';
 
 vi.mock('../../src/app/db', async (orig) => ({ ...(await orig<typeof import('../../src/app/db')>()), getAll: async () => [], put: async () => {} }));
@@ -14,6 +15,7 @@ const board = (id: string) => ({ id, projectId: 'p1', name: `Board ${id}`, creat
 const menus: [string, ComponentType<any>, any, string, number][] = [
   ['the boards menu', BoardLinks, { boards: [board('a'), board('b'), board('c')], label: ['Board', 'Boards'], name: 'Pricing' }, 'button.quiet-link', 3],
   ['the row menu', RowMenu, { ids: ['f1'], name: 'Pricing' }, 'button.more', 2],
+  ['the shared menu', MoreMenu as ComponentType<any>, { label: 'More actions for Pricing', items: ['One', 'Two', 'Three'].map((label) => ({ label, onSelect: () => {} })) }, 'button.more', 3],
   ['the project menu', ProjectMenu as ComponentType<any>, { id: 'p1', name: 'Pricing', pinned: false }, 'button.more', 1],
 ];
 

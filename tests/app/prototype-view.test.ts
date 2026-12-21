@@ -60,10 +60,17 @@ const open = async (id: string) => {
   return box;
 };
 
+/** Open the More menu and return its items. */
+const openMore = async (box: HTMLElement) => {
+  await click(btn(box, /^More actions for/));
+  return Array.from(box.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]'));
+};
+
 describe('the prototype view', () => {
-  it('has the whole bar: star, note, versions, archive and zoom', async () => {
+  it('has the top bar and the zoom menu, with Star and Archive in More', async () => {
     const box = await open('b');
-    for (const label of [/^Star, /, /^Brief for your agent, /, /^Versions/, /^Archive, /, /^Zoom \d+%/, /^Zoom out/, /^Zoom in/]) expect(btn(box, label), String(label)).toBeTruthy();
+    for (const label of [/^Back to Pricing$/, /^Rename Three tiers$/, /^Versions/, /^Share$/, /^More actions for/, /^Brief for your agent, /, /^Zoom, \d+%/]) expect(btn(box, label), String(label)).toBeTruthy();
+    expect((await openMore(box)).map((i) => i.textContent!.trim())).toEqual(expect.arrayContaining(['Star', 'Archive']));
   });
 
   it('puts Add a version in the version pill, even with one version', async () => {
@@ -115,7 +122,7 @@ describe('the prototype view', () => {
 
   it('stars and notes in place, with no trip to another page', async () => {
     const box = await open('b');
-    await click(btn(box, /^Star, /));
+    await click((await openMore(box)).find((i) => i.textContent!.trim() === 'Star')!);
     await flush();
     expect(stored('b').at(-1)!.starred).toBe(true);
     await click(btn(box, /^Brief for your agent, /));
@@ -140,8 +147,8 @@ describe('the prototype view', () => {
 
   it('opens a link in the same view, with the bar and an Open in new tab link', async () => {
     const box = await open('u');
-    expect(btn(box, /^Star, /)).toBeTruthy();
-    const a = Array.from(box.querySelectorAll('a')).find((x) => x.textContent === 'Open in new tab') as HTMLAnchorElement;
+    expect(btn(box, /^Brief for your agent, /)).toBeTruthy();
+    const a = (await openMore(box)).find((x) => x.textContent === 'Open in new tab') as HTMLAnchorElement;
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('href')).toBe('https://example.org/');
   });
@@ -152,7 +159,7 @@ describe('the prototype view', () => {
     await act(() => { openPrototype({ id: 'b' }); });
     expect(location.hash).toBe('#/f/b/full');
     const back = vi.spyOn(history, 'back').mockImplementation(() => { history.replaceState(null, '', '#/starred'); dispatchEvent(new HashChangeEvent('hashchange')); });
-    await click(btn(box, /^Back$/));
+    await click(btn(box, /^Back to /));
     expect(back).toHaveBeenCalledTimes(1);
     expect(box.querySelector('#elsewhere')!.textContent).toBe('#/starred');
     await act(() => { openPrototype({ id: 'b' }); });
@@ -177,6 +184,8 @@ describe('the prototype view', () => {
   });
 });
 
+const openVersionSteps = async (box: HTMLElement) => ['Previous version', 'Next version'].map((t) => Array.from(box.querySelectorAll<HTMLButtonElement>('.versions-pop [role="menuitem"]')).find((b) => b.textContent!.trim() === t)!);
+
 describe('versions in the prototype view', () => {
   it('says which version is showing, and steps with the arrow keys', async () => {
     const box = await open('a3');
@@ -187,8 +196,10 @@ describe('versions in the prototype view', () => {
     await key(window, 'ArrowLeft');
     await key(window, 'ArrowLeft');
     expect(title(box)).toContain('Version 1 of 3');
-    expect(btn(box, /^Previous version/).disabled).toBe(true);
-    await click(btn(box, /^Next version/));
+    await click(btn(box, /^Versions of/));
+    const [prev, next] = await openVersionSteps(box);
+    expect(prev.disabled).toBe(true);
+    await click(next);
     expect(title(box)).toContain('Version 2 of 3');
   });
 
@@ -250,7 +261,9 @@ describe('a page that will not show', () => {
     expect(text).toContain('This site can’t be shown inside Canon');
     expect(text).toContain('Open it in a new tab. It stays saved here with its notes and versions.');
     expect(text).toContain('To see it here, add a build folder or a zip as another version.');
-    const a = box.querySelector('.frame-blocked a.btn.primary')!;
+    expect(box.querySelector('.frame-blocked a.btn.primary')).toBeNull();
+    expect(box.querySelectorAll('.btn.primary')).toHaveLength(1);
+    const a = box.querySelector('.frame-blocked a.btn')!;
     expect(a.getAttribute('href')).toBe('https://x.webflow.io/');
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('rel')).toBe('noopener');
@@ -262,6 +275,7 @@ describe('a page that will not show', () => {
 
   it('always shows a bar above a link, and offers Open in new tab once, in the toolbar', async () => {
     const box = await open('u');
+    await openMore(box);
     const bar = box.querySelector('.link-bar')!;
     expect(bar.textContent!.replace(/\u00a0/g, ' ')).toContain('Blank below? The site may not allow being shown here. Open it in a new tab.');
     expect(bar.querySelector('a')).toBeNull();

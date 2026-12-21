@@ -21,7 +21,7 @@ beforeEach(async () => {
 });
 afterEach(clear);
 
-const view = (id = 'p1') => mount(ProjectView, { id, tab: 'prototypes' as const, askUrl: async () => null });
+const view = (id = 'p1') => mount(ProjectView, { address: { name: 'project', project: id, tab: 'prototypes' as const }, askUrl: async () => null });
 const nameField = (box: HTMLElement) => box.querySelector<HTMLInputElement>('input[aria-label="Project name"]')!;
 const renames = () => db.writes.filter(([n]) => n === 'projects').map(([, v]) => v.name);
 

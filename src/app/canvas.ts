@@ -4,23 +4,39 @@ import type { BoardFrame } from './store';
 import type { Frame, Note } from './db';
 import { canLinkFolders, groupsFromDrop } from './intake';
 import { type Camera, type Point, fitCamera, screenToWorld, tidyPositions, zoomAt } from './lib/layout';
-import { iaLayout, splitNav, teaseSlots } from './lib/bundle';
+import { teaseSlots } from './lib/bundle';
 import { sortPrototypes, type LibrarySort } from './lib/library';
 import { currentOf, versionOf } from './lib/versions';
+import { MoreMenu, ZoomMenu, type MenuItem } from './menu';
+import { prototypeItems } from './protomenu';
 import { safeFrameUrl } from './lib/resolve';
-import { buildAddress } from './lib/address';
-import { openHash } from './lib/nav';
-import { Focus, type FullAddress } from './prototype';
+import { openPrototype } from './prototype';
 import { useWheel } from './map';
 import { typingIn } from './lib/viewer';
-import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, stepOpen, type Draft } from './comments';
-import { PrototypeActions, ZoomControls } from './bar';
+import { Composer, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, stepOpen, type Draft } from './comments';
 import { FrameBody, LiveSwitch } from './live';
 import { Modal } from './feedback';
 import {
   html, Icon, useStore, go, ago, frameSrc, previewUrl, pageCount, pageName, SANDBOX, KIND, SIZES, showsCover, coverSrc,
   addGroups, addVersion, runWay, WayButtons, NoteItem, type Way,
 } from './shared';
+
+/**
+ * Escape and Enter belong to whatever has focus when it is a menu, dialog, field or button that
+ * is already handling them. The board only reads them when focus is on the canvas, or in a note
+ * being written on it.
+ */
+function ignoresKey(e: KeyboardEvent): boolean {
+  if (e.key !== 'Escape' && e.key !== 'Enter') return false;
+  const el = e.target instanceof Element ? e.target : null;
+  if (!el) return false;
+  if (e.key === 'Escape' && el.closest('.composer, .thread')) return false;
+  if (el.closest('[role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return true;
+  const button = el.closest('button, a');
+  if (!button) return false;
+  // Enter on a button presses it. Escape only yields to a button that opens a menu.
+  return e.key === 'Enter' || button.hasAttribute('aria-haspopup');
+}
 
 /* ── The hover tease: up to four more pages, peeking out from behind ────── */
 function Teases({ frame, onEnter }: { frame: Frame; onEnter: (page: string) => void }) {
@@ -65,10 +81,13 @@ export function LibraryPicker({ projectId, boardId, onClose }: { projectId: stri
 
 /* ── Board ─────────────────────────────────────────────────────────────── */
 
-export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: string | null; full: FullAddress | null; askUrl: () => Promise<string | null> }) {
+/**
+ * One board of a project, drawn inside the project page. The page's bar owns search, sort and
+ * Tidy layout; `show` selects and centres a prototype, and `note` opens that thread once.
+ */
+export function BoardView({ id, show, note, query, sort, askUrl }: { id: string; show: string | null; note: string | null; query: string; sort: Extract<LibrarySort, 'updated' | 'name'>; askUrl: () => Promise<string | null> }) {
   const s = useStore();
   const board = s.boards.find((b) => b.id === id);
-  const project = s.projects.find((p) => p.id === board?.projectId);
   const allFrames = store.framesOf(id);
   const canvasRef = useRef<HTMLDivElement>(null);
   const [cam, setCam] = useState<Camera>({ x: 80, y: 120, zoom: 0.5 });
@@ -77,21 +96,16 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
   const [live, setLive] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [tool, setTool] = useState<'select' | 'comment'>('select');
-  const [menu, setMenu] = useState(false);
   const [picker, setPicker] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [openThread, setOpenThread] = useState<string | null>(null);
-  const [panel, setPanel] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [panning, setPanning] = useState(false);
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<LibrarySort>('added');
+  const jumpRef = useRef<((n: Note) => void) | null>(null);
+  const noted = useRef<string | null>(null);
   const fitted = useRef<string | null>(null);
   const centred = useRef<string | null>(null);
-  const focus = full?.frame ?? null;
-  const openFocus = (fid: string) => openHash(buildAddress({ name: 'full', board: id, frame: fid, width: null, path: null }));
-  const closeFocus = () => go(buildAddress({ name: 'board', board: id, frame: null }));
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const tidy = board?.arrangement === 'tidy';
@@ -139,18 +153,26 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     if (tidy && was.id === id && was.shown && (!was.tidy || was.sort !== sort)) fit();
   });
   // A link to a frame selects the spot showing any version of it and centres that spot once.
-  // A frame that is not here leaves the board as it is, and so does opening it full screen: Focus covers the board.
+  // A frame that is not here leaves the board as it is.
   useLayoutEffect(() => {
     const el = canvasRef.current;
-    if (!frameId || full || !el) return;
-    const stack = store.stackOf(frameId);
-    const f = frames.find((x) => x.id === frameId) ?? frames.find((x) => stack.some((m) => m.id === x.id));
-    if (!f || centred.current === `${id}/${frameId}/${f.placementId}`) return;
+    if (!show || !el) return;
+    const stack = store.stackOf(show);
+    const f = frames.find((x) => x.id === show) ?? frames.find((x) => stack.some((m) => m.id === x.id));
+    if (!f || centred.current === `${id}/${show}/${f.placementId}`) return;
     // Select first and centre on the next pass, once the inspector has taken its share of the width.
     if (selected !== f.id) return setSelected(f.id);
-    centred.current = `${id}/${frameId}/${f.placementId}`;
+    centred.current = `${id}/${show}/${f.placementId}`;
     const p = posOf(f);
     setCam((c) => ({ ...c, x: el.clientWidth / 2 - (p.x + f.w / 2) * c.zoom, y: el.clientHeight / 2 - (p.y + f.h / 2) * c.zoom }));
+  });
+  // A link to a note opens its thread once, centred on its pin.
+  useLayoutEffect(() => {
+    if (!note || noted.current === `${id}/${note}`) return;
+    const n = store.getState().notes.find((x) => x.id === note);
+    if (!n || !jumpRef.current) return;
+    noted.current = `${id}/${note}`;
+    jumpRef.current(n);
   });
   useWheel(canvasRef, setCam, live);
 
@@ -169,6 +191,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || ignoresKey(e)) return;
       const typing = typingIn(e.target);
       if (e.key === 'Escape') {
         if (draft) setDraft(null);
@@ -178,7 +201,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
         else setSelected(null);
         return;
       }
-      if (typing || focus) return;
+      if (typing) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'c') setTool('comment');
       else if (e.key === 'n' || e.key === 'N') stepThread(e.shiftKey);
@@ -189,8 +212,9 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
       else if ((e.key === 'Backspace' || e.key === 'Delete') && selected) removeSelected();
       else if (e.key === 'Enter' && selected) {
         const f = frames.find((x) => x.id === selected);
-        if (f && pageCount(f) > 1) enter(f);
-        else openFocus(selected);
+        if (!f) return;
+        if (pageCount(f) > 1) enter(f);
+        else openPrototype(f);
       }
     };
     addEventListener('keydown', onKey);
@@ -200,7 +224,6 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
   const drag = useRef<null | { kind: 'pan' | 'frame'; sx: number; sy: number; ox: number; oy: number; id?: string; pl?: string; moved: boolean }>(null);
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 && e.button !== 1) return;
-    setMenu(false);
     const frameEl = (e.target as HTMLElement).closest('[data-frame]') as HTMLElement | null;
     const rect = canvasRef.current!.getBoundingClientRect();
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -258,6 +281,8 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
 
   const onDrop = async (e: DragEvent) => {
     e.preventDefault();
+    // The page around the board adds a drop to the project; a drop on the board goes on the board.
+    e.stopPropagation();
     setDragOver(false);
     if (!e.dataTransfer || !board) return;
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -267,7 +292,6 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     await addGroups(board.projectId, groups, { boardId: id, at });
   };
   const way = async (w: Way) => {
-    setMenu(false);
     if (board) await runWay(w, board.projectId, id, askUrl);
   };
   const onHover = (fid: string | null) => {
@@ -276,20 +300,17 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     else hoverTimer.current = setTimeout(() => setHover(null), 180);
   };
 
-  if (!s.ready) return html`<div class="main"></div>`;
-  if (!board) return html`<div class="main"><div class="empty">That board is not in this browser. <a href="#/">Back home</a></div></div>`;
+  if (!s.ready) return html`<div class="board"></div>`;
+  // The router shows the message for an unknown board address, so there is nothing to say here.
+  if (!board) return html`<div class="board"></div>`;
 
   // Selection follows the board spot, so swapping in another version keeps its panel open.
   let sel = frames.find((f) => f.id === selected) ?? null;
   if (!sel && selected && selectedSpot.current) sel = frames.find((f) => f.placementId === selectedSpot.current) ?? null;
   selectedSpot.current = sel?.placementId ?? null;
   if (sel && sel.id !== selected) queueMicrotask(() => setSelected(sel!.id));
-  const threads = store.threadsOnBoard(id);
-  const openCount = threads.filter((n) => !n.resolved).length;
   const visible = (n: Note) => showResolved || !n.resolved || n.id === openThread;
   const canvasNotes = store.canvasNotesOf(id).filter(visible);
-  // Focus shows the version the address names, even when the spot shows another.
-  const focused = (focus && s.frames.find((f) => f.id === focus)) || null;
   const thread = store.shownNote(openThread, frames.map((f) => f.id));
 
   // Where a thread's pin sits on screen, for its popover and for jumping to it.
@@ -319,26 +340,17 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     const next = stepOpen(order, openThread, back);
     if (next) { setDraft(null); jumpTo(next); }
   };
+  jumpRef.current = jumpTo;
   const threadAt = thread ? pinScreen(thread) : null;
 
-  return html`<div class="main">
-    <div class="topbar">
-      <div class="crumb">
-        <a href="#/">Projects</a><span class="faint">/</span><a href=${`#/p/${board.projectId}`}>${project?.name ?? 'Project'}</a><span class="faint">/</span>
-        <input value=${board.name} onChange=${(e: Event) => store.renameBoard(id, (e.target as HTMLInputElement).value)} onKeyDown=${(e: KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Board name" />
-      </div>
-      <span class="spacer"></span>
-      ${tidy && html`<label class="search small"><${Icon} name="search" /><input aria-label="Find on board" autocomplete="off" placeholder="Find on board" value=${query} onInput=${(e: Event) => setQuery((e.target as HTMLInputElement).value)} /></label>
-        <select class="select" value=${sort} onChange=${(e: Event) => setSort((e.target as HTMLSelectElement).value as LibrarySort)} aria-label="Sort">
-          <option value="added">Newest</option><option value="name">Name</option><option value="comments">Most notes</option><option value="updated">Last changed</option>
-        </select>`}
-      <div class="seg" role="group" aria-label="Arrangement">
-        <button aria-pressed=${!tidy} onClick=${() => store.setArrangement(id, 'free')}>Free</button>
-        <button aria-pressed=${tidy} onClick=${() => store.setArrangement(id, 'tidy')}>Tidy</button>
-      </div>
-      <button class=${`btn ghost${panel ? ' on' : ''}`} onClick=${() => setPanel(!panel)} title="Notes" aria-label=${`Notes, ${openCount} open`}><${Icon} name="comment" />${openCount}</button>
-    </div>
-    <div class="board">
+  const addItems: MenuItem[] = [
+    { label: 'From the library…', icon: 'grid', onSelect: () => setPicker(true) },
+    { label: 'HTML or zip files…', icon: 'file', onSelect: () => way('files') },
+    { label: 'A folder…', icon: 'folder', onSelect: () => way('folder') },
+    { label: 'A link…', icon: 'globe', onSelect: () => way('url') },
+    { label: canLinkFolders() ? 'Link a folder on your machine…' : 'Link a folder on your machine… (Chromium only)', icon: 'link', onSelect: () => way('link'), disabled: !canLinkFolders() },
+  ];
+  return html`<div class="board">
       <div
         ref=${canvasRef}
         class=${`canvas tool-${tool}${panning ? ' panning' : ''}`}
@@ -350,8 +362,8 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
           const el = (e.target as HTMLElement).closest('[data-frame]') as HTMLElement | null;
           if (el && tool === 'select') setLive(el.dataset.frame!);
         }}
-        onDragOver=${(e: DragEvent) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave=${(e: DragEvent) => e.target === e.currentTarget && setDragOver(false)}
+        onDragOver=${(e: DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); }}
+        onDragLeave=${(e: DragEvent) => { e.stopPropagation(); if (e.target === e.currentTarget) setDragOver(false); }}
         onDrop=${onDrop}
       >
         <div class="world" style=${{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, '--inv': 1 / cam.zoom }}>
@@ -366,9 +378,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
               onPointerEnter=${() => multi && onHover(f.id)} onPointerLeave=${() => multi && onHover(null)}>
               <div class="frame-label" style=${{ maxWidth: f.w * cam.zoom }}>
                 <span class="frame-name">${f.name}</span>
-                ${multi ? html`<span class="pages-chip"><${Icon} name="pages" size=${12} />${pageCount(f)} pages</span>` : null}
-                ${versionChip(f)}
-                ${(live === f.id || f.w * cam.zoom > 260) && html`<span class="kind">${live === f.id ? 'Live · Esc to leave' : `${f.w}×${f.h}`}</span>`}
+                <span class="kind">${live === f.id ? 'Live · Esc to leave' : `${f.w}×${f.h}`}</span>
               </div>
               ${teasing && html`<${Teases} frame=${f} onEnter=${(page: string) => enter(f, page)} />`}
               <div class="frame-body">
@@ -407,39 +417,18 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
         ${thread && threadAt && html`<${Thread} note=${thread} sx=${threadAt.x} sy=${threadAt.y} view=${sizeOf(canvasRef.current)} onClose=${() => setOpenThread(null)} />`}
 
         <div class="toolbar" onPointerDown=${(e: Event) => e.stopPropagation()}>
-          ${html`<div style="position:relative">
-            <button class="btn" onClick=${() => setMenu(!menu)} title="Add prototypes"><${Icon} name="plus" />Add</button>
-            ${menu && html`<div class="menu">
-              <button onClick=${() => { setMenu(false); setPicker(true); }}><${Icon} name="grid" />From the library…</button>
-              <${WayButtons} pick=${way} />
-            </div>`}
-          </div>
-          <span class="sep"></span>`}
-          <button type="button" class="btn icon" aria-label="Select tool" aria-pressed=${tool === 'select'} onClick=${() => setTool('select')} title="Select (V)"><${Icon} name="cursor" /></button>
-          ${html`<button type="button" class="btn icon" aria-label="Pin a note on the page" aria-pressed=${tool === 'comment'} onClick=${() => setTool('comment')} title="Pin a note (C): click a prototype or the canvas"><${Icon} name="comment" /></button>`}
-          <span class="sep"></span>
-          <${PrototypeActions} frame=${sel ?? undefined} compact />
-          <span class="sep"></span>
-          <${ZoomControls} zoom=${cam.zoom} onOut=${() => zoomBy(0.8)} onIn=${() => zoomBy(1.25)} onFit=${fit}
+          <${MoreMenu} label="Add prototypes" text="Add" icon="plus" align="start" items=${addItems} />
+          <button type="button" class="btn" aria-pressed=${tool === 'comment'} onClick=${() => setTool(tool === 'comment' ? 'select' : 'comment')} title="Pin a note (C): click a prototype or the canvas"><${Icon} name="comment" />Pin a note</button>
+          <${ZoomMenu} zoom=${cam.zoom} onOut=${() => zoomBy(0.8)} onIn=${() => zoomBy(1.25)} onFit=${fit}
             onReset=${() => setCam((c) => zoomAt(c, { x: canvasRef.current!.clientWidth / 2, y: canvasRef.current!.clientHeight / 2 }, 1))} />
+          <button type="button" class="btn icon" aria-label="Fit everything" title="Fit everything (Shift 1)" onClick=${fit}><${Icon} name="fit" /></button>
+          ${sel && html`<${MoreMenu} label=${`More actions for ${sel.name}`} items=${prototypeItems(sel, { move: false })} />`}
         </div>
       </div>
 
-      ${panel
-        ? html`<${CommentsPanel} notes=${threads} onPick=${jumpTo} onClose=${() => setPanel(false)} />`
-        : sel && html`<${Inspector} frame=${sel} askUrl=${askUrl} onFocus=${() => openFocus(sel.id)} onEnter=${() => enter(sel)} onRemove=${removeSelected} onComment=${() => setTool('comment')} onOpenThread=${jumpTo} />`}
-    </div>
+    ${sel && html`<${Inspector} frame=${sel} askUrl=${askUrl} onFocus=${() => openPrototype(sel)} onEnter=${() => enter(sel)} onRemove=${removeSelected} onComment=${() => setTool('comment')} onOpenThread=${jumpTo} />`}
     ${picker && html`<${LibraryPicker} projectId=${board.projectId} boardId=${id} onClose=${() => setPicker(false)} />`}
-    ${focused && full && html`<${Focus} frame=${focused} address=${full} askUrl=${askUrl} onClose=${closeFocus} />`}
   </div>`;
-}
-
-/** v2 of 3 on a board label; dimmed when it is not the current version. */
-function versionChip(f: Frame) {
-  const stack = store.stackOf(f.id);
-  if (stack.length < 2) return null;
-  const cur = currentOf(stack).id === f.id;
-  return html`<span class=${`ver-chip${cur ? '' : ' old'}`} title=${cur ? 'The current version' : 'An older version. Select it to show the current one here.'}>v${versionOf(stack, f.id)}/${stack.length}${cur ? '' : ' · not current'}</span>`;
 }
 
 /**
@@ -527,10 +516,10 @@ function Inspector({ frame, askUrl, onFocus, onEnter, onRemove, onComment, onOpe
       </dl>
       <div class="row">
         ${multi
-          ? html`<button class="btn primary" onClick=${onEnter}><${Icon} name="pages" />Open pages</button>`
+          ? html`<button class="btn" onClick=${onEnter}><${Icon} name="pages" />Open pages</button>`
           : frame.kind === 'url'
-            ? html`<a class="btn primary" href=${safeFrameUrl(frame.url)} target="_blank" rel="noopener"><${Icon} name="open" />Open</a>`
-            : html`<button class="btn primary" onClick=${onFocus}><${Icon} name="open" />Open</button>`}
+            ? html`<a class="btn" href=${safeFrameUrl(frame.url)} target="_blank" rel="noopener"><${Icon} name="open" />Open</a>`
+            : html`<button class="btn" onClick=${onFocus}><${Icon} name="open" />Open</button>`}
         ${frame.kind === 'linked' && html`<button class="btn" onClick=${() => store.refreshLinked(frame.id)}><${Icon} name="refresh" />Refresh</button>`}
         ${frame.kind !== 'url' && html`<a class="btn ghost" href=${previewUrl(frame)} target="_blank" rel="noopener" title="Opens in its own tab, with notes"><${Icon} name="open" />Open in new tab</a>`}
       </div>

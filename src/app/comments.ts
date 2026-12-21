@@ -1,3 +1,5 @@
+import type { VNode } from 'preact';
+import { MoreMenu, type MenuItem } from './menu';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Note } from './db';
@@ -259,20 +261,29 @@ export function stepOpen(notes: Note[], current: string | null, back = false): N
 const MAX_REPLY_LINES = 6;
 const sendsOn = (e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
 
-/** One message in a thread. The person who wrote it can edit it in place. */
-function Message({ author, at, editedAt, body, mine, onSave, page, below }: { author: string; at: number; editedAt?: number; body: string; mine: boolean; onSave: (body: string) => void; page?: string; below?: unknown }) {
-  const [editing, setEditing] = useState(false);
+/**
+ * One message in a thread. Replies you wrote have a quiet inline Edit. The first message sets
+ * `editable` to false, puts its actions in `head`, and is edited from the thread's More menu
+ * through `editing` and `onEditing`; focus then returns to that More button.
+ */
+function Message({ author, at, editedAt, body, mine, onSave, page, below, head, editable = true, editing: editingProp, onEditing }: { author: string; at: number; editedAt?: number; body: string; mine: boolean; onSave: (body: string) => void; page?: string; below?: unknown; head?: VNode; editable?: boolean; editing?: boolean; onEditing?: (on: boolean) => void }) {
+  const [own, setOwn] = useState(false);
+  const editing = editingProp ?? own;
+  const setEditing = (on: boolean) => { setOwn(on); onEditing?.(on); };
   const [draft, setDraft] = useState(body);
+  const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (editing) { const el = field.current; el?.focus({ preventScroll: true }); el?.setSelectionRange(el.value.length, el.value.length); } }, [editing]);
-  // Back from the edit field, focus returns to the Edit button that opened it.
+  useEffect(() => { if (editing) { setDraft(body); const el = field.current; el?.focus({ preventScroll: true }); el?.setSelectionRange(el.value.length, el.value.length); } }, [editing]);
+  // Back from the edit field, focus returns to what opened it: the Edit button, or the More button.
   const editBtn = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  useEffect(() => { if (wasEditing.current && !editing) editBtn.current?.focus({ preventScroll: true }); wasEditing.current = editing; }, [editing]);
-  const begin = () => { setDraft(body); setEditing(true); };
+  useEffect(() => {
+    if (wasEditing.current && !editing) (editable ? editBtn.current : root.current?.querySelector<HTMLElement>('.msg-meta .more'))?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing]);
   const save = () => { if (!draft.trim()) return; if (draft.trim() !== body) onSave(draft); setEditing(false); };
-  return html`<div class="msg"><${Avatar} name=${author} /><div class="msg-main">
-    <div class="msg-meta"><b>${author}</b><span>${ago(at)}</span>${editedAt && html`<span>edited</span>`}${page && html`<span>${page}</span>`}${mine && !editing && html`<button ref=${editBtn} type="button" class="msg-edit" onClick=${begin}>Edit</button>`}</div>
+  return html`<div class="msg" ref=${root}><${Avatar} name=${author} /><div class="msg-main">
+    <div class="msg-meta"><b>${author}</b><span>${ago(at)}</span>${editedAt && html`<span>edited</span>`}${page && html`<span>${page}</span>`}${editable && mine && !editing && html`<button ref=${editBtn} type="button" class="msg-edit" onClick=${() => setEditing(true)}>Edit</button>`}${head}</div>
     ${editing
       ? html`<textarea ref=${field} class="field msg-field" rows="2" aria-label="Edit message" value=${draft}
           onInput=${(e: Event) => setDraft((e.target as HTMLTextAreaElement).value)}
@@ -302,6 +313,7 @@ function CarriedLine({ note }: { note: Note }) {
 /** A thread: the first message, replies, a reply box, resolve. */
 export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number; sy: number; view?: View; onClose: () => void }) {
   const [text, setText] = useState('');
+  const [editingFirst, setEditingFirst] = useState(false);
   useFoundChanges();
   const pop = usePopover(sx, sy, view, { w: 344, h: 260 }, 18, 24);
   const frame = store.getState().frames.find((f) => f.id === note.frameId);
@@ -326,54 +338,25 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
     void store.setResolved(note.id, !note.resolved);
     if (!note.resolved) store.toast('Resolved', { label: 'Undo', run: () => { void store.setResolved(note.id, false); } });
   };
+  const remove = async () => { const gone = store.deleteNote(note.id); onClose(); await gone; requestAnimationFrame(() => document.querySelector<HTMLElement>('.toast-act')?.focus()); };
+  const menu: MenuItem[] = [
+    ...(authorOf(note) === me ? [{ label: 'Edit', onSelect: () => setEditingFirst(true) }] : []),
+    { label: 'Delete', onSelect: () => { void remove(); } },
+  ];
   return html`<div ref=${pop.ref} class="thread" style=${pop.style} onPointerDown=${(e: Event) => e.stopPropagation()}>
-    <div class="thread-head">
-      <span class="label">Note</span>
-      <span class="spacer"></span>
-      <button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button>
-      <button type="button" class="btn ghost" onClick=${async () => { const gone = store.deleteNote(note.id); onClose(); await gone; requestAnimationFrame(() => document.querySelector<HTMLElement>('.toast-act')?.focus()); }}>Delete</button>
-      <button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button>
-    </div>
     <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
+      editable=${false} editing=${editingFirst} onEditing=${setEditingFirst}
+      head=${html`<div class="msg-head"><${MoreMenu} label="More actions for this note" items=${menu} /><button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button><button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button></div>`}
       page=${note.page && frame && isMulti(frame) ? pageName(note.page) : undefined}
       below=${note.anchor && html`<p class="note-on">On ${note.anchor.label ? html`<span class="note-label" title=${note.anchor.selector}>${note.anchor.label}</span>` : html`<code title=${note.anchor.selector}>${note.anchor.selector}</code>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
     ${note.carriedFrom && html`<${CarriedLine} note=${note} />`}
     ${(note.replies ?? []).map((r) => html`<${Message} key=${r.id} author=${r.author} at=${r.createdAt} editedAt=${r.editedAt} body=${r.body} mine=${r.author === me} onSave=${(b: string) => store.editReply(note.id, r.id, b)} />`)}
     ${note.resolved && html`<div class="hint" style="padding:0 2px">Resolved. Reopen to pick it back up.</div>`}
     <form class="reply" onSubmit=${send}>
-      <${Avatar} name=${me} />
       <textarea ref=${box} class="field" rows="1" aria-label="Reply to this note" placeholder="Reply" value=${text}
         onInput=${(e: Event) => setText((e.target as HTMLTextAreaElement).value)}
         onKeyDown=${(e: KeyboardEvent) => { if (sendsOn(e)) { e.preventDefault(); void send(); } }}></textarea>
       <button class="btn primary" disabled=${!text.trim()}>Reply</button>
     </form>
   </div>`;
-}
-
-/** The comments sidebar: every thread on this surface, open first. */
-export function CommentsPanel({ notes, onPick, onClose }: { notes: Note[]; onPick: (n: Note) => void; onClose: () => void }) {
-  const [show, setShow] = useState<'open' | 'resolved'>('open');
-  const list = notes.filter((n) => (show === 'open' ? !n.resolved : n.resolved)).sort((a, b) => b.createdAt - a.createdAt);
-  const frames = store.getState().frames;
-  return html`<aside class="inspector" onPointerDown=${(e: Event) => e.stopPropagation()}>
-    <div class="insp-sec" style="flex-direction:row;align-items:center">
-      <div class="label" style="flex:1">Notes</div>
-      <div class="seg"><button aria-pressed=${show === 'open'} onClick=${() => setShow('open')}>Open</button><button aria-pressed=${show === 'resolved'} onClick=${() => setShow('resolved')}>Resolved</button></div>
-      <button class="btn ghost icon" onClick=${onClose} title="Close" aria-label="Close notes"><${Icon} name="x" /></button>
-    </div>
-    <div class="insp-sec" style="border:0;gap:8px">
-      ${list.length === 0 && html`<p class="hint" style="margin:0">${show === 'open' ? 'No open threads. Press C and click anywhere to start one.' : 'Nothing resolved yet.'}</p>`}
-      ${list.map((n) => {
-        const f = frames.find((x) => x.id === n.frameId);
-        return html`<button class="thread-row" onClick=${() => onPick(n)}>
-          <${Avatar} name=${authorOf(n)} />
-          <span class="thread-row-body">
-            <span class="msg-meta"><b>${authorOf(n)}</b><span>${ago(n.createdAt)}</span></span>
-            <span class="thread-row-text">${n.said}</span>
-            <span class="faint" style="font-size:var(--fs-meta)">${f ? f.name : 'On the canvas'}${(n.replies?.length ?? 0) > 0 ? ` · ${n.replies!.length} ${n.replies!.length === 1 ? 'reply' : 'replies'}` : ''}</span>
-          </span>
-        </button>`;
-      })}
-    </div>
-  </aside>`;
 }

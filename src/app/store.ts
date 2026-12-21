@@ -237,6 +237,20 @@ export async function createBoard(projectId: string, name = 'Untitled board'): P
   await touchProject(projectId);
   return board;
 }
+/** Boards being made by ensureBoard, one pending promise per project, so a double press makes one board. */
+const makingBoard = new Map<string, Promise<Board>>();
+
+/** The project's most recently updated board, or a new one named Board when it has none. */
+export function ensureBoard(projectId: string): Promise<Board> {
+  const have = boardsOf(projectId)[0];
+  if (have) return Promise.resolve(have);
+  let pending = makingBoard.get(projectId);
+  if (!pending) {
+    pending = createBoard(projectId, 'Board').finally(() => makingBoard.delete(projectId));
+    makingBoard.set(projectId, pending);
+  }
+  return pending;
+}
 async function patchBoard(id: string, patch: Partial<Board>) {
   const board = state.boards.find((b) => b.id === id);
   if (!board) return;

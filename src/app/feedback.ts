@@ -1,4 +1,4 @@
-/** The sidebar foot's two dialogs: Send feedback, and the Help test Canon panel for tester mode. */
+/** The feedback dialogs: Send feedback, and the Help test Canon panel for tester mode. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import * as store from './store';
@@ -9,7 +9,7 @@ import { html } from './shared';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** A dialog that keeps focus inside, closes on Escape and hands focus back to what opened it. */
-export function Modal({ id, title, onClose, returnTo, style, children }: { id: string; title: string; onClose: () => void; returnTo?: HTMLElement | null; style?: string; children: ComponentChildren }) {
+export function Modal({ id, title, onClose, returnTo, style, className, children }: { id: string; title: string; onClose: () => void; returnTo?: HTMLElement | null; style?: string; className?: string; children: ComponentChildren }) {
   const box = useRef<HTMLDivElement>(null);
   // Without an explicit opener, whatever had focus when the dialog first rendered gets it back.
   const opener = useRef<HTMLElement | null>(returnTo === undefined ? (document.activeElement as HTMLElement | null) : returnTo);
@@ -41,7 +41,7 @@ export function Modal({ id, title, onClose, returnTo, style, children }: { id: s
     };
   }, []);
   return html`<div class="scrim" onClick=${(e: MouseEvent) => e.target === e.currentTarget && onClose()}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby=${id} tabindex="-1" style=${style} ref=${box}>
+    <div class=${className ? `dialog ${className}` : 'dialog'} role="dialog" aria-modal="true" aria-labelledby=${id} tabindex="-1" style=${style} ref=${box}>
       <h3 id=${id}>${title}</h3>
       ${children}
     </div>
@@ -165,18 +165,13 @@ export function TesterPanel({ onClose, returnTo, url = FEEDBACK_URL }: { onClose
   <//>`;
 }
 
-/** The two links at the foot of the sidebar, and the dialogs they open. */
-export function FeedbackFoot() {
+/** The two feedback actions in Settings. The caller opens the dialogs. */
+export function FeedbackLinks({ onOpen }: { onOpen: (which: 'feedback' | 'tester') => void }) {
   const { on } = useTester();
-  const [open, setOpen] = useState<null | 'feedback' | 'tester'>(null);
-  const back = useRef<HTMLElement | null>(null);
-  const show = (which: 'feedback' | 'tester') => { back.current = document.activeElement as HTMLElement; setOpen(which); };
   return html`<div class="foot-links">
-    <button type="button" onClick=${() => show('feedback')}>Send feedback</button>
+    <button type="button" onClick=${() => onOpen('feedback')}>Send feedback</button>
     ${on
-      ? html`<button type="button" class="keeping" onClick=${() => show('tester')}><i aria-hidden="true"></i>Keeping a list</button>`
-      : html`<button type="button" onClick=${() => show('tester')}>Help test Canon</button>`}
-    ${open === 'feedback' && html`<${FeedbackDialog} onClose=${() => setOpen(null)} returnTo=${back.current} onSeeList=${() => setOpen('tester')} />`}
-    ${open === 'tester' && html`<${TesterPanel} onClose=${() => setOpen(null)} returnTo=${back.current} />`}
+      ? html`<button type="button" class="keeping" onClick=${() => onOpen('tester')}><i aria-hidden="true"></i>Keeping a list</button>`
+      : html`<button type="button" onClick=${() => onOpen('tester')}>Help test Canon</button>`}
   </div>`;
 }

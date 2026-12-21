@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'preact/test-utils';
-import { HomeBody, useHomeView, type HomeBodyProps } from '../../src/app/home';
+import { HomeBody, type HomeBodyProps } from '../../src/app/home';
 import { DENSE_AFTER, RECENT_MAX, cardsOf, folderLayout, folderMeta, recentCards, scopeCards, tagCounts } from '../../src/app/lib/home';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -65,28 +65,73 @@ const props = (over: Partial<HomeBodyProps> = {}): HomeBodyProps => {
   const { frames, projects } = fifty();
   const cards = scopeCards(cardsOf(frames), { kind: 'home' });
   return {
-    scope: { kind: 'home' }, cards, projects, view: 'folders', onView: () => {}, chosenTags: [], onTags: () => {}, tagList: tagCounts(cards),
+    scope: { kind: 'home' }, cards, projects, view: 'folders', chosenTags: [], onTags: () => {}, tagList: tagCounts(cards),
     onOpen: () => {}, onWay: () => {}, arriving: null, landed: null, ...over,
   };
 };
 
-describe('Home as folders', () => {
-  it('shows Recent, then a folder per project, then New project', async () => {
+describe('Home as plain cards', () => {
+  it('shows Recent, then Projects as plain cards with one thumbnail each, then New project', async () => {
     const box = await mount(HomeBody, props());
-    const recent = box.querySelectorAll('.rrow .rcard');
+    const recent = box.querySelector('.recent')!.querySelectorAll('.rrow .rcard');
     expect(recent).toHaveLength(8);
     expect(nameOf(recent[0].querySelector('.ropen')!)).toBe('Empty state screen 49');
-    expect(box.querySelectorAll('.fgrid .folder:not(.newp)')).toHaveLength(8);
+    expect(box.querySelector('.fwell, .sheet, .fback, .ffront')).toBeNull();
+    const plain = box.querySelectorAll('.fgrid .pcard:not(.newp)');
+    expect(plain).toHaveLength(8);
+    plain.forEach((c) => expect(c.querySelectorAll('.th')).toHaveLength(1));
     const last = box.querySelector('.fgrid > li:last-child')!;
     expect(last.classList.contains('newp')).toBe(true);
     expect(nameOf(last.querySelector('button')!)).toBe('New project');
     expect(box.querySelector('.fhome')!.className).toContain('roomy');
+    expect(box.querySelector('.body.dotted')).toBeNull();
     expect(unnamed(box)).toEqual([]);
   });
 
-  it('names each folder after its project and describes it with its counts', async () => {
+  it('draws an empty thumbnail box for a project with no prototypes', async () => {
+    const box = await mount(HomeBody, props({ cards: [], projects: [project('p9', 'Empty one')] }));
+    expect(box.querySelectorAll('.pcard[data-project="p9"] .th')).toHaveLength(1);
+  });
+
+  it('shows a Starred section between Recent and Projects only when something is starred', async () => {
+    const headings = (b: Element) => Array.from(b.querySelectorAll('.fhead h2')).map((h) => h.textContent);
+    const projects = [project('p1', 'One')];
+    const unstarred = cardsOf([frame({ id: 'a', projectId: 'p1' }), frame({ id: 'b', projectId: 'p1' })]);
+    const plain = await mount(HomeBody, props({ cards: unstarred, projects }));
+    expect(headings(plain)).toEqual(['Recent', 'Projects']);
+    clear();
+    const cards = cardsOf([frame({ id: 'a', projectId: 'p1' }), frame({ id: 'b', projectId: 'p1', starred: true })]);
+    const box = await mount(HomeBody, props({ cards, projects }));
+    expect(headings(box)).toEqual(['Recent', 'Starred', 'Projects']);
+    expect(box.querySelectorAll('.recent')[1].querySelectorAll('.rcard')).toHaveLength(1);
+  });
+
+  it('keeps ids unique when a starred prototype is also recent', async () => {
+    const cards = cardsOf([frame({ id: 'a', projectId: 'p1', starred: true }), frame({ id: 'b', projectId: 'p1' })]);
+    const box = await mount(HomeBody, props({ cards, projects: [project('p1', 'One')] }));
+    const ids = Array.from(box.querySelectorAll('[id]')).map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    box.querySelectorAll('.ropen').forEach((b) => {
+      expect(document.getElementById(b.getAttribute('aria-labelledby')!)!.closest('li')).toBe(b.closest('li'));
+    });
+  });
+
+  it('has no arrow buttons on Recent', async () => {
     const box = await mount(HomeBody, props());
-    const open = box.querySelector<HTMLAnchorElement>('.folder[data-project="p1"] .fopen')!;
+    const names = Array.from(box.querySelectorAll('button')).map((b) => nameOf(b));
+    expect(names).not.toContain('Scroll Recent left');
+    expect(names).not.toContain('Scroll Recent right');
+  });
+
+  it('has no Folders and List switch and no paste bar', async () => {
+    const box = await mount(HomeBody, props());
+    expect(box.querySelector('.seg')).toBeNull();
+    expect(box.querySelector('.hint-bar')).toBeNull();
+  });
+
+  it('names each card after its project and describes it with its counts', async () => {
+    const box = await mount(HomeBody, props());
+    const open = box.querySelector<HTMLAnchorElement>('.pcard[data-project="p1"] .fopen')!;
     expect(nameOf(open)).toBe('Project 1');
     expect(open.getAttribute('href')).toBe('#/p/p1');
     expect(document.getElementById(open.getAttribute('aria-describedby')!)!.textContent).toBe('7 prototypes');
@@ -95,16 +140,16 @@ describe('Home as folders', () => {
   it('keeps the full name of a prototype and a project in the page, never cut short in the text', async () => {
     const long = 'A very long prototype name that would never fit on one line of a small card';
     const cards = cardsOf([frame({ id: 'x', name: long, projectId: 'p1' })]);
-    const box = await mount(HomeBody, props({ cards, projects: [project('p1', 'A project with a long name as well, longer than the folder')] }));
+    const box = await mount(HomeBody, props({ cards, projects: [project('p1', 'A project with a long name as well, longer than the card')] }));
     expect(box.querySelector('.rcap b')!.textContent).toBe(long);
-    expect(box.querySelector('.ffront h3')!.textContent).toBe('A project with a long name as well, longer than the folder');
+    expect(box.querySelector('.pcap h3')!.textContent).toBe('A project with a long name as well, longer than the card');
   });
 
   it('goes dense past twelve projects', async () => {
     const projects = Array.from({ length: 20 }, (_, i) => project(`q${i}`, `Project ${i}`));
     const cards = cardsOf(projects.map((p, i) => frame({ id: `g${i}`, projectId: p.id, updatedAt: i })));
     const box = await mount(HomeBody, props({ cards, projects }));
-    expect(box.querySelectorAll('.fgrid .folder:not(.newp)')).toHaveLength(20);
+    expect(box.querySelectorAll('.fgrid .pcard:not(.newp)')).toHaveLength(20);
     expect(box.querySelector('.fhome')!.className).toContain('dense');
   });
 
@@ -135,48 +180,24 @@ describe('Home as folders', () => {
     expect(opened).toEqual(['Empty state screen 49']);
   });
 
-  it('offers Folders and List on Home, and no switch elsewhere, where the list shows', async () => {
-    const home = await mount(HomeBody, props());
-    expect(Array.from(home.querySelectorAll('.bar .seg button')).map((b) => b.textContent)).toEqual(['Folders', 'List']);
-    clear();
-    const starred = await mount(HomeBody, props({ scope: { kind: 'starred' } }));
-    expect(starred.querySelector('.bar .seg')).toBeNull();
-    expect(starred.querySelector('.fhome')).toBeNull();
-    expect(starred.querySelector('.prow')).not.toBeNull();
+  it('shows the list, with no folders, on the archive scope', async () => {
+    const archive = await mount(HomeBody, props({ scope: { kind: 'archive' } }));
+    expect(archive.querySelector('.fhome')).toBeNull();
+    expect(archive.querySelector('.prow')).not.toBeNull();
   });
 
-  it('keeps a long project name to two lines on the card, and the whole name in reach', async () => {
+  it('keeps Open and Pin to top in the project card menu', async () => {
     const long = 'Fieldwork research for the new onboarding flow and the pricing page, round two';
     const cards = cardsOf([frame({ id: 'x', projectId: 'p1' })]);
     const box = await mount(HomeBody, props({ cards, projects: [project('p1', long)] }));
-    const open = box.querySelector<HTMLAnchorElement>('.folder .fopen')!;
+    const open = box.querySelector<HTMLAnchorElement>('.pcard .fopen')!;
     expect(nameOf(open)).toBe(long);
     expect(open.title).toBe(long);
-    await act(() => { box.querySelector<HTMLButtonElement>('.folder .more')!.click(); });
-    expect(box.querySelector('.fmenu-name')!.textContent).toBe(long);
-    expect(Array.from(box.querySelectorAll('.fmenu [role="menuitem"]')).map((b) => b.textContent)).toEqual(['Open', 'Pin to top']);
+    await act(() => { box.querySelector<HTMLButtonElement>('.pcard .more')!.click(); });
+    expect(Array.from(box.querySelectorAll('.pcard [role="menuitem"]')).map((b) => b.textContent)).toEqual(['Open', 'Pin to top']);
   });
 
-  it('clamps folder names in the styles and keeps every front one height', () => {
-    const h3 = /\.ffront h3 \{([^}]*)\}/.exec(css)![1];
-    expect(h3).toMatch(/-webkit-line-clamp: 2/);
-    expect(h3).toMatch(/overflow: hidden/);
-    expect(/\.ffront \{([^}]*)\}/.exec(css)![1]).toMatch(/height: var\(--front-h\)/);
-    expect(/\.ffront \{([^}]*)\}/.exec(css)![1]).not.toMatch(/min-height/);
-  });
-});
-
-describe('the Home view setting', () => {
-  const Probe = ({ out }: { out: string[] }) => { out.push(useHomeView()[0]); return null; };
-  it('opens as folders unless a person chose the list, and a saved shelf opens as folders', async () => {
-    const seen: string[] = [];
-    await mount(Probe, { out: seen });
-    expect(seen.at(-1)).toBe('folders');
-    localStorage.setItem('canon-home-view', 'list');
-    await mount(Probe, { out: seen });
-    expect(seen.at(-1)).toBe('list');
-    localStorage.setItem('canon-home-view', 'shelf');
-    await mount(Probe, { out: seen });
-    expect(seen.at(-1)).toBe('folders');
+  it('lets a long project name wrap whole', () => {
+    expect(/\.pcap h3 \{([^}]*)\}/.exec(css)![1]).toMatch(/overflow-wrap: anywhere/);
   });
 });

@@ -49,10 +49,12 @@ describe('renameFrame', () => {
   });
 });
 
-describe('Rename in a row menu', () => {
+describe('The rename dialog', () => {
+  // The grid card menu no longer has Rename; the dialog opens from the prototype view.
   const openRename = async (box: HTMLElement, name: string) => {
-    await click(box.querySelector(`button[aria-label="More actions for ${name}"]`)!);
-    await click(Array.from(box.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((b) => b.textContent!.trim() === 'Rename')!);
+    history.replaceState(null, '', '#/f/b/full');
+    await act(() => { window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    await click(Array.from(box.querySelectorAll('button')).find((b) => nameOf(b) === `Rename ${name}`)!);
   };
 
   it('opens a small dialog with the name selected, and Enter saves it', async () => {
@@ -91,7 +93,7 @@ describe('Rename in a row menu', () => {
 });
 
 describe('Rename in the prototype view', () => {
-  it('has a Rename button next to the name that opens the same dialog', async () => {
+  it('has the name as a Rename button that opens the same dialog', async () => {
     history.replaceState(null, '', '#/f/b/full');
     const box = await mount(App as ComponentType<any>, {});
     const button = Array.from(box.querySelectorAll('button')).find((b) => nameOf(b) === 'Rename Three tiers')!;
@@ -101,7 +103,7 @@ describe('Rename in the prototype view', () => {
     await type(field(box), 'Tiers');
     await submit(box);
     await flush();
-    expect(box.querySelector('h2.vb-name')!.textContent).toBe('Tiers');
+    expect(box.querySelector('.proto-name')!.textContent).toBe('Tiers');
   });
 });
 

@@ -98,17 +98,17 @@ describe('the Page and Map control', () => {
     expect(document.querySelector('.map-board')).toBeNull();
   });
 
-  it('keeps the whole bottom bar and the top bar when switching', async () => {
+  it('keeps the whole top bar and the zoom menu when switching', async () => {
     const box = await open('four');
-    const bars = () => [/^Star, /, /^Brief for your agent, /, /^Versions/, /^Archive, /, /^Zoom \d+%/, /^Zoom out/, /^Zoom in/, /^Fit everything/].map((l) => !!btn(box, l));
-    expect(bars()).toEqual(Array(8).fill(true));
-    expect(box.querySelector('.viewer-bar')).toBeTruthy();
+    const bars = () => [/^Share$/, /^More actions for/, /^Brief for your agent, /, /^Versions/, /^Zoom, \d+%/].map((l) => !!btn(box, l));
+    expect(bars()).toEqual(Array(5).fill(true));
+    expect(box.querySelector('.viewer-bar')).toBeNull();
     await click(btn(box, /^Page$/)!);
     expect(pressed(box)).toBe('Page');
-    expect(bars()).toEqual(Array(8).fill(true));
+    expect(bars()).toEqual(Array(5).fill(true));
     expect(btn(box, /^Back/)).toBeTruthy();
     await click(btn(box, /^Map$/)!);
-    expect(bars()).toEqual(Array(8).fill(true));
+    expect(bars()).toEqual(Array(5).fill(true));
     expect(box.querySelector('.map-board')).toBeTruthy();
   });
 
@@ -133,7 +133,7 @@ describe('the Page and Map control', () => {
     await click(btn(box, /^Open$/)!);
     expect(pressed(box)).toBe('Page');
     expect(box.querySelector('iframe')!.getAttribute('src')).toContain('p1.html');
-    await click(btn(box, /^Back$/)!);
+    await click(btn(box, /^Back to /)!);
     expect(pressed(box)).toBe('Map');
     expect(location.hash).toContain('/full');
   });

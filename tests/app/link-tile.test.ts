@@ -49,7 +49,7 @@ describe('the project grid', () => {
   });
 
   it('draws a link as a tile, never as a live frame that may come up white, and still frames stored files', async () => {
-    const box = await mount(Library, { projectId: 'p1', askUrl: async () => null });
+    const box = await mount(Library, { projectId: 'p1', askUrl: async () => null, query: '', view: { sort: 'updated', archived: false, tags: [] } });
     expect(box.querySelector('[data-card="u1"] .link-tile')).toBeTruthy();
     expect(box.querySelector('[data-card="u1"] iframe')).toBeNull();
     expect(box.querySelector('[data-card="f1"] iframe')).toBeTruthy();

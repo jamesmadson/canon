@@ -153,7 +153,7 @@ describe('the filter on Home', () => {
   const home = (over: Partial<HomeBodyProps> = {}): HomeBodyProps => {
     const { frames, projects } = fifty();
     const cards = scopeCards(cardsOf(frames), { kind: 'home' });
-    return { scope: { kind: 'home' }, cards, projects, view: 'list', onView: () => {}, chosenTags: [], onTags: () => {}, tagList: tagCounts(cards), onOpen: () => {}, onWay: () => {}, arriving: null, landed: null, ...over };
+    return { scope: { kind: 'home' }, cards, projects, view: 'list', chosenTags: [], onTags: () => {}, tagList: tagCounts(cards), onOpen: () => {}, onWay: () => {}, arriving: null, landed: null, ...over };
   };
 
   it('puts the chip row under the header, above the list', async () => {
@@ -192,7 +192,7 @@ describe('the filter in the address', () => {
   });
 
   it('sends an older tag link to the same filter', () => {
-    expect(canonicalAddress({ name: 'tag', tag: 'pricing' }, false)).toEqual({ name: 'home', tags: ['pricing'] });
+    expect(canonicalAddress({ name: 'tag', tag: 'pricing' }, () => null)).toEqual({ name: 'home', tags: ['pricing'] });
   });
 });
 
@@ -200,8 +200,6 @@ describe('the filter through the app', () => {
   beforeEach(async () => {
     layoutOf(900);
     db.writes = [];
-    // The filter is read through the list's rows; Home opens as folders unless a person chose otherwise.
-    localStorage.setItem('canon-home-view', 'list');
     const tagged = (id: string, tags: string[]) => frame({ id, name: `Proto ${id}`, tags, createdAt: 1, updatedAt: 1 });
     db.lists = {
       projects: [project('p1', 'Pricing')], boards: [], placements: [], notes: [],
@@ -210,7 +208,7 @@ describe('the filter through the app', () => {
     await store.load();
     history.replaceState(null, '', '#/');
   });
-  const names = () => Array.from(document.querySelectorAll('.prow .nm')).map((n) => n.textContent);
+  const names = () => Array.from(document.querySelectorAll('.rcard .rcap b')).map((n) => n.textContent);
   /** Waits until the condition holds, polling inside act so renders flush. Fails with the message after 2,000 ms. */
   const until = async (holds: () => boolean, message: string) => {
     const deadline = Date.now() + 2000;
@@ -254,11 +252,5 @@ describe('the filter through the app', () => {
     await click(Array.from(box.querySelectorAll('button')).find((b) => b.textContent === 'Clear filters')!);
     expect(location.hash).toBe('#/');
     expect(names()).toHaveLength(4);
-  });
-
-  it('sends a sidebar tag to the same filter', async () => {
-    const box = await mount(App as ComponentType, {});
-    const link = Array.from(box.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Tags"] a')).find((a) => a.textContent?.startsWith('Billing'))!;
-    expect(link.getAttribute('href')).toBe('#/?tag=Billing');
   });
 });

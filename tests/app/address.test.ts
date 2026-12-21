@@ -6,7 +6,9 @@ describe('addresses', () => {
     const shapes: Address[] = [
       { name: 'home' },
       { name: 'project', project: 'p1', tab: 'prototypes' },
-      { name: 'project', project: 'p1', tab: 'boards' },
+      { name: 'project', project: 'p1', tab: 'prototypes', view: 'board' },
+      { name: 'project', project: 'p1', tab: 'prototypes', view: 'board', board: 'b2', show: 'f1' },
+      { name: 'project', project: 'p1', tab: 'prototypes', view: 'board', note: 'n1' },
       { name: 'project', project: 'p1', tab: 'comments' },
       { name: 'board', board: 'b1', frame: null },
       { name: 'board', board: 'b1', frame: 'f1' },
@@ -21,7 +23,8 @@ describe('addresses', () => {
   it("reads today's routes as parseRoute did", () => {
     expect(parseAddress('#/')).toEqual({ name: 'home' });
     expect(parseAddress('#/p/x')).toEqual({ name: 'project', project: 'x', tab: 'prototypes' });
-    expect(parseAddress('#/p/x/boards')).toEqual({ name: 'project', project: 'x', tab: 'boards' });
+    expect(parseAddress('#/p/x/boards')).toEqual({ name: 'project', project: 'x', tab: 'prototypes', view: 'board' });
+    expect(parseAddress('#/p/x/board')).toEqual({ name: 'project', project: 'x', tab: 'prototypes', view: 'board' });
     expect(parseAddress('#/p/x/comments')).toEqual({ name: 'project', project: 'x', tab: 'comments' });
     expect(parseAddress('#/b/x')).toEqual({ name: 'board', board: 'x', frame: null });
     expect(parseAddress('#/f/x?from=b&page=a.html')).toEqual({ name: 'bundle', frame: 'x', from: 'b', page: 'a.html' });
@@ -34,6 +37,12 @@ describe('addresses', () => {
     const a = parseAddress('#b/x/f/y/full?w=390&v=3');
     expect(a).toEqual({ name: 'full', frame: 'y', board: 'x', width: 390, path: null });
     expect('version' in a).toBe(false);
+  });
+  it('writes the board view as #/p/<id>/board with only the query keys that are present', () => {
+    const at = (a: Partial<Extract<Address, { name: 'project' }>>) => buildAddress({ name: 'project', project: 'p1', tab: 'prototypes', view: 'board', ...a });
+    expect(at({})).toBe('#/p/p1/board');
+    expect(at({ board: 'b2', show: 'f1' })).toBe('#/p/p1/board?board=b2&show=f1');
+    expect(at({ note: 'n1' })).toBe('#/p/p1/board?note=n1');
   });
   it('bad width is null', () => {
     for (const w of ['-3', '1.5', 'huge']) expect(parseAddress(`#/b/b/f/f/full?w=${w}`)).toMatchObject({ name: 'full', width: null });
@@ -54,22 +63,31 @@ describe('addresses', () => {
   });
 });
 
-describe('old prototype links', () => {
+describe('old links', () => {
   const full = (board: string | null, extra = {}) => ({ name: 'full' as const, frame: 'f1', board, width: null, path: null, ...extra });
+  const known = (id: string) => (id === 'b1' ? 'p1' : null);
 
   it('sends a saved board-and-prototype link to the prototype view', () => {
-    expect(canonicalAddress({ name: 'board', board: 'b1', frame: 'f1' }, false)).toEqual(full(null));
-    expect(canonicalAddress({ name: 'board', board: 'b1', frame: 'f1' }, true)).toEqual(full(null));
+    expect(canonicalAddress({ name: 'board', board: 'b1', frame: 'f1' }, known)).toEqual(full(null));
   });
 
-  it('sends a saved board full-screen link there too, keeping its width and path, unless the app opened it', () => {
-    expect(canonicalAddress(full('b1', { width: 390, path: '/a' }), false)).toEqual(full(null, { width: 390, path: '/a' }));
-    expect(canonicalAddress(full('b1'), true)).toBeNull();
+  it('sends a saved board full-screen link there too, keeping its width and path', () => {
+    expect(canonicalAddress(full('b1', { width: 390, path: '/a' }), known)).toEqual(full(null, { width: 390, path: '/a' }));
+    expect(canonicalAddress(full('b1', { note: 'n1' }), known)).toEqual(full(null, { note: 'n1' }));
   });
 
-  it('leaves board links, project links and plain prototype links alone', () => {
-    for (const a of [{ name: 'board', board: 'b1', frame: null }, { name: 'home' }, { name: 'project', project: 'p', tab: 'boards' }, full(null)] as Address[]) {
-      expect(canonicalAddress(a, false)).toBeNull();
+  it('sends a board link to its project in board view, keeping show', () => {
+    expect(canonicalAddress({ name: 'board', board: 'b1', frame: null }, known)).toEqual({ name: 'project', project: 'p1', tab: 'prototypes', view: 'board', board: 'b1' });
+    expect(canonicalAddress({ name: 'board', board: 'b1', frame: null, show: 'f1' }, known)).toEqual({ name: 'project', project: 'p1', tab: 'prototypes', view: 'board', board: 'b1', show: 'f1' });
+  });
+
+  it('leaves a link to a board that is not here as it is, so the app can say so', () => {
+    expect(canonicalAddress({ name: 'board', board: 'zz', frame: null }, known)).toBeNull();
+  });
+
+  it('leaves project links and plain prototype links alone', () => {
+    for (const a of [{ name: 'home' }, { name: 'project', project: 'p', tab: 'comments' }, { name: 'project', project: 'p', tab: 'prototypes', view: 'board' }, full(null)] as Address[]) {
+      expect(canonicalAddress(a, known)).toBeNull();
     }
   });
 });

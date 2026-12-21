@@ -9,6 +9,7 @@ import { type Card, noteLine, whenLabel } from './lib/home';
 import { tintOf } from '../lib/thumbTints';
 import { hostOf, monogramOf } from './lib/linktile';
 import { ReachNote } from './live';
+import { isMac } from './palette';
 import { html, Icon, frameSrc, SANDBOX, showsCover, coverSrc, WayButtons, type Way } from './shared';
 import { RowMenu, startDrag, useDismiss, useMenuKeys } from './move';
 
@@ -131,7 +132,7 @@ export function ShelfCard({ card, selected, arriving, showTags, onOpen, onSelect
 }
 
 /* ── Into a board: a quiet link for one board, a small menu for several ── */
-/** Open a board from inside the app, so Back returns to where the person was. */
+/** Open a project's board view from inside the app, so Back returns to where the person was. */
 const openBoard = (e: MouseEvent, address: Address) => {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -145,7 +146,7 @@ export function BoardLinks({ boards, label, name, show, className = '', icon = f
   useDismiss(open, () => setOpen(false), wrap, button);
   useMenuKeys(open, wrap);
   if (!boards.length) return null;
-  const to = (b: Board): Address => ({ name: 'board', board: b.id, frame: null, ...(show ? { show } : {}) });
+  const to = (b: Board): Address => ({ name: 'project', project: b.projectId, tab: 'prototypes', view: 'board', board: b.id, ...(show ? { show } : {}) });
   if (boards.length === 1) {
     const b = boards[0];
     return html`<a class=${`quiet-link ${className}`} href=${buildAddress(to(b))} onClick=${(e: MouseEvent) => openBoard(e, to(b))}>${icon && html`<${Icon} name="board" />`}<span class=${icon ? 'lbl' : ''}>${label[0]}</span><span class="sr"> ${name}</span></a>`;
@@ -159,24 +160,27 @@ export function BoardLinks({ boards, label, name, show, className = '', icon = f
 }
 
 /* ── The Add menu: the four ways in ────────────────────────────────────── */
+/** The line that says paste and drop work from anywhere. */
+export function PasteHint({ className = '' }: { className?: string }) {
+  return html`<p class=${`hint add-hint ${className}`.trim()}>Or paste a link with ${isMac ? '⌘' : 'Ctrl '}V, or drop a zip anywhere.</p>`;
+}
+
 export function AddMenu({ onWay, label = 'Add prototype', primary = false }: { onWay: (w: Way) => void; label?: string; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    addEventListener('pointerdown', away);
-    addEventListener('keydown', esc);
-    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', esc); };
-  }, [open]);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+  useDismiss(open, close, wrap, button);
+  useMenuKeys(open, wrap);
+  const opener = (e: KeyboardEvent) => { if (!open && e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } };
   const pick = (w: Way) => { setOpen(false); onWay(w); };
-  return html`<div class="addwrap" ref=${wrap}>
+  return html`<div class="addwrap" ref=${wrap} onKeyDown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && open) close(); }}>
     ${primary
-      ? html`<button type="button" class="add" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="plus" size=${14} />${label}</button>`
-      : html`<button type="button" class="ibtn" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)}><${Icon} name="plus" size=${14} /></button>`}
-    ${open && html`<div class="menu" role="menu">
-      <${WayButtons} pick=${pick} />
+      ? html`<button type="button" ref=${button} class="add" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)} onKeyDown=${opener}><${Icon} name="plus" size=${14} />${label}</button>`
+      : html`<button type="button" ref=${button} class="ibtn" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)} onKeyDown=${opener}><${Icon} name="plus" size=${14} /></button>`}
+    ${open && html`<div class="add-pop">
+      <div class="menu" role="menu" aria-label=${label}><${WayButtons} pick=${pick} /></div>
+      <${PasteHint} />
     </div>`}
   </div>`;
 }

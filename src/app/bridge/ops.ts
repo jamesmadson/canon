@@ -167,6 +167,10 @@ export function openProjectId(route: Address, s: State): string | null {
 }
 
 function openBoardOf(route: Address, s: State): Board | undefined {
+  if (route.name === 'project' && route.view === 'board') {
+    const mine = s.boards.filter((b) => b.projectId === route.project);
+    return mine.find((b) => b.id === route.board) ?? mine.sort((x, y) => y.updatedAt - x.updatedAt)[0];
+  }
   const id = route.name === 'board' ? route.board : route.name === 'full' ? route.board : null;
   return id ? s.boards.find((b) => b.id === id) : undefined;
 }
@@ -591,7 +595,10 @@ function address(args: Args, deps: OpsDeps): Address {
     const boardQ = text(args.board);
     if (!boardQ && !scope) throw new Refused('Say which project, board or prototype.');
     if (wantsFull) throw new Refused('Full screen needs a prototype.');
-    if (boardQ) return { name: 'board', board: pickBoard(s, boardQ, scope).id, frame: null };
+    if (boardQ) {
+      const board = pickBoard(s, boardQ, scope);
+      return { name: 'project', project: board.projectId, tab: 'prototypes', view: 'board', board: board.id };
+    }
     return { name: 'project', project: scope!.id, tab: 'prototypes' };
   }
   const width = widthOf(args.width);

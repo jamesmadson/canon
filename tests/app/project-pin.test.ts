@@ -55,7 +55,7 @@ describe('pinning a project', () => {
     expect(pinLabel(true)).toBe('Unpin');
     seed([project('p1', 'Pricing')]);
     await store.load();
-    const box = await mount(ProjectView, { id: 'p1', tab: 'prototypes' as const, askUrl: async () => null });
+    const box = await mount(ProjectView, { address: { name: 'project', project: 'p1', tab: 'prototypes' as const }, askUrl: async () => null });
     await click(box.querySelector('button.more')!);
     const item = box.querySelector('[role="menuitem"]')!;
     expect(item.textContent).toBe('Pin to top');

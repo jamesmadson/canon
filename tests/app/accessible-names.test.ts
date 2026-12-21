@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Composer, CommentsPanel, Pin, Thread } from '../../src/app/comments';
+import { Composer, Pin, Thread } from '../../src/app/comments';
 import { NoteItem } from '../../src/app/shared';
 import type { Note } from '../../src/app/db';
 import { clear, mount } from './helpers/dom';
@@ -34,12 +34,12 @@ describe('the note thread', () => {
     const box = await mount(Thread, { note: note(), sx: 0, sy: 0, onClose: () => {} });
     const icons = Array.from(box.querySelectorAll('button.icon'));
     expect(icons.map(label)).toEqual(['Close']);
-    expect(Array.from(box.querySelectorAll('.thread-head button')).map((b) => label(b) ?? b.textContent)).toEqual(['Resolve', 'Delete', 'Close']);
+    expect(Array.from(box.querySelectorAll('.msg-head button')).map((b) => label(b) ?? b.textContent)).toEqual(['More actions for this note', 'Resolve', 'Close']);
     expect(label(box.querySelector('textarea.field'))).toBe('Reply to this note');
   });
   it('says Reopen on a resolved thread', async () => {
     const box = await mount(Thread, { note: note({ resolved: true }), sx: 0, sy: 0, onClose: () => {} });
-    expect(box.querySelector('.thread-head button')?.textContent).toBe('Reopen');
+    expect(Array.from(box.querySelectorAll('.msg-head button')).map((b) => b.textContent)).toContain('Reopen');
   });
 });
 
@@ -66,11 +66,7 @@ describe('the composer', () => {
   });
 });
 
-describe('the notes panel and a note in a list', () => {
-  it('names the panel close button', async () => {
-    const box = await mount(CommentsPanel, { notes: [], onPick: () => {}, onClose: () => {} });
-    expect(label(box.querySelector('button.icon'))).toBe('Close notes');
-  });
+describe('a note in a list', () => {
   it('names the delete button on a note', async () => {
     const box = await mount(NoteItem, { note: note() });
     expect(label(box.querySelector('.foot button'))).toBe('Delete note');
@@ -79,9 +75,7 @@ describe('the notes panel and a note in a list', () => {
 
 describe('the board screen', () => {
   const canvas = readFileSync('src/app/canvas.ts', 'utf8');
-  it('names the find field, the notes button, the prototype name and the library search', () => {
-    expect(canvas).toMatch(/<input aria-label="Find on board"/);
-    expect(canvas).toMatch(/title="Notes" aria-label=\$\{`Notes, \$\{openCount\} open`\}/);
+  it('names the prototype name and the library search', () => {
     expect(canvas).toMatch(/class="insp-name" aria-label="Prototype name"/);
     expect(canvas).toMatch(/aria-label="Search prototypes"/);
   });

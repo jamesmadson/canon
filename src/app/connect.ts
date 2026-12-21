@@ -17,7 +17,7 @@ function useBridgeView() {
   return bridgeView();
 }
 
-function ConnectDialog({ onClose, returnTo }: { onClose: () => void; returnTo: HTMLElement | null }) {
+export function ConnectDialog({ onClose, returnTo }: { onClose: () => void; returnTo: HTMLElement | null }) {
   const { agents, connected, connecting, blocked } = useBridgeView();
   const [pick, setPick] = useState<number>(0);
   const [note, setNote] = useState('');
@@ -47,9 +47,9 @@ export function ConnectRow() {
   const [open, setOpen] = useState(false);
   const back = useRef<HTMLElement | null>(null);
   const was = useRef(false);
-  // Once paired, this row is gone, so closing the dialog hands focus to the agent list that replaced it.
+  // Once paired, this row is gone, so closing the dialog hands focus to Settings, where the agent list now lives.
   useEffect(() => {
-    if (was.current && !open && !back.current?.isConnected) document.querySelector<HTMLElement>('.agents button')?.focus();
+    if (was.current && !open && !back.current?.isConnected) document.querySelector<HTMLElement>('.settings-btn')?.focus();
     was.current = open;
   }, [open]);
   return html`<div class="connect-row">

@@ -42,6 +42,16 @@ export function sortPrototypes<T extends LibraryItem>(items: T[], by: LibrarySor
   return list.sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/** The quiet line under a grid card: what needs a look first, then how much there is. */
+export function cardLine(i: { comments: number; versions: number; pages: number; boards: number }, opts: { hasBoard: boolean }): string {
+  return [
+    opts.hasBoard && i.boards === 0 ? 'Not on the board' : '',
+    i.comments > 0 ? `${i.comments} open note${i.comments > 1 ? 's' : ''}` : '',
+    i.versions > 1 ? `${i.versions} versions` : '',
+    i.pages > 1 ? `${i.pages} pages` : '',
+  ].filter(Boolean).join(' · ');
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';

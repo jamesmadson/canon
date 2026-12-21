@@ -10,14 +10,14 @@ vi.mock('../../src/app/db', async (orig) => ({
 
 import * as store from '../../src/app/store';
 import { ProjectView } from '../../src/app/ui';
-import { clear, click, fire, frame, mount, project } from './helpers/dom';
+import { clear, fire, frame, key, mount, project } from './helpers/dom';
 
 const seed = (frames: ReturnType<typeof frame>[]) => {
   db.lists = { projects: [project('p1', 'Pricing')], boards: [], placements: [], notes: [], frames };
 };
 const view = async () => {
   await store.load();
-  return mount(ProjectView, { id: 'p1', tab: 'prototypes' as const, askUrl: async () => null });
+  return mount(ProjectView, { address: { name: 'project', project: 'p1', tab: 'prototypes' as const }, askUrl: async () => null });
 };
 const dragOver = (el: Element) => {
   const e = new Event('dragover', { bubbles: true, cancelable: true });
@@ -38,15 +38,15 @@ describe('the project page header', () => {
     const bar = box.querySelector('.lib-bar')!;
     expect(bar.querySelector('input[placeholder="Search prototypes"]')).toBeTruthy();
     expect(bar.querySelector('button.add')).toBeNull();
-    expect(bar.querySelector('select[aria-label="Sort"]')).toBeTruthy();
-    expect(bar.querySelector('[aria-label="View"]')).toBeTruthy();
+    expect(bar.querySelector('button[aria-haspopup="menu"]')!.textContent).toBe('View: Grid');
+    expect(bar.querySelector('select')).toBeNull();
     expect(box.querySelector('.board-chips')).toBeNull();
   });
 
-  it('still opens the Prototypes, Boards and Notes tabs from the title row', async () => {
+  it('opens the Prototypes and Notes tabs from the title row, with no Boards tab', async () => {
     seed([frame({ id: 'a', name: 'Annual toggle' })]);
     const box = await view();
-    expect(Array.from(box.querySelectorAll('.topbar .tabs a')).map((a) => a.textContent?.replace(/\d+$/, '').trim())).toEqual(['Prototypes', 'Boards', 'Notes']);
+    expect(Array.from(box.querySelectorAll('.topbar .tabs a')).map((a) => a.textContent?.replace(/\d+$/, '').trim())).toEqual(['Prototypes', 'Notes']);
   });
 });
 
@@ -70,29 +70,18 @@ describe('the drop box', () => {
   });
 });
 
-describe('filters stay reachable', () => {
-  it('opens the popover from the keyboard focusable Filter pill and closes it with Escape', async () => {
+describe('the View menu stays reachable', () => {
+  it('opens from the keyboard and closes with Escape, returning focus to the button', async () => {
     seed([frame({ id: 'a', name: 'Annual toggle' })]);
     const box = await view();
-    const pill = Array.from(box.querySelectorAll<HTMLButtonElement>('.lib-bar button')).find((b) => b.textContent?.startsWith('Filter'))!;
-    expect(pill.getAttribute('aria-expanded')).toBe('false');
-    await click(pill);
-    expect(pill.getAttribute('aria-expanded')).toBe('true');
-    const { key } = await import('./helpers/dom');
-    await key(box.querySelector('#filter-panel')!, 'Escape');
-    expect(box.querySelector('#filter-panel')).toBeNull();
-  });
-
-  it('closes when focus moves on to another control, and stays open while it moves between options', async () => {
-    seed([frame({ id: 'a', name: 'Annual toggle' })]);
-    const box = await view();
-    const pill = Array.from(box.querySelectorAll<HTMLButtonElement>('.lib-bar button')).find((b) => b.textContent?.startsWith('Filter'))!;
-    await click(pill);
-    const options = box.querySelectorAll<HTMLButtonElement>('#filter-panel button');
-    const out = (relatedTarget: Element) => fire(options[0], new FocusEvent('focusout', { bubbles: true, relatedTarget }));
-    await out(options[1]);
-    expect(box.querySelector('#filter-panel')).toBeTruthy();
-    await out(box.querySelector('select[aria-label="Sort"]')!);
-    expect(box.querySelector('#filter-panel')).toBeNull();
+    const trigger = box.querySelector<HTMLButtonElement>('.lib-bar button[aria-haspopup="menu"]')!;
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.focus();
+    await key(trigger, 'ArrowDown');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitemradio');
+    await key(box.querySelector('[role="menu"]')!, 'Escape');
+    expect(box.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });

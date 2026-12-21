@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import { html, Icon, useStore } from './shared';
 import { askRename } from './rename';
+import { MoreMenu, type MenuItem } from './menu';
 
 /** What a dragged row or card carries: the ids of the prototypes. */
 export const DRAG_TYPE = 'application/x-canon-prototypes';
@@ -103,12 +104,12 @@ export function useDismiss(open: boolean, close: () => void, wrap: { current: HT
   }, [open]);
 }
 
-/** Keyboard model for a role="menu" list inside wrap: focus the first item on open, Up and Down wrap, Home and End jump. */
+/** Keyboard model for a role="menu" list inside wrap: focus the first enabled item on open, Up and Down wrap, Home and End jump. */
 export function useMenuKeys(open: boolean, wrap: { current: HTMLElement | null }) {
   useEffect(() => {
     const node = wrap.current;
     if (!open || !node) return;
-    const items = () => Array.from(node.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const items = () => Array.from(node.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')).filter((el) => !(el as HTMLButtonElement).disabled);
     items()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       const list = items();
@@ -128,30 +129,11 @@ export function useMenuKeys(open: boolean, wrap: { current: HTMLElement | null }
   }, [open]);
 }
 
-/** A small icon button on a row or card whose menu holds "Move to project". */
+/** A small icon button on a row or card whose menu holds Rename and "Move to project". */
 export function RowMenu({ ids, name, className = '' }: { ids: string[]; name: string; className?: string }) {
-  const [stage, setStage] = useState<'closed' | 'menu' | 'move'>('closed');
-  const [at, setAt] = useState<Record<string, string>>({});
-  const wrap = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useDismiss(stage !== 'closed', () => setStage('closed'), wrap, button);
-  useMenuKeys(stage === 'menu', wrap);
-  const toggle = (e: Event) => {
-    e.stopPropagation();
-    if (stage !== 'closed') return setStage('closed');
-    const r = button.current!.getBoundingClientRect();
-    // Fixed, so a list's own scrolling never clips it; above the button when there is no room below.
-    setAt(r.bottom + 330 > innerHeight && r.top > 330
-      ? { position: 'fixed', left: 'auto', top: 'auto', right: `${innerWidth - r.right}px`, bottom: `${innerHeight - r.top + 6}px` }
-      : { position: 'fixed', left: 'auto', bottom: 'auto', right: `${innerWidth - r.right}px`, top: `${r.bottom + 6}px` });
-    setStage('menu');
-  };
-  return html`<div class=${`rowmenu ${className}${stage !== 'closed' ? ' open' : ''}`} ref=${wrap} onClick=${(e: Event) => e.stopPropagation()}>
-    <button type="button" ref=${button} class="more" aria-haspopup="menu" aria-expanded=${stage !== 'closed'} aria-label=${`More actions for ${name}`} title="More actions" onClick=${toggle}><${Icon} name="more" size=${16} /></button>
-    ${stage === 'menu' && html`<div class="menu rowmenu-pop" role="menu" style=${at}>
-      ${ids.length === 1 && html`<button type="button" role="menuitem" onClick=${() => { setStage('closed'); askRename(ids[0]); }}><${Icon} name="edit" />Rename</button>`}
-      <button type="button" role="menuitem" onClick=${() => setStage('move')}><${Icon} name="move" />Move to project</button>
-    </div>`}
-    ${stage === 'move' && html`<div class="bar-pop move-pop" role="dialog" aria-label=${`Move ${name} to a project`} style=${at}><${MoveMenu} ids=${ids} onDone=${() => setStage('closed')} /></div>`}
-  </div>`;
+  const items: MenuItem[] = [
+    ...(ids.length === 1 ? [{ label: 'Rename', icon: 'edit', onSelect: () => askRename(ids[0]) }] : []),
+    { kind: 'panel', label: 'Move to project', icon: 'move', panelLabel: `Move ${name} to a project`, panel: (done: () => void) => html`<${MoveMenu} ids=${ids} onDone=${done} />` },
+  ];
+  return html`<${MoreMenu} label=${`More actions for ${name}`} className=${className} items=${items} />`;
 }
