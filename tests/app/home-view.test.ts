@@ -15,7 +15,7 @@ const props = (over: Partial<HomeBodyProps> = {}): HomeBodyProps => {
   const { frames, projects } = fifty();
   const cards = scopeCards(cardsOf(frames), { kind: 'home' });
   return {
-    scope: { kind: 'home' }, cards, projects, view: 'list', onView: () => {}, chosenTags: [], onTags: () => {}, tagList: tagCounts(cards),
+    scope: { kind: 'home' }, cards, projects, view: 'list', chosenTags: [], onTags: () => {}, tagList: tagCounts(cards),
     onOpen: () => {}, onWay: () => {}, arriving: null, landed: null, ...over,
   };
 };
@@ -183,6 +183,18 @@ describe('first run', () => {
     expect(box.querySelector('.setup')).toBeNull();
     expect(box.querySelector('.bar')).toBeNull();
     expect(box.querySelector('.hint-bar')).toBeNull();
+  });
+
+  it('puts the paste and drop hint in the Add menu and on the first run', async () => {
+    const first = await mount(FirstRun, { onLink: () => {}, onSample: () => {} });
+    expect(first.querySelector('.add-hint')!.textContent).toMatch(/^Or paste a link with (⌘|Ctrl )V, or drop a zip anywhere\.$/);
+    clear();
+    const box = await mount(HomeBody, props({ view: 'list' }));
+    await click(box.querySelector<HTMLButtonElement>('button.add')!);
+    const menu = box.querySelector('[role="menu"]')!;
+    const hint = box.querySelector('.add-hint')!;
+    expect(hint.textContent).toMatch(/paste a link with (⌘|Ctrl )V, or drop a zip anywhere/);
+    expect(menu.contains(hint)).toBe(false);
   });
 
   it('opens the link dialog from the secondary button and the sample from the primary one', async () => {

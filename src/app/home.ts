@@ -7,9 +7,8 @@ import { dropTarget, linksFromText, zipNames } from './lib/drop';
 import { moveSelection } from './lib/keys';
 import { stackKey } from './lib/versions';
 import { tryDestination } from './lib/tryout';
-import { isMac } from './palette';
 import { record } from './lib/tester';
-import { AddMenu, BoardLinks, ProtoRow, ShelfCard } from './parts';
+import { AddMenu, BoardLinks, PasteHint, ProtoRow, ShelfCard } from './parts';
 import { TagBar } from './tagbar';
 import { FolderHome } from './folders';
 import { useHomeProbe } from './live';
@@ -17,22 +16,9 @@ import { addGroups, html, Icon, openWhatIsAdded, runWay, useStore, type Way } fr
 import { openPrototype } from './prototype';
 import type { Project } from './db';
 
-/** The layouts HomeBody can draw. The switch offers Folders and List; the shelf is kept for the drop animation's tests and code paths. */
+/** The layouts HomeBody can draw. Home is always folders; the list draws the archive and tags, and the shelf stays for the drop animation's tests. */
 export type HomeView = 'folders' | 'list' | 'shelf';
 export interface Arriving { stack: string; zip: string | null }
-
-const VIEW_KEY = 'canon-home-view';
-export function useHomeView(): [HomeView, (v: HomeView) => void] {
-  const [view, set] = useState<HomeView>(() => {
-    // Folders is the default. A person who chose the list keeps it; the shelf is gone from the switch, so a saved shelf opens as folders.
-    try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'folders'; } catch { return 'folders'; }
-  });
-  return [view, (v) => {
-    set(v);
-    record('home_layout', { layout: v });
-    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: the choice lasts this visit */ }
-  }];
-}
 
 /* ── First run: the sample first, and one way to add your own ─────────── */
 export function FirstRun({ onLink, onSample }: { onLink: () => void; onSample: () => void }) {
@@ -45,6 +31,7 @@ export function FirstRun({ onLink, onSample }: { onLink: () => void; onSample: (
           <button type="button" class="btn primary" onClick=${onSample}>Try the sample project</button>
           <button type="button" class="btn" onClick=${onLink}>Add a link or drop a zip</button>
         </div>
+        <${PasteHint} />
       </div>
     </div>
   </div>`;
@@ -79,7 +66,6 @@ export interface HomeBodyProps {
   cards: Card[];
   projects: Project[];
   view: HomeView;
-  onView: (v: HomeView) => void;
   chosenTags: string[];
   onTags: (t: string[]) => void;
   tagList: { tag: string; count: number }[];
@@ -108,7 +94,7 @@ export function HomeBody(p: HomeBodyProps) {
   useEffect(() => setSel(null), [p.landed]);
   const filtering = p.chosenTags.length > 0;
   const groups = groupByProject(p.cards, p.projects, { includeEmpty: p.scope.kind === 'home' && !filtering });
-  // Folders belong to Home. Starred, Archive and a tag show the list or the shelf, the list when folders were chosen.
+  // Folders belong to Home. Starred, Archive and a tag show the list.
   const folders = p.scope.kind === 'home';
   const view: HomeView = p.view === 'folders' && !folders ? 'list' : p.view;
   const projectCount = groups.filter((g) => g.cards.length).length;
@@ -132,14 +118,10 @@ export function HomeBody(p: HomeBodyProps) {
   return html`<main class="main" aria-label=${title}>
     <header class="bar">
       <h1>${title}<small>${plural(p.cards.length, 'prototype')} in ${plural(projectCount, 'project')}</small></h1>
-      ${folders && html`<div class="seg" role="group" aria-label="View">
-        <button type="button" aria-pressed=${view === 'folders'} onClick=${() => p.onView('folders')}>Folders</button>
-        <button type="button" aria-pressed=${view === 'list'} onClick=${() => p.onView('list')}>List</button>
-      </div>`}
       <${AddMenu} primary onWay=${(w: Way) => p.onWay(w, null)} />
     </header>
     ${(p.tagList.length > 0 || filtering) && html`<${TagBar} tags=${p.tagList} chosen=${p.chosenTags} onChange=${p.onTags} />`}
-    <div class=${`body${view === 'folders' ? ' dotted' : ''}`} onKeyDown=${onKeys}>
+    <div class="body" onKeyDown=${onKeys}>
       ${view === 'folders' && !(filtering && p.cards.length === 0)
         ? html`<${FolderHome} groups=${groups} cards=${p.cards} projects=${p.projects} onOpen=${p.onOpen} arriving=${p.arriving?.stack ?? null} />`
         : null}
@@ -165,14 +147,12 @@ export function HomeBody(p: HomeBodyProps) {
             </section>`;
       })}
     </div>
-    <div class="hint-bar">Paste a link with <kbd>${isMac ? '⌘' : 'Ctrl '}V</kbd> or drop a zip anywhere to add it</div>
   </main>`;
 }
 
 /* ── The container: reads the store, handles drops and pastes ──────────── */
 export function Home({ scope, askUrl, onOpen, tags = [], onTags }: { scope: Scope; askUrl: () => Promise<string | null>; onOpen: (c: Card) => void; tags?: string[]; onTags: (t: string[]) => void }) {
   const s = useStore();
-  const [view, setView] = useHomeView();
   const [arriving, setArriving] = useState<Arriving | null>(null);
   const [landed, setLanded] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ project: string | null } | null>(null);
@@ -255,7 +235,7 @@ export function Home({ scope, askUrl, onOpen, tags = [], onTags }: { scope: Scop
   const dropName = drag?.project ? s.projects.find((p) => p.id === drag.project)?.name : null;
   const body = first
     ? html`<main class="main" aria-label="Home"><${FirstRun} onLink=${() => way('url', null)} onSample=${openSample} /></main>`
-    : html`<${HomeBody} scope=${scope} cards=${cards} projects=${s.projects} view=${view} onView=${setView} chosenTags=${tags} onTags=${onTags}
+    : html`<${HomeBody} scope=${scope} cards=${cards} projects=${s.projects} view="folders" chosenTags=${tags} onTags=${onTags}
         tagList=${tagList} onOpen=${onOpen} onWay=${way} arriving=${arriving} landed=${landed} />`;
   return html`<div class="home-drop" onDragOver=${(e: DragEvent) => { if (!accepts(e)) return; e.preventDefault(); setDrag({ project: hitOf(e) }); }}
       onDragLeave=${(e: DragEvent) => { if (!e.relatedTarget) setDrag(null); }} onDrop=${onDrop}>

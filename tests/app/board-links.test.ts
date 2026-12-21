@@ -25,8 +25,6 @@ const spot = (id: string, boardId: string, frameId: string, x = 0, y = 0) => ({ 
 beforeEach(async () => {
   resetLive();
   localStorage.clear();
-  // These cases are about the list; Home opens as folders unless a person chose otherwise.
-  localStorage.setItem('canon-home-view', 'list');
   db.lists = {
     projects: [project('one', 'Alpha', 3), project('many', 'Beta', 2), project('none', 'Gamma', 1)],
     boards: [board('a1', 'one', 'Flows'), board('m1', 'many', 'Round one', 5), board('m2', 'many', 'Round two', 4)],
@@ -48,42 +46,13 @@ afterEach(clear);
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const go = async (hash: string) => { await act(() => { location.hash = hash; }); await settle(); };
 const back = async () => { await act(() => { history.back(); }); await vi.waitFor(() => expect(location.hash).not.toBe('')); await settle(); };
-const group = (box: HTMLElement, name: string) => box.querySelector<HTMLElement>(`[data-project][aria-label="${name}"]`)!;
 
 describe('Open board on Home', () => {
-  it('is a quiet link on a project with one board, nothing on a project with none, in the list', async () => {
+  it('is not on a project card: boards are reached from the project', async () => {
     const box = await mount(App, {});
     await settle();
-    const link = group(box, 'Alpha').querySelector<HTMLAnchorElement>('a.quiet-link')!;
-    expect(link.textContent).toContain('Open board');
-    expect(link.getAttribute('href')).toBe('#/b/a1');
-    expect(link.classList.contains('btn')).toBe(false);
-    expect(group(box, 'Gamma').querySelector('.quiet-link')).toBeNull();
-  });
-
-  it('is a Boards menu of links for a project with several', async () => {
-    const box = await mount(App, {});
-    await settle();
-    const menu = group(box, 'Beta').querySelector<HTMLButtonElement>('button.quiet-link')!;
-    expect(nameOf(menu)).toBe('Boards of Beta');
-    expect(menu.getAttribute('aria-expanded')).toBe('false');
-    await click(menu);
-    const items = Array.from(box.querySelectorAll<HTMLAnchorElement>('[role="menu"] [role="menuitem"]'));
-    expect(items.map((i) => i.textContent)).toEqual(['Round one', 'Round two']);
-    expect(items[1].getAttribute('href')).toBe('#/b/m2');
-  });
-
-  it('opens the board canvas, and Back returns to Home', async () => {
-    const box = await mount(App, {});
-    await settle();
-    await click(group(box, 'Alpha').querySelector('a.quiet-link')!);
-    expect(location.hash).toBe('#/b/a1');
-    expect(box.querySelector('.canvas')).toBeTruthy();
-    await act(() => { history.back(); });
-    await vi.waitFor(() => expect(location.hash).toMatch(/^(#\/)?$/));
-    await settle();
-    expect(box.querySelector('.canvas')).toBeNull();
-    expect(box.querySelector('[data-project]')).toBeTruthy();
+    expect(box.querySelector('.pcard[data-project="one"]')).toBeTruthy();
+    expect(box.querySelector('.pcard .quiet-link')).toBeNull();
   });
 
   it('leaves the Boards tab in the project view', async () => {

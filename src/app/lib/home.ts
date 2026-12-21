@@ -133,6 +133,9 @@ export function whenLabel(t: number, now = Date.now()): string {
 }
 
 /* ── Home as folders ───────────────────────────────────────────────────── */
+/** The starred prototypes, for Home's Starred row. */
+export const starredCards = (cards: Card[]): Card[] => scopeCards(cards, { kind: 'starred' });
+
 /** How many prototypes the Recent row on Home holds. */
 export const RECENT_MAX = 8;
 

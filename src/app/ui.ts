@@ -8,7 +8,7 @@ import { PrototypeView, openPrototype } from './prototype';
 import { filterPrototypes, sortPrototypes, type LibraryFilter, type LibrarySort } from './lib/library';
 import { Home } from './home';
 import { ActiveFilters, FilterPop } from './libfilter';
-import { AddMenu, LinkTile, ProtoRow, StarButton, Tags, metaOf } from './parts';
+import { AddMenu, LinkTile, PasteHint, ProtoRow, StarButton, Tags, metaOf } from './parts';
 import { MoveMenu, RowMenu, carries, startDrag, useDismiss } from './move';
 import { pagesOf } from './lib/pageview';
 import { currentOf, stackKey } from './lib/versions';
@@ -88,6 +88,7 @@ export function UrlDialog({ onClose }: { onClose: (v: string | null) => void }) 
   return html`<${Modal} id="url-title" title="Add a link" onClose=${() => onClose(null)}>
     <form onSubmit=${submit} style="display:flex;flex-direction:column;gap:12px">
       <p class="soft" style="margin:0">Paste the address of a page that is already online, such as a Lovable or v0 link, or one running on your machine. Canon keeps the link and shows the live page. A site that does not allow being shown inside other pages gets an Open in a new tab button instead.</p>
+      <${PasteHint} />
       <label class="fb-label" for="url-address">Address</label>
       <input class="field" id="url-address" ref=${addressBox} type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" value=${value} aria-invalid=${problem ? 'true' : undefined} aria-describedby=${problem ? 'url-error' : undefined} onInput=${(e: Event) => { setValue((e.target as HTMLInputElement).value); setProblem(null); }} />
       ${problem && html`<p class="field-error" id="url-error" role="alert">${problem}</p>`}

@@ -106,6 +106,7 @@ export function buildAddress(a: Address): string {
  * is marked as opened by the app, so only a link from outside is moved.
  */
 export function canonicalAddress(a: Address, openedByApp: boolean): Address | null {
+  if (a.name === 'starred') return { name: 'home', ...(a.tags ? { tags: a.tags } : {}) };
   if (a.name === 'tag') return { name: 'home', tags: [a.tag] };
   if (a.name === 'board' && a.frame) return { name: 'full', frame: a.frame, board: null, width: null, path: null };
   if (a.name === 'full' && a.board && !openedByApp) return { ...a, board: null };

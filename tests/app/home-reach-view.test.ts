@@ -26,7 +26,7 @@ const props = (view: 'list' | 'shelf'): HomeBodyProps => {
   ];
   const cards = scopeCards(cardsOf(frames), { kind: 'home' });
   return {
-    scope: { kind: 'home' }, cards, projects: [project('p1', 'One')], view, onView: () => {}, chosenTags: [], onTags: () => {}, tagList: tagCounts(cards),
+    scope: { kind: 'home' }, cards, projects: [project('p1', 'One')], view, chosenTags: [], onTags: () => {}, tagList: tagCounts(cards),
     onOpen: () => {}, onWay: () => {}, arriving: null, landed: null,
   };
 };

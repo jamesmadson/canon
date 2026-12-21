@@ -9,6 +9,7 @@ import { type Card, noteLine, whenLabel } from './lib/home';
 import { tintOf } from '../lib/thumbTints';
 import { hostOf, monogramOf } from './lib/linktile';
 import { ReachNote } from './live';
+import { isMac } from './palette';
 import { html, Icon, frameSrc, SANDBOX, showsCover, coverSrc, WayButtons, type Way } from './shared';
 import { RowMenu, startDrag, useDismiss, useMenuKeys } from './move';
 
@@ -159,6 +160,11 @@ export function BoardLinks({ boards, label, name, show, className = '', icon = f
 }
 
 /* ── The Add menu: the four ways in ────────────────────────────────────── */
+/** The line that says paste and drop work from anywhere. */
+export function PasteHint({ className = '' }: { className?: string }) {
+  return html`<p class=${`hint add-hint ${className}`.trim()}>Or paste a link with ${isMac ? '⌘' : 'Ctrl '}V, or drop a zip anywhere.</p>`;
+}
+
 export function AddMenu({ onWay, label = 'Add prototype', primary = false }: { onWay: (w: Way) => void; label?: string; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -175,8 +181,9 @@ export function AddMenu({ onWay, label = 'Add prototype', primary = false }: { o
     ${primary
       ? html`<button type="button" class="add" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="plus" size=${14} />${label}</button>`
       : html`<button type="button" class="ibtn" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)}><${Icon} name="plus" size=${14} /></button>`}
-    ${open && html`<div class="menu" role="menu">
-      <${WayButtons} pick=${pick} />
+    ${open && html`<div class="add-pop">
+      <div class="menu" role="menu"><${WayButtons} pick=${pick} /></div>
+      <${PasteHint} />
     </div>`}
   </div>`;
 }

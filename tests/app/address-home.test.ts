@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAddress, parseAddress, type Address } from '../../src/app/lib/address';
+import { buildAddress, canonicalAddress, parseAddress, type Address } from '../../src/app/lib/address';
 
 describe('the home screen addresses', () => {
   it('round-trips starred, archive and a tag, including one with spaces or slashes', () => {
@@ -14,5 +14,10 @@ describe('the home screen addresses', () => {
     expect(parseAddress('#/starred/x')).toEqual({ name: 'home' });
     expect(parseAddress('#/t')).toEqual({ name: 'home' });
     expect(parseAddress('#/t/a/b')).toEqual({ name: 'home' });
+  });
+
+  it('rewrites #/starred to Home and keeps its tags', () => {
+    expect(canonicalAddress({ name: 'starred' }, false)).toEqual({ name: 'home' });
+    expect(canonicalAddress({ name: 'starred', tags: ['pricing'] }, false)).toEqual({ name: 'home', tags: ['pricing'] });
   });
 });
