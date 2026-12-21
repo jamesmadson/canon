@@ -24,7 +24,7 @@ const seed = (withTags: boolean) => {
     ],
   };
 };
-const page = async () => { await store.load(); return mount(ProjectView, { id: 'p1', tab: 'prototypes' as const, askUrl: async () => null }); };
+const page = async () => { await store.load(); return mount(ProjectView, { address: { name: 'project', project: 'p1', tab: 'prototypes' as const }, askUrl: async () => null }); };
 const names = (box: HTMLElement) => Array.from(box.querySelectorAll('[data-card] .meta b')).map((n) => n.textContent);
 const trigger = (box: HTMLElement) => box.querySelector<HTMLButtonElement>('.lib-bar button[aria-haspopup="menu"]')!;
 const item = (box: HTMLElement, label: string) => Array.from(box.querySelectorAll<HTMLElement>('[role^="menuitem"]')).find((i) => i.textContent === label)!;

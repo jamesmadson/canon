@@ -40,7 +40,7 @@ afterEach(clear);
 const names = (box: HTMLElement) => Array.from(box.querySelectorAll('[data-card] .meta b')).map((n) => n.textContent);
 const view = { sort: 'updated' as const, archived: false, tags: [] as string[] };
 const lib = () => mount(Library, { projectId: 'p1', askUrl: async () => null, query: '', view });
-const page = async () => mount(ProjectView, { id: 'p1', tab: 'prototypes' as const, askUrl: async () => null });
+const page = async () => mount(ProjectView, { address: { name: 'project', project: 'p1', tab: 'prototypes' as const }, askUrl: async () => null });
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 const items = (box: ParentNode) => Array.from(box.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
 

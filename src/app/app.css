@@ -714,6 +714,8 @@ input, textarea { caret-color: var(--accent); }
 .library { display: flex; flex-direction: column; gap: 16px; }
 .lib-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lib-bar .spacer { flex: 1; }
+/* The same bar above the board view, which fills the rest of the page. */
+.board-bar { padding: 0 24px 12px; }
 .chip-toggle {
   height: var(--h-ctl); padding: 0 16px; border-radius: 999px; border: 0; background: var(--panel); color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0;
 }

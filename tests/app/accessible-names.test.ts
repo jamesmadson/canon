@@ -79,9 +79,7 @@ describe('the notes panel and a note in a list', () => {
 
 describe('the board screen', () => {
   const canvas = readFileSync('src/app/canvas.ts', 'utf8');
-  it('names the find field, the notes button, the prototype name and the library search', () => {
-    expect(canvas).toMatch(/<input aria-label="Find on board"/);
-    expect(canvas).toMatch(/title="Notes" aria-label=\$\{`Notes, \$\{openCount\} open`\}/);
+  it('names the prototype name and the library search', () => {
     expect(canvas).toMatch(/class="insp-name" aria-label="Prototype name"/);
     expect(canvas).toMatch(/aria-label="Search prototypes"/);
   });

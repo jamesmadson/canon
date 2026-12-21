@@ -55,10 +55,22 @@ describe('Open board on Home', () => {
     expect(box.querySelector('.pcard .quiet-link')).toBeNull();
   });
 
-  it('leaves the Boards tab in the project view', async () => {
+  it('has no Boards tab in the project view: the board is a view of the project', async () => {
     const box = await mount(App, {});
     await go('#/p/one');
-    expect(Array.from(box.querySelectorAll('.tabs a')).map((a) => a.textContent)).toContain('Boards 1');
+    expect(Array.from(box.querySelectorAll('.tabs a')).map((a) => a.textContent)).toEqual(['Prototypes 1', 'Notes 0']);
+  });
+
+  it('opens a board link from Home in the project board view', async () => {
+    const box = await mount(App, {});
+    await go('#/p/many');
+    const trigger = box.querySelector<HTMLButtonElement>('.lib-bar button[aria-haspopup="menu"]')!;
+    await click(trigger);
+    const radios = Array.from(box.querySelectorAll<HTMLElement>('[role="menuitemradio"]')).map((i) => i.textContent);
+    expect(radios).toEqual(['Grid', 'Round one', 'Round two', 'Updated', 'Name']);
+    await go('#/b/m2');
+    expect(location.hash).toBe('#/p/many/board?board=m2');
+    expect(box.querySelector('.canvas')).toBeTruthy();
   });
 });
 
@@ -73,7 +85,7 @@ describe('Show on board in the prototype view', () => {
     const box = await open('fa');
     const link = box.querySelector<HTMLAnchorElement>('.topbar a.quiet-link')!;
     expect(link.textContent).toContain('Show on board');
-    expect(parseAddress(link.getAttribute('href')!)).toEqual({ name: 'board', board: 'a1', frame: null, show: 'fa' });
+    expect(parseAddress(link.getAttribute('href')!)).toEqual({ name: 'project', project: 'one', tab: 'prototypes', view: 'board', board: 'a1', show: 'fa' });
     const order = Array.from(box.querySelectorAll('.topbar .quiet-link, .topbar [aria-label="Open in new tab"]'));
     expect(order[0]).toBe(link);
   });
@@ -92,7 +104,7 @@ describe('Show on board in the prototype view', () => {
     const box = await open('fc');
     await click(box.querySelector('.topbar a.quiet-link')!);
     await settle();
-    expect(location.hash).toBe('#/b/m1?show=fc');
+    expect(location.hash).toBe('#/p/many/board?board=m1&show=fc');
     const selected = box.querySelectorAll('.canvas .frame.selected');
     expect(selected).toHaveLength(1);
     expect((selected[0] as HTMLElement).dataset.frame).toBe('fc');
@@ -103,16 +115,17 @@ describe('Show on board in the prototype view', () => {
     expect(box.querySelector('.focus')).toBeTruthy();
   });
 
-  it('is left out once the prototype is open from its board', async () => {
+  it('is there when an old board full-screen link opens the prototype view', async () => {
     const box = await mount(App, {});
     await act(() => { openHash('#/b/a1/f/fa/full'); });
     await settle();
-    expect(box.querySelector('.topbar .quiet-link')).toBeNull();
+    expect(location.hash).toBe('#/f/fa/full');
+    expect(box.querySelector('.topbar a.quiet-link')).toBeTruthy();
   });
 });
 
-describe('the board address', () => {
-  it('round-trips show, and a plain board link has none', () => {
+describe('the old board address', () => {
+  it('still reads show, and a plain board link has none', () => {
     expect(buildAddress({ name: 'board', board: 'b', frame: null, show: 'f 1' })).toBe('#/b/b?show=f%201');
     expect(parseAddress('#/b/b?show=f%201')).toEqual({ name: 'board', board: 'b', frame: null, show: 'f 1' });
     expect(parseAddress('#/b/b')).toEqual({ name: 'board', board: 'b', frame: null });

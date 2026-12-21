@@ -192,7 +192,7 @@ describe('the filter in the address', () => {
   });
 
   it('sends an older tag link to the same filter', () => {
-    expect(canonicalAddress({ name: 'tag', tag: 'pricing' }, false)).toEqual({ name: 'home', tags: ['pricing'] });
+    expect(canonicalAddress({ name: 'tag', tag: 'pricing' }, () => null)).toEqual({ name: 'home', tags: ['pricing'] });
   });
 });
 

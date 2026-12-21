@@ -249,7 +249,7 @@ describe('N on the board', () => {
     db.lists.placements = [{ id: 'pl1', boardId: 'b1', frameId: 'v1', x: 0, y: 0 }];
     db.lists.notes = [note('n1', { boardId: 'b1' }), note('n2', { boardId: 'b1', resolved: true, py: 60 }), note('n3', { boardId: 'b1', py: 90 })];
     await store.load();
-    const box = await mount(BoardView as any, { id: 'b1', frameId: null, full: null, askUrl: async () => null });
+    const box = await mount(BoardView as any, { id: 'b1', show: null, note: null, query: '', sort: 'updated', askUrl: async () => null });
     const said = () => box.querySelector('.thread .msg-main p')?.textContent;
     await key(window, 'n');
     expect(said()).toBe('Said n1');

@@ -1,7 +1,7 @@
 import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as store from './store';
-import type { Frame, Note } from './db';
+import type { Note } from './db';
 import { groupsFromDrop } from './intake';
 import { BoardView } from './canvas';
 import { PrototypeView, openPrototype } from './prototype';
@@ -27,7 +27,7 @@ import { type Card, type Scope, cardOf, cardsOf, countPrototypes, scopeCards, ta
 import { Avatar } from './comments';
 import { ReachNote, useHomeProbe } from './live';
 import { record } from './lib/tester';
-import { html, Icon, useStore, go, ago, pageCount, frameSrc, SANDBOX, addGroups, openWhatIsAdded, runWay, showsCover, coverSrc, type Way } from './shared';
+import { html, Icon, useStore, ago, pageCount, frameSrc, SANDBOX, addGroups, openWhatIsAdded, runWay, showsCover, coverSrc, type Way } from './shared';
 import { Modal } from './feedback';
 import { MoreMenu } from './menu';
 
@@ -36,22 +36,22 @@ export { BASE } from './shared';
 type Route = Address;
 const parseRoute = (): Route => currentAddress();
 
-function useRoute() {
+function useRoute(ready: boolean) {
   const [route, setRoute] = useState(parseRoute);
   useEffect(() => {
     const on = () => setRoute(parseRoute());
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
+  // An old board link read before the library loaded can only be moved once the boards are known.
+  useEffect(() => { if (ready) setRoute(parseRoute()); }, [ready]);
   return route;
 }
 
-const boardOf = (route: Route): string | null => (route.name === 'board' || route.name === 'full' ? route.board : null);
 const projectOf = (route: Route): string | null => {
   const s = store.getState();
   if (route.name === 'project') return route.project;
-  const board = boardOf(route);
-  if (board) return s.boards.find((b) => b.id === board)?.projectId ?? null;
+  if (route.name === 'board') return s.boards.find((b) => b.id === route.board)?.projectId ?? null;
   if (route.name === 'bundle' || route.name === 'full') return s.frames.find((f) => f.id === route.frame)?.projectId ?? null;
   return null;
 };
@@ -132,23 +132,6 @@ export function PairDialog({ pair, onClose }: { pair: PairLink; onClose: () => v
   <//>`;
 }
 
-/* ── A board drawn as its prototypes' outlines ─────────────────────────── */
-function BoardThumb({ rects }: { rects: { x: number; y: number; w: number; h: number; multi?: boolean }[] }) {
-  if (!rects.length) return html`<div class="thumb"></div>`;
-  const minX = Math.min(...rects.map((f) => f.x));
-  const minY = Math.min(...rects.map((f) => f.y));
-  const maxX = Math.max(...rects.map((f) => f.x + f.w));
-  const maxY = Math.max(...rects.map((f) => f.y + f.h));
-  const pad = Math.max(maxX - minX, maxY - minY) * 0.08;
-  return html`<div class="thumb"><svg viewBox=${`${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-    ${rects.map((f) => html`<g>
-      ${f.multi && html`<rect class="sheet" x=${f.x + f.w * 0.06} y=${f.y - f.h * 0.05} width=${f.w * 0.88} height=${f.h} rx=${Math.min(f.w, f.h) * 0.03} />`}
-      <rect class="page" x=${f.x} y=${f.y} width=${f.w} height=${f.h} rx=${Math.min(f.w, f.h) * 0.03} />
-    </g>`)}
-  </svg></div>`;
-}
-const boardRects = (boardId: string) => store.framesOf(boardId).map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h, multi: pageCount(f) > 1 }));
-
 /** The project page's "more" menu. It holds one item that pins the project to the top of the sidebar, or unpins it. */
 export const pinLabel = (pinned: boolean) => (pinned ? 'Unpin' : 'Pin to top');
 export function ProjectMenu({ id, name, pinned }: { id: string; name: string; pinned: boolean }) {
@@ -156,18 +139,26 @@ export function ProjectMenu({ id, name, pinned }: { id: string; name: string; pi
 }
 
 /* ── Project ───────────────────────────────────────────────────────────── */
-export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes' | 'boards' | 'comments'; askUrl: () => Promise<string | null> }) {
+export function ProjectView({ address, askUrl }: { address: Extract<Address, { name: 'project' }>; askUrl: () => Promise<string | null> }) {
+  const id = address.project;
+  const tab = address.tab;
   const s = useStore();
   const project = s.projects.find((p) => p.id === id);
   const [drop, setDrop] = useState(false);
   const nameBox = useRef<HTMLInputElement>(null);
   const escaped = useRef(false);
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<ViewState>({ sort: 'updated', archived: false, tags: [] });
+  const [look, setLook] = useState<ViewState>({ sort: 'updated', archived: false, tags: [] });
   // A project that was just made asks for its name: the cursor goes in, with the default selected.
   useEffect(() => {
     if (project && takeProjectNameAsk(project.id)) { nameBox.current?.focus(); nameBox.current?.select(); }
   }, [project?.id]);
+  const boards = store.boardsOf(id);
+  const mode = tab === 'prototypes' && address.view === 'board' ? 'board' : 'grid';
+  // The board the address names, else the project's most recently updated one.
+  const board = mode === 'board' ? boards.find((b) => b.id === address.board) ?? boards[0] ?? null : null;
+  // A board link for a project with no boards makes its one board, once.
+  useEffect(() => { if (s.ready && project && mode === 'board' && !boards.length) void store.ensureBoard(id); }, [s.ready, !!project, mode, boards.length, id]);
   if (!s.ready) return html`<div class="main"></div>`;
   if (!project) return html`<div class="main"><div class="empty">That project is not in this browser. <a href="#/">All projects</a></div></div>`;
   const onDrop = async (e: DragEvent) => {
@@ -177,8 +168,17 @@ export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes'
     const { groups } = await groupsFromDrop(e.dataTransfer);
     await addGroups(id, groups);
   };
-  const newBoard = async () => go(`/b/${(await store.createBoard(id)).id}`);
-  const tagList = tagCounts(scopeCards(cardsOf(store.libraryItems(id).map((i) => i.frame)), { kind: view.archived ? 'archive' : 'home' }));
+  const onView = async (next: 'grid' | 'board', boardId?: string) => {
+    if (next === 'grid') return replaceAddress({ name: 'project', project: id, tab: 'prototypes' });
+    const target = boardId ?? (await store.ensureBoard(id)).id;
+    replaceAddress({ name: 'project', project: id, tab: 'prototypes', view: 'board', board: target });
+  };
+  const tagList = tagCounts(scopeCards(cardsOf(store.libraryItems(id).map((i) => i.frame)), { kind: look.archived ? 'archive' : 'home' }));
+  const bar = html`<${Fragment}>
+    <label class="search small"><${Icon} name="search" /><span class="sr">Search prototypes</span><input placeholder="Search prototypes" value=${query} onInput=${(e: Event) => setQuery((e.target as HTMLInputElement).value)} /></label>
+    <${ViewMenu} state=${look} onChange=${setLook} tags=${tagList} view=${mode} boards=${boards} board=${board?.id ?? null} tidy=${board?.arrangement === 'tidy'} onView=${onView}
+      onTidy=${(on: boolean) => { if (board) void store.setArrangement(board.id, on ? 'tidy' : 'free'); }} />
+  <//>`;
   return html`<div class="main" onDragOver=${(e: DragEvent) => { if (carries(e)) return; e.preventDefault(); setDrop(true); }} onDragLeave=${(e: DragEvent) => !e.relatedTarget && setDrop(false)} onDrop=${onDrop}>
     <div class="topbar">
       <div class="crumb"><a href="#/">Projects</a><span class="faint">/</span>
@@ -198,28 +198,21 @@ export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes'
       </div>
       <div class="tabs">
         <a href=${`#/p/${id}`} aria-current=${tab === 'prototypes' ? 'page' : undefined}>Prototypes <span>${countPrototypes(store.getState().frames, { projectId: id })}</span></a>
-        <a href=${`#/p/${id}/boards`} aria-current=${tab === 'boards' ? 'page' : undefined}>Boards <span>${store.boardsOf(id).length}</span></a>
         <a href=${`#/p/${id}/comments`} aria-current=${tab === 'comments' ? 'page' : undefined}>Notes <span>${store.notesInProject(id).filter((n) => !n.resolved).length}</span></a>
       </div>
       <span class="spacer"></span>
       <${ProjectMenu} id=${id} name=${project.name} pinned=${!!project.pinned} />
       ${tab === 'prototypes' && html`<${AddMenu} primary label="Add" onWay=${(w: Way) => openWhatIsAdded(() => runWay(w, id, undefined, askUrl), openPrototype)} />`}
-      ${tab === 'boards' && html`<button class="btn primary" onClick=${newBoard}><${Icon} name="plus" />New board</button>`}
     </div>
-    ${tab === 'prototypes' && html`<div class="page library">
-      <div class="lib-bar">
-        <label class="search small"><${Icon} name="search" /><span class="sr">Search prototypes</span><input placeholder="Search prototypes" value=${query} onInput=${(e: Event) => setQuery((e.target as HTMLInputElement).value)} /></label>
-        <${ViewMenu} state=${view} onChange=${setView} tags=${tagList} />
-      </div>
-      <${Library} projectId=${id} askUrl=${askUrl} query=${query} view=${view} onClear=${() => { setQuery(''); setView({ ...view, archived: false, tags: [] }); }} />
-    </div>`}
-    ${tab === 'boards' && html`<div class="page"><p class="hint boards-note">Boards lay prototypes side by side. Agents file new prototypes onto a\u00a0board.</p><div class="grid">
-      ${store.boardsOf(id).map((b) => html`<a class="card" href=${`#/b/${b.id}`}>
-        <${BoardThumb} rects=${boardRects(b.id)} />
-        <div class="meta"><b>${b.name}</b><small>${countPrototypes(store.framesOf(b.id), { archived: 'any' })} prototypes · edited ${ago(b.updatedAt)}</small></div>
-      </a>`)}
-      <button class="card new" onClick=${newBoard}><span><${Icon} name="plus" /> New board</span></button>
-    </div></div>`}
+    ${tab === 'prototypes' && (mode === 'board'
+      ? html`<${Fragment}>
+        <div class="lib-bar board-bar">${bar}</div>
+        ${board && html`<${BoardView} key=${board.id} id=${board.id} show=${address.show ?? null} note=${address.note ?? null} query=${query} sort=${look.sort} askUrl=${askUrl} />`}
+      <//>`
+      : html`<div class="page library">
+        <div class="lib-bar">${bar}</div>
+        <${Library} projectId=${id} askUrl=${askUrl} query=${query} view=${look} onClear=${() => { setQuery(''); setLook({ ...look, archived: false, tags: [] }); }} />
+      </div>`)}
     ${tab === 'comments' && html`<${ProjectComments} projectId=${id} />`}
     ${drop && html`<div class="dropzone" style="position:absolute">Drop to add to ${project.name}</div>`}
   </div>`;
@@ -268,12 +261,10 @@ export function Library({ projectId, query, view, onClear }: { projectId: string
   const open = (fid: string) => openPrototype(all.find((i) => i.id === fid)!.frame);
   // A card that is part of the selection carries the whole selection; any other carries itself.
   const dragIds = (fid: string) => (chosen.includes(fid) ? chosen : [fid]);
-  const addTo = async (boardId: string | 'new') => {
-    const bid = boardId === 'new' ? (await store.createBoard(projectId, 'New board')).id : boardId;
+  const addTo = async (bid: string) => {
     for (const fid of chosen) await store.placeOnBoard(bid, fid);
     store.toast(`Added ${chosen.length} to ${store.getState().boards.find((b) => b.id === bid)?.name}.`);
     setPicked(new Set());
-    if (boardId === 'new') go(`/b/${bid}`);
   };
   const remove = async () => {
     if (!confirm(`Delete ${chosen.length} prototype${chosen.length > 1 ? 's' : ''} from the project, every board, and their notes?`)) return;
@@ -285,7 +276,6 @@ export function Library({ projectId, query, view, onClear }: { projectId: string
       <b>${chosen.length} selected</b>
       <span class="faint">Add to</span>
       ${boards.map((b) => html`<button type="button" class="btn" key=${b.id} onClick=${() => addTo(b.id)}>${b.name}</button>`)}
-      <button type="button" class="btn" onClick=${() => addTo('new')}><${Icon} name="plus" />New board</button>
       <${MoveSelected} ids=${chosen} onDone=${() => setPicked(new Set())} />
       <span class="spacer"></span>
       <button type="button" class="btn ghost danger" onClick=${remove}><${Icon} name="trash" />Delete</button>
@@ -332,13 +322,13 @@ export function Library({ projectId, query, view, onClear }: { projectId: string
  * An old link to a prototype's page map. The map is now the Map side of the
  * prototype view, so this opens it there and moves the address on in place.
  */
-function OpenMap({ frame, from, page }: { frame: string; from: string | null; page: string | null }) {
+function OpenMap({ frame, page }: { frame: string; page: string | null }) {
   const f = useStore().frames.find((x) => x.id === frame);
   useEffect(() => {
     if (!f) return;
     chooseView(f, 'map');
     if (page) setStartPage(f.id, page);
-    replaceAddress({ name: 'full', frame, board: from, width: null, path: null });
+    replaceAddress({ name: 'full', frame, board: null, width: null, path: null });
   }, [f?.id]);
   return html`<div class="main"></div>`;
 }
@@ -351,9 +341,9 @@ function ProjectComments({ projectId }: { projectId: string }) {
     .sort((a, b) => b.createdAt - a.createdAt);
   const where = (n: Note) => {
     const f = s.frames.find((x) => x.id === n.frameId);
-    if (f) return { label: f.name, href: pageCount(f) > 1 ? `#/f/${f.id}${n.page ? `?page=${encodeURIComponent(n.page)}` : ''}` : `#/b/${store.boardsHolding(f.id)[0]?.id ?? ''}` };
+    if (f) return { label: f.name, href: pageCount(f) > 1 ? `#/f/${f.id}${n.page ? `?page=${encodeURIComponent(n.page)}` : ''}` : buildAddress({ name: 'full', frame: f.id, board: null, width: null, path: null, note: n.id }) };
     const b = s.boards.find((x) => x.id === n.boardId);
-    return { label: `${b?.name ?? 'Board'} canvas`, href: `#/b/${n.boardId}` };
+    return { label: `${b?.name ?? 'Board'} canvas`, href: buildAddress({ name: 'project', project: projectId, tab: 'prototypes', view: 'board', ...(n.boardId ? { board: n.boardId } : {}), note: n.id }) };
   };
   return html`<div class="page"><div class="record">
     <div class="row" style="margin-bottom:6px">
@@ -397,7 +387,7 @@ function NarrowScreen() {
 
 export function App({ pairAtLoad = null }: { pairAtLoad?: PairLink | null }) {
   const s = useStore();
-  const route = useRoute();
+  const route = useRoute(s.ready);
   const url = useUrlDialog();
   useEffect(() => { record('view', { view: ({ full: 'prototype', bundle: 'prototype' } as Record<string, string>)[route.name] ?? route.name }); }, [route.name]);
   const [pair, setPair] = useState<PairLink | null>(pairAtLoad);
@@ -428,13 +418,13 @@ export function App({ pairAtLoad = null }: { pairAtLoad?: PairLink | null }) {
     ${!s.ready
       ? html`<div class="main"></div>`
       : route.name === 'bundle'
-        ? html`<${OpenMap} key=${route.frame} frame=${route.frame} from=${route.from} page=${route.page} />`
-        : route.name === 'board' || (route.name === 'full' && route.board)
-          ? html`<${BoardView} id=${route.board} frameId=${route.name === 'board' ? route.frame ?? route.show ?? null : route.frame} full=${route.name === 'full' ? route : null} askUrl=${url.ask} />`
+        ? html`<${OpenMap} key=${route.frame} frame=${route.frame} page=${route.page} />`
+        : route.name === 'board'
+          ? html`<div class="main"><div class="empty">That board is not in this browser. <a href="#/">Back home</a></div></div>`
           : route.name === 'full'
             ? html`<${PrototypeView} address=${route} askUrl=${url.ask} />`
             : route.name === 'project'
-              ? html`<${ProjectView} id=${route.project} tab=${route.tab} askUrl=${url.ask} />`
+              ? html`<${ProjectView} address=${route} askUrl=${url.ask} />`
               : html`<${Home} scope=${scope ?? SCOPES.home} askUrl=${url.ask} onOpen=${open} tags=${tags} onTags=${chooseTags} />`}
     ${url.view}
     <${RenameHost} />

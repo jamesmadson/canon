@@ -479,7 +479,7 @@ describe('runOp open and link', () => {
 
   it('link does not navigate', async () => {
     const t = twoProjects();
-    expect(await runOp('link', { board: 'Checkout' }, t.deps)).toEqual({ ok: true, result: { link: `${APP}#/b/b1` } });
+    expect(await runOp('link', { board: 'Checkout' }, t.deps)).toEqual({ ok: true, result: { link: `${APP}#/p/a/board?board=b1` } });
     expect(await runOp('link', { project: 'Zeta' }, t.deps)).toEqual({ ok: true, result: { link: `${APP}#/p/z` } });
     expect(await runOp('link', {}, t.deps)).toEqual({ ok: false, error: 'Say which project, board or prototype.' });
     expect(t.navigated).toEqual([]);
@@ -543,8 +543,8 @@ describe('runOp find and status', () => {
   it('openProjectId follows the route to its project', () => {
     const s = twoProjects().state();
     expect(openProjectId({ name: 'home' }, s)).toBeNull();
-    expect(openProjectId({ name: 'project', project: 'z', tab: 'boards' }, s)).toBe('z');
-    expect(openProjectId({ name: 'project', project: 'gone', tab: 'boards' }, s)).toBeNull();
+    expect(openProjectId({ name: 'project', project: 'z', tab: 'comments' }, s)).toBe('z');
+    expect(openProjectId({ name: 'project', project: 'gone', tab: 'comments' }, s)).toBeNull();
     expect(openProjectId({ name: 'board', board: 'b3', frame: null }, s)).toBe('z');
     expect(openProjectId({ name: 'bundle', frame: 'f0', from: null, page: null }, s)).toBe('a');
     expect(openProjectId({ name: 'full', frame: 'g1', board: null, width: null, path: null }, s)).toBe('z');

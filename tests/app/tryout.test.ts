@@ -33,8 +33,8 @@ describe('the try link', () => {
   });
 
   // Mutation: send a pages target to the board route, or lose the project fallback.
-  it('lands on the board for a screen, the page map for a site, and the project otherwise', () => {
-    expect(tryDestination('p1', 'b1', { target: 'streak' }, 'f1')).toBe('#/b/b1/f/f1');
+  it('lands on the project board view for a screen, the page map for a site, and the project otherwise', () => {
+    expect(tryDestination('p1', 'b1', { target: 'streak' }, 'f1')).toBe('#/p/p1/board?board=b1&show=f1');
     expect(tryDestination('p1', 'b1', { target: 'fernwell-site' }, 'f2')).toBe('#/f/f2');
     expect(tryDestination('p1', 'b1', { target: null }, null)).toBe('#/p/p1');
     expect(tryDestination('p1', 'b1', { target: 'streak' }, null)).toBe('#/p/p1');

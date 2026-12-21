@@ -9,7 +9,7 @@ vi.mock('../../src/app/db', async (orig) => ({
 }));
 
 import * as store from '../../src/app/store';
-import { Library, ProjectView } from '../../src/app/ui';
+import { Library } from '../../src/app/ui';
 import { clear, frame, mount, project } from './helpers/dom';
 
 const board = (id: string, name: string) => ({ id, projectId: 'p1', name, createdAt: 1, updatedAt: 1, arrangement: 'free' });
@@ -60,17 +60,6 @@ describe('boards in the grid', () => {
     db.lists.placements = [];
     const box = await lib();
     expect(line(box, 'd')).toBe('');
-  });
-});
-
-describe('the Boards tab', () => {
-  it('says what boards are, at the top', async () => {
-    two();
-    await store.load();
-    const box = await mount(ProjectView, { id: 'p1', tab: 'boards' as const, askUrl: async () => null });
-    const note = box.querySelector('.boards-note')!;
-    expect(note.textContent?.replace(/ /g, ' ')).toBe('Boards lay prototypes side by side. Agents file new prototypes onto a board.');
-    expect(note.nextElementSibling?.classList.contains('grid')).toBe(true);
   });
 });
 

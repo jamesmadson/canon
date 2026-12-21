@@ -17,7 +17,7 @@ describe('the home screen addresses', () => {
   });
 
   it('rewrites #/starred to Home and keeps its tags', () => {
-    expect(canonicalAddress({ name: 'starred' }, false)).toEqual({ name: 'home' });
-    expect(canonicalAddress({ name: 'starred', tags: ['pricing'] }, false)).toEqual({ name: 'home', tags: ['pricing'] });
+    expect(canonicalAddress({ name: 'starred' }, () => null)).toEqual({ name: 'home' });
+    expect(canonicalAddress({ name: 'starred', tags: ['pricing'] }, () => null)).toEqual({ name: 'home', tags: ['pricing'] });
   });
 });

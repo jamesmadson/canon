@@ -34,5 +34,5 @@ export function tryDestination(project: string, board: string, link: TryLink, fr
   if (!frameId) return `#/p/${encodeURIComponent(project)}`;
   return TRY_TARGETS[link.target].view === 'pages'
     ? `#/f/${encodeURIComponent(frameId)}`
-    : `#/b/${encodeURIComponent(board)}/f/${encodeURIComponent(frameId)}`;
+    : `#/p/${encodeURIComponent(project)}/board?board=${encodeURIComponent(board)}&show=${encodeURIComponent(frameId)}`;
 }

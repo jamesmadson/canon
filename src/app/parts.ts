@@ -132,7 +132,7 @@ export function ShelfCard({ card, selected, arriving, showTags, onOpen, onSelect
 }
 
 /* ── Into a board: a quiet link for one board, a small menu for several ── */
-/** Open a board from inside the app, so Back returns to where the person was. */
+/** Open a project's board view from inside the app, so Back returns to where the person was. */
 const openBoard = (e: MouseEvent, address: Address) => {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -146,7 +146,7 @@ export function BoardLinks({ boards, label, name, show, className = '', icon = f
   useDismiss(open, () => setOpen(false), wrap, button);
   useMenuKeys(open, wrap);
   if (!boards.length) return null;
-  const to = (b: Board): Address => ({ name: 'board', board: b.id, frame: null, ...(show ? { show } : {}) });
+  const to = (b: Board): Address => ({ name: 'project', project: b.projectId, tab: 'prototypes', view: 'board', board: b.id, ...(show ? { show } : {}) });
   if (boards.length === 1) {
     const b = boards[0];
     return html`<a class=${`quiet-link ${className}`} href=${buildAddress(to(b))} onClick=${(e: MouseEvent) => openBoard(e, to(b))}>${icon && html`<${Icon} name="board" />`}<span class=${icon ? 'lbl' : ''}>${label[0]}</span><span class="sr"> ${name}</span></a>`;

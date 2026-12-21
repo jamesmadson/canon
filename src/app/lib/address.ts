@@ -1,11 +1,12 @@
-export type ProjectTab = 'prototypes' | 'boards' | 'comments';
+export type ProjectTab = 'prototypes' | 'comments';
 export type Width = number | 'fill' | null;
 export type Address =
   | { name: 'home'; tags?: string[] }
   | { name: 'starred'; tags?: string[] }
   | { name: 'archive'; tags?: string[] }
   | { name: 'tag'; tag: string }
-  | { name: 'project'; project: string; tab: ProjectTab }
+  | { name: 'project'; project: string; tab: ProjectTab; /** The project's boards, as one view of its prototypes. */ view?: 'board'; board?: string; show?: string; note?: string }
+  /** Only for reading an old link: it is moved to the project's board view. */
   | { name: 'board'; board: string; frame: string | null; /** Open the board centred on this prototype, selected. Set only by the app. */ show?: string }
   | { name: 'bundle'; frame: string; from: string | null; page: string | null }
   | { name: 'full'; frame: string; board: string | null; width: Width; path: string | null; /** A note whose thread opens with the view. */ note?: string };
@@ -34,7 +35,11 @@ export function parseAddress(hash: string): Address {
   if (seg[0] === 'p' && seg[1] && seg.length <= 3) {
     const tab = seg[2];
     if (seg.length === 2) return { name: 'project', project: dec(seg[1]), tab: 'prototypes' };
-    if (tab === 'boards' || tab === 'comments') return { name: 'project', project: dec(seg[1]), tab };
+    if (tab === 'board' || tab === 'boards') {
+      const [board, show, note] = [q.get('board'), q.get('show'), q.get('note')];
+      return { name: 'project', project: dec(seg[1]), tab: 'prototypes', view: 'board', ...(board ? { board } : {}), ...(show ? { show } : {}), ...(note ? { note } : {}) };
+    }
+    if (tab === 'comments') return { name: 'project', project: dec(seg[1]), tab };
     return { name: 'home' };
   }
   if (seg[0] === 'f' && seg[1]) {
@@ -77,8 +82,13 @@ export function buildAddress(a: Address): string {
       return `#/archive${tagQuery(a.tags)}`;
     case 'tag':
       return `#/t/${enc(a.tag)}`;
-    case 'project':
-      return `#/p/${enc(a.project)}${a.tab === 'prototypes' ? '' : `/${a.tab}`}`;
+    case 'project': {
+      if (a.view !== 'board') return `#/p/${enc(a.project)}${a.tab === 'prototypes' ? '' : `/${a.tab}`}`;
+      const q = new URLSearchParams();
+      for (const k of ['board', 'show', 'note'] as const) if (a[k]) q.set(k, a[k]!);
+      const qs = q.toString();
+      return `#/p/${enc(a.project)}/board${qs ? `?${qs}` : ''}`;
+    }
     case 'board':
       return `#/b/${enc(a.board)}${a.frame ? `/f/${enc(a.frame)}` : a.show ? `?show=${enc(a.show)}` : ''}`;
     case 'bundle': {
@@ -101,15 +111,19 @@ export function buildAddress(a: Address): string {
 }
 
 /**
- * Where an older saved link should go. Links to a prototype used to open it on
- * its board; they now open the prototype view. A board's own full-screen view
- * is marked as opened by the app, so only a link from outside is moved.
+ * Where an older saved link should go. A link to a prototype opens the prototype view, and a
+ * link to a board opens its project's board view. A board that is not in this browser stays
+ * as it is, so the app can say so.
  */
-export function canonicalAddress(a: Address, openedByApp: boolean): Address | null {
+export function canonicalAddress(a: Address, boardProject: (boardId: string) => string | null): Address | null {
   if (a.name === 'starred') return { name: 'home', ...(a.tags ? { tags: a.tags } : {}) };
   if (a.name === 'tag') return { name: 'home', tags: [a.tag] };
   if (a.name === 'board' && a.frame) return { name: 'full', frame: a.frame, board: null, width: null, path: null };
-  if (a.name === 'full' && a.board && !openedByApp) return { ...a, board: null };
+  if (a.name === 'board') {
+    const project = boardProject(a.board);
+    return project === null ? null : { name: 'project', project, tab: 'prototypes', view: 'board', board: a.board, ...(a.show ? { show: a.show } : {}) };
+  }
+  if (a.name === 'full' && a.board) return { ...a, board: null };
   return null;
 }
 

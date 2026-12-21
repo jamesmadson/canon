@@ -8,12 +8,10 @@ import { iaLayout, splitNav, teaseSlots } from './lib/bundle';
 import { sortPrototypes, type LibrarySort } from './lib/library';
 import { currentOf, versionOf } from './lib/versions';
 import { safeFrameUrl } from './lib/resolve';
-import { buildAddress } from './lib/address';
-import { openHash } from './lib/nav';
-import { Focus, type FullAddress } from './prototype';
+import { openPrototype } from './prototype';
 import { useWheel } from './map';
 import { typingIn } from './lib/viewer';
-import { Composer, CommentsPanel, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, stepOpen, type Draft } from './comments';
+import { Composer, PagePins, Pin, Thread, anchorIn, isComment, notePoint, sizeOf, stepOpen, type Draft } from './comments';
 import { PrototypeActions, ZoomControls } from './bar';
 import { FrameBody, LiveSwitch } from './live';
 import { Modal } from './feedback';
@@ -65,10 +63,13 @@ export function LibraryPicker({ projectId, boardId, onClose }: { projectId: stri
 
 /* ── Board ─────────────────────────────────────────────────────────────── */
 
-export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: string | null; full: FullAddress | null; askUrl: () => Promise<string | null> }) {
+/**
+ * One board of a project, drawn inside the project page. The page's bar owns search, sort and
+ * Tidy layout; `show` selects and centres a prototype, and `note` opens that thread once.
+ */
+export function BoardView({ id, show, note, query, sort, askUrl }: { id: string; show: string | null; note: string | null; query: string; sort: Extract<LibrarySort, 'updated' | 'name'>; askUrl: () => Promise<string | null> }) {
   const s = useStore();
   const board = s.boards.find((b) => b.id === id);
-  const project = s.projects.find((p) => p.id === board?.projectId);
   const allFrames = store.framesOf(id);
   const canvasRef = useRef<HTMLDivElement>(null);
   const [cam, setCam] = useState<Camera>({ x: 80, y: 120, zoom: 0.5 });
@@ -81,17 +82,13 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
   const [picker, setPicker] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [openThread, setOpenThread] = useState<string | null>(null);
-  const [panel, setPanel] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [panning, setPanning] = useState(false);
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<LibrarySort>('added');
+  const jumpRef = useRef<((n: Note) => void) | null>(null);
+  const noted = useRef<string | null>(null);
   const fitted = useRef<string | null>(null);
   const centred = useRef<string | null>(null);
-  const focus = full?.frame ?? null;
-  const openFocus = (fid: string) => openHash(buildAddress({ name: 'full', board: id, frame: fid, width: null, path: null }));
-  const closeFocus = () => go(buildAddress({ name: 'board', board: id, frame: null }));
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const tidy = board?.arrangement === 'tidy';
@@ -139,18 +136,26 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     if (tidy && was.id === id && was.shown && (!was.tidy || was.sort !== sort)) fit();
   });
   // A link to a frame selects the spot showing any version of it and centres that spot once.
-  // A frame that is not here leaves the board as it is, and so does opening it full screen: Focus covers the board.
+  // A frame that is not here leaves the board as it is.
   useLayoutEffect(() => {
     const el = canvasRef.current;
-    if (!frameId || full || !el) return;
-    const stack = store.stackOf(frameId);
-    const f = frames.find((x) => x.id === frameId) ?? frames.find((x) => stack.some((m) => m.id === x.id));
-    if (!f || centred.current === `${id}/${frameId}/${f.placementId}`) return;
+    if (!show || !el) return;
+    const stack = store.stackOf(show);
+    const f = frames.find((x) => x.id === show) ?? frames.find((x) => stack.some((m) => m.id === x.id));
+    if (!f || centred.current === `${id}/${show}/${f.placementId}`) return;
     // Select first and centre on the next pass, once the inspector has taken its share of the width.
     if (selected !== f.id) return setSelected(f.id);
-    centred.current = `${id}/${frameId}/${f.placementId}`;
+    centred.current = `${id}/${show}/${f.placementId}`;
     const p = posOf(f);
     setCam((c) => ({ ...c, x: el.clientWidth / 2 - (p.x + f.w / 2) * c.zoom, y: el.clientHeight / 2 - (p.y + f.h / 2) * c.zoom }));
+  });
+  // A link to a note opens its thread once, centred on its pin.
+  useLayoutEffect(() => {
+    if (!note || noted.current === `${id}/${note}`) return;
+    const n = store.getState().notes.find((x) => x.id === note);
+    if (!n || !jumpRef.current) return;
+    noted.current = `${id}/${note}`;
+    jumpRef.current(n);
   });
   useWheel(canvasRef, setCam, live);
 
@@ -178,7 +183,7 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
         else setSelected(null);
         return;
       }
-      if (typing || focus) return;
+      if (typing) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'c') setTool('comment');
       else if (e.key === 'n' || e.key === 'N') stepThread(e.shiftKey);
@@ -189,8 +194,9 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
       else if ((e.key === 'Backspace' || e.key === 'Delete') && selected) removeSelected();
       else if (e.key === 'Enter' && selected) {
         const f = frames.find((x) => x.id === selected);
-        if (f && pageCount(f) > 1) enter(f);
-        else openFocus(selected);
+        if (!f) return;
+        if (pageCount(f) > 1) enter(f);
+        else openPrototype(f);
       }
     };
     addEventListener('keydown', onKey);
@@ -258,6 +264,8 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
 
   const onDrop = async (e: DragEvent) => {
     e.preventDefault();
+    // The page around the board adds a drop to the project; a drop on the board goes on the board.
+    e.stopPropagation();
     setDragOver(false);
     if (!e.dataTransfer || !board) return;
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -276,20 +284,16 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     else hoverTimer.current = setTimeout(() => setHover(null), 180);
   };
 
-  if (!s.ready) return html`<div class="main"></div>`;
-  if (!board) return html`<div class="main"><div class="empty">That board is not in this browser. <a href="#/">Back home</a></div></div>`;
+  if (!s.ready) return html`<div class="board"></div>`;
+  if (!board) return html`<div class="board"><div class="empty">That board is not in this browser. <a href="#/">Back home</a></div></div>`;
 
   // Selection follows the board spot, so swapping in another version keeps its panel open.
   let sel = frames.find((f) => f.id === selected) ?? null;
   if (!sel && selected && selectedSpot.current) sel = frames.find((f) => f.placementId === selectedSpot.current) ?? null;
   selectedSpot.current = sel?.placementId ?? null;
   if (sel && sel.id !== selected) queueMicrotask(() => setSelected(sel!.id));
-  const threads = store.threadsOnBoard(id);
-  const openCount = threads.filter((n) => !n.resolved).length;
   const visible = (n: Note) => showResolved || !n.resolved || n.id === openThread;
   const canvasNotes = store.canvasNotesOf(id).filter(visible);
-  // Focus shows the version the address names, even when the spot shows another.
-  const focused = (focus && s.frames.find((f) => f.id === focus)) || null;
   const thread = store.shownNote(openThread, frames.map((f) => f.id));
 
   // Where a thread's pin sits on screen, for its popover and for jumping to it.
@@ -319,26 +323,10 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
     const next = stepOpen(order, openThread, back);
     if (next) { setDraft(null); jumpTo(next); }
   };
+  jumpRef.current = jumpTo;
   const threadAt = thread ? pinScreen(thread) : null;
 
-  return html`<div class="main">
-    <div class="topbar">
-      <div class="crumb">
-        <a href="#/">Projects</a><span class="faint">/</span><a href=${`#/p/${board.projectId}`}>${project?.name ?? 'Project'}</a><span class="faint">/</span>
-        <input value=${board.name} onChange=${(e: Event) => store.renameBoard(id, (e.target as HTMLInputElement).value)} onKeyDown=${(e: KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Board name" />
-      </div>
-      <span class="spacer"></span>
-      ${tidy && html`<label class="search small"><${Icon} name="search" /><input aria-label="Find on board" autocomplete="off" placeholder="Find on board" value=${query} onInput=${(e: Event) => setQuery((e.target as HTMLInputElement).value)} /></label>
-        <select class="select" value=${sort} onChange=${(e: Event) => setSort((e.target as HTMLSelectElement).value as LibrarySort)} aria-label="Sort">
-          <option value="added">Newest</option><option value="name">Name</option><option value="comments">Most notes</option><option value="updated">Last changed</option>
-        </select>`}
-      <div class="seg" role="group" aria-label="Arrangement">
-        <button aria-pressed=${!tidy} onClick=${() => store.setArrangement(id, 'free')}>Free</button>
-        <button aria-pressed=${tidy} onClick=${() => store.setArrangement(id, 'tidy')}>Tidy</button>
-      </div>
-      <button class=${`btn ghost${panel ? ' on' : ''}`} onClick=${() => setPanel(!panel)} title="Notes" aria-label=${`Notes, ${openCount} open`}><${Icon} name="comment" />${openCount}</button>
-    </div>
-    <div class="board">
+  return html`<div class="board">
       <div
         ref=${canvasRef}
         class=${`canvas tool-${tool}${panning ? ' panning' : ''}`}
@@ -350,8 +338,8 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
           const el = (e.target as HTMLElement).closest('[data-frame]') as HTMLElement | null;
           if (el && tool === 'select') setLive(el.dataset.frame!);
         }}
-        onDragOver=${(e: DragEvent) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave=${(e: DragEvent) => e.target === e.currentTarget && setDragOver(false)}
+        onDragOver=${(e: DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); }}
+        onDragLeave=${(e: DragEvent) => { e.stopPropagation(); if (e.target === e.currentTarget) setDragOver(false); }}
         onDrop=${onDrop}
       >
         <div class="world" style=${{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, '--inv': 1 / cam.zoom }}>
@@ -425,12 +413,8 @@ export function BoardView({ id, frameId, full, askUrl }: { id: string; frameId: 
         </div>
       </div>
 
-      ${panel
-        ? html`<${CommentsPanel} notes=${threads} onPick=${jumpTo} onClose=${() => setPanel(false)} />`
-        : sel && html`<${Inspector} frame=${sel} askUrl=${askUrl} onFocus=${() => openFocus(sel.id)} onEnter=${() => enter(sel)} onRemove=${removeSelected} onComment=${() => setTool('comment')} onOpenThread=${jumpTo} />`}
-    </div>
+    ${sel && html`<${Inspector} frame=${sel} askUrl=${askUrl} onFocus=${() => openPrototype(sel)} onEnter=${() => enter(sel)} onRemove=${removeSelected} onComment=${() => setTool('comment')} onOpenThread=${jumpTo} />`}
     ${picker && html`<${LibraryPicker} projectId=${board.projectId} boardId=${id} onClose=${() => setPicker(false)} />`}
-    ${focused && full && html`<${Focus} frame=${focused} address=${full} askUrl=${askUrl} onClose=${closeFocus} />`}
   </div>`;
 }
 

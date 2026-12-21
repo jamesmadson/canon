@@ -17,7 +17,7 @@ const seed = (frames: ReturnType<typeof frame>[]) => {
 };
 const view = async () => {
   await store.load();
-  return mount(ProjectView, { id: 'p1', tab: 'prototypes' as const, askUrl: async () => null });
+  return mount(ProjectView, { address: { name: 'project', project: 'p1', tab: 'prototypes' as const }, askUrl: async () => null });
 };
 const dragOver = (el: Element) => {
   const e = new Event('dragover', { bubbles: true, cancelable: true });
@@ -43,10 +43,10 @@ describe('the project page header', () => {
     expect(box.querySelector('.board-chips')).toBeNull();
   });
 
-  it('still opens the Prototypes, Boards and Notes tabs from the title row', async () => {
+  it('opens the Prototypes and Notes tabs from the title row, with no Boards tab', async () => {
     seed([frame({ id: 'a', name: 'Annual toggle' })]);
     const box = await view();
-    expect(Array.from(box.querySelectorAll('.topbar .tabs a')).map((a) => a.textContent?.replace(/\d+$/, '').trim())).toEqual(['Prototypes', 'Boards', 'Notes']);
+    expect(Array.from(box.querySelectorAll('.topbar .tabs a')).map((a) => a.textContent?.replace(/\d+$/, '').trim())).toEqual(['Prototypes', 'Notes']);
   });
 });
 
