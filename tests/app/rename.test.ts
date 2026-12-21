@@ -93,7 +93,7 @@ describe('The rename dialog', () => {
 });
 
 describe('Rename in the prototype view', () => {
-  it('has a Rename button next to the name that opens the same dialog', async () => {
+  it('has the name as a Rename button that opens the same dialog', async () => {
     history.replaceState(null, '', '#/f/b/full');
     const box = await mount(App as ComponentType<any>, {});
     const button = Array.from(box.querySelectorAll('button')).find((b) => nameOf(b) === 'Rename Three tiers')!;
@@ -103,7 +103,7 @@ describe('Rename in the prototype view', () => {
     await type(field(box), 'Tiers');
     await submit(box);
     await flush();
-    expect(box.querySelector('h2.vb-name')!.textContent).toBe('Tiers');
+    expect(box.querySelector('.proto-name')!.textContent).toBe('Tiers');
   });
 });
 

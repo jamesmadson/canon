@@ -74,40 +74,41 @@ describe('Open board on Home', () => {
   });
 });
 
-describe('Show on board in the prototype view', () => {
+describe('Show in board view in the prototype view', () => {
   const open = async (id: string) => {
     const box = await mount(App, {});
     await go(buildAddress({ name: 'full', frame: id, board: null, width: null, path: null }));
     return box;
   };
 
-  it('is a quiet link by Open in new tab when the prototype is on one board', async () => {
+  const openMore = async (box: HTMLElement) => {
+    await click(box.querySelector('.topbar .tb-right .menu-trigger')!);
+    return Array.from(box.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]'));
+  };
+
+  it('is the first item in More when the prototype is on one board', async () => {
     const box = await open('fa');
-    const link = box.querySelector<HTMLAnchorElement>('.topbar a.quiet-link')!;
-    expect(link.textContent).toContain('Show on board');
+    const link = (await openMore(box))[0] as HTMLAnchorElement;
+    expect(link.textContent).toContain('Show in board view');
     expect(parseAddress(link.getAttribute('href')!)).toEqual({ name: 'project', project: 'one', tab: 'prototypes', view: 'board', board: 'a1', show: 'fa' });
-    const order = Array.from(box.querySelectorAll('.topbar .quiet-link, .topbar [aria-label="Open in new tab"]'));
-    expect(order[0]).toBe(link);
+    expect(box.querySelector('.topbar a.quiet-link')).toBeNull();
   });
 
-  it('is a menu of boards when it is on several, and nothing when it is on none', async () => {
+  it('lists each board in More when it is on several, and nothing when it is on none', async () => {
     const box = await open('fb');
-    const menu = box.querySelector<HTMLButtonElement>('.topbar button.quiet-link')!;
-    await click(menu);
-    expect(Array.from(box.querySelectorAll('.topbar [role="menuitem"]')).map((i) => i.textContent)).toEqual(['Round one', 'Round two']);
+    expect((await openMore(box)).slice(0, 2).map((i) => i.textContent)).toEqual(['Show in board view: Round one', 'Show in board view: Round two']);
     clear();
     const none = await open('fd');
-    expect(none.querySelector('.topbar .quiet-link')).toBeNull();
+    expect((await openMore(none)).some((i) => /board view/.test(i.textContent!))).toBe(false);
   });
 
   it('opens the board centred on the prototype with it selected, and Back returns to the prototype', async () => {
     const box = await open('fc');
-    await click(box.querySelector('.topbar a.quiet-link')!);
+    await click((await openMore(box))[0]);
     await settle();
     expect(location.hash).toBe('#/p/many/board?board=m1&show=fc');
-    const selected = box.querySelectorAll('.canvas .frame.selected');
-    expect(selected).toHaveLength(1);
-    expect((selected[0] as HTMLElement).dataset.frame).toBe('fc');
+    await vi.waitFor(() => expect(box.querySelectorAll('.canvas .frame.selected')).toHaveLength(1));
+    expect((box.querySelector('.canvas .frame.selected') as HTMLElement).dataset.frame).toBe('fc');
     await act(() => { history.back(); });
     await vi.waitFor(() => expect(location.hash).toBe('#/f/fc/full'));
     await settle();
@@ -120,7 +121,7 @@ describe('Show on board in the prototype view', () => {
     await act(() => { openHash('#/b/a1/f/fa/full'); });
     await settle();
     expect(location.hash).toBe('#/f/fa/full');
-    expect(box.querySelector('.topbar a.quiet-link')).toBeTruthy();
+    expect((await openMore(box))[0].textContent).toContain('Show in board view');
   });
 });
 

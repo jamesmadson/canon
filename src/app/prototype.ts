@@ -12,14 +12,16 @@ import { leave, openHash, replaceAddress } from './lib/nav';
 import { currentOf, isLocal, versionOf } from './lib/versions';
 import { safeFrameUrl } from './lib/resolve';
 import { FRAME_BLOCKED, clampZoom, fitZoom, neighbour, typingIn, versionTitle } from './lib/viewer';
-import { PrototypeBar } from './bar';
-import { BoardLinks } from './parts';
+import { BriefButton, VersionPill } from './bar';
+import { MoreMenu, ZoomMenu, type MenuItem } from './menu';
+import { prototypeItems } from './protomenu';
+import { askRename } from './rename';
 import { PageMap, START_CAMERA, type MapApi } from './map';
 import { chooseView, isMulti, takeStartPage, viewOf, type PageView } from './lib/pageview';
 import type { Camera } from './lib/layout';
 import { record } from './lib/tester';
 import { framingTip, refusesFraming } from './lib/framing';
-import { ServerOff, adoptTitle, useShown } from './live';
+import { LiveToggle, ServerOff, adoptTitle, useShown } from './live';
 import { addVersion, html, Icon, useStore, type Way, frameSrc, pageName, previewUrl, SANDBOX, SIZES } from './shared';
 
 export type FullAddress = Extract<Address, { name: 'full' }>;
@@ -45,6 +47,12 @@ function LinkBar() {
   return html`<div class="link-bar" role="note">
     <p>Blank below? The site may not allow being shown here. Open it in a new${'\u00a0'}tab.</p>
   </div>`;
+}
+
+/** Whether a key press came from inside an open menu, a dialog over the view, or a menu button that is open. */
+function insideMenu(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return !!target.closest('[role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"]');
 }
 
 export function PrototypeView({ address, askUrl }: { address: FullAddress; askUrl?: () => Promise<string | null> }) {
@@ -164,6 +172,8 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Keys inside an open menu or a dialog belong to it: arrows never step versions and Escape closes the menu first.
+      if (insideMenu(e.target)) return;
       const now = keys.current;
       const p = pins.current;
       if (e.key === 'Escape') {
@@ -245,29 +255,49 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     setDraft({ frameId: here.id, page: notePage, fx: pageW ? x / pageW : 0, py: y, anchor: anchorIn(box, x, y), sx: vx * z, sy: vy * z });
   };
 
+  const projectName = store.getState().projects.find((p) => p.id === here.projectId)?.name ?? 'Projects';
+  const moreItems: MenuItem[] = [
+    ...(address && !address.board
+      ? boardsHere.map((b): MenuItem => ({ kind: 'link', icon: 'board', label: boardsHere.length > 1 ? `Show in board view: ${b.name}` : 'Show in board view', href: buildAddress({ name: 'project', project: b.projectId, tab: 'prototypes', view: 'board', board: b.id, show: here.id }) }))
+      : []),
+    ...(known ? [] : [{ kind: 'link', icon: 'open', label: 'Open in new tab', href: newTab, newTab: true, onSelect: () => record('open_new_tab') } as MenuItem]),
+    ...prototypeItems(here, { rename: true }),
+  ];
+  const zoomMenu = html`<${ZoomMenu} className="zoom-float" ...${view === 'map'
+    ? { zoom: cam.zoom, onOut: () => map.current?.zoomBy(0.8), onIn: () => map.current?.zoomBy(1.25), onReset: () => map.current?.zoomTo(1), onFit: () => map.current?.fit() }
+    : { zoom: z, onOut: () => zoomBy(0.8), onIn: () => zoomBy(1.25), onReset: () => setManual(1), onFit: fit }} />`;
   const pageName_ = view === 'page' && pg && pg !== here.entry ? pageName(pg) : '';
   return html`<div class="focus" role="region" aria-label=${here.name}>
     <div class="focus-panel">
     <div class="topbar">
       <h1 class="sr">${here.name}${pageName_ ? html`<span> · ${pageName_}</span>` : ''}${total > 1 && html`<span class="ver-title" aria-live="polite"> ${versionTitle(n, total)}</span>`}</h1>
-      <button type="button" class="btn back" onClick=${goBack} title="Back (Esc)"><${Icon} name="back" />Back</button>
-      <span class="spacer"></span>
-      ${multi && html`<div class="seg" role="group" aria-label="View">
-        <button type="button" aria-pressed=${view === 'page'} onClick=${() => choose('page')}>Page</button>
-        <button type="button" aria-pressed=${view === 'map'} onClick=${() => choose('map')}>Map</button>
-      </div>`}
-      ${multi && html`<select class=${`select${view === 'map' ? ' away' : ''}`} aria-label="Page" inert=${view === 'map'} value=${pg ?? here.entry} onChange=${(e: Event) => setPg((e.target as HTMLSelectElement).value)}>
-        ${(here.pages ?? []).map((p) => html`<option value=${p} selected=${p === (pg ?? here.entry)}>${pageName(p)}</option>`)}
-      </select>`}
-      <div class=${`seg${view === 'map' ? ' away' : ''}`} role="group" aria-label="Width" inert=${view === 'map'}>
-        ${SIZES.map((sz) => html`<button type="button" aria-pressed=${width === sz.w} onClick=${() => { setManual(null); setWidth(sz.w); }}>${sz.name}<span class="w"> ${sz.w}</span></button>`)}
-        <button type="button" aria-pressed=${width === null} onClick=${() => { setManual(null); setWidth(null); }}>Fill</button>
+      <div class="tb-left">
+        <button type="button" class="btn back" onClick=${goBack} aria-label=${`Back to ${projectName}`} title="Back (Esc)"><${Icon} name="back" /><span class="back-name">${projectName}</span></button>
+        <button type="button" class="proto-name" aria-label=${`Rename ${here.name}`} title="Rename" onClick=${() => askRename(here.id)}>${here.name}</button>
+        ${pageName_ && html`<span class="proto-page">${pageName_}</span>`}
+        <${VersionPill} frame=${here} stack=${stack} onShow=${show} onAdd=${add} />
       </div>
-      <span class="spacer"></span>
-      ${address && !address.board && html`<${BoardLinks} className="show-board" icon boards=${boardsHere} label=${['Show on board', 'Show on board']} name=${here.name} show=${here.id} />`}
-      ${address && html`<button type="button" class="btn" aria-label="Copy link" title="Copy link" onClick=${copy}><${Icon} name="link" /><span class="lbl">Copy link</span></button>`}
-      ${!known && html`<a class="btn" href=${newTab} target="_blank" rel="noopener" aria-label="Open in new tab" title="Open in new tab" onClick=${() => record('open_new_tab')}><span class="lbl">Open in new tab</span><${Icon} name="open" /></a>`}
+      <div class="tb-mid">
+        ${multi && html`<div class="seg" role="group" aria-label="View">
+          <button type="button" aria-pressed=${view === 'page'} onClick=${() => choose('page')}>Page</button>
+          <button type="button" aria-pressed=${view === 'map'} onClick=${() => choose('map')}>Map</button>
+        </div>`}
+        ${multi && html`<select class=${`select${view === 'map' ? ' away' : ''}`} aria-label="Page" inert=${view === 'map'} value=${pg ?? here.entry} onChange=${(e: Event) => setPg((e.target as HTMLSelectElement).value)}>
+          ${(here.pages ?? []).map((p) => html`<option value=${p} selected=${p === (pg ?? here.entry)}>${pageName(p)}</option>`)}
+        </select>`}
+        <div class=${`seg${view === 'map' ? ' away' : ''}`} role="group" aria-label="Width" inert=${view === 'map'}>
+          ${SIZES.map((sz) => html`<button type="button" aria-pressed=${width === sz.w} onClick=${() => { setManual(null); setWidth(sz.w); }}>${sz.name}<span class="w"> ${sz.w}</span></button>`)}
+          <button type="button" aria-pressed=${width === null} onClick=${() => { setManual(null); setWidth(null); }}>Fill</button>
+        </div>
+      </div>
+      <div class="tb-right">
+        <${LiveToggle} frame=${here} />
+        ${address && html`<button type="button" class="btn" title="Copy link" onClick=${copy}><${Icon} name="link" />Share</button>`}
+        <${MoreMenu} label=${`More actions for ${here.name}`} text="More" items=${moreItems} />
+        <${BriefButton} frame=${here} primary />
+      </div>
     </div>
+    <div class="focus-main">
     ${view === 'map'
       ? html`<div class="focus-stage map-stage"><${PageMap} key=${here.id} frame=${here} cam=${cam} setCam=${(fn: (c: Camera) => Camera) => setCam(fn)} api=${map} startPage=${startPage.current || undefined} onPage=${pickPage} /></div>`
       : html`${wayOut && html`<${LinkBar} />`}<div class="focus-stage" ref=${stage}>
@@ -294,11 +324,10 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
               ${thread && threadPoint && html`<${Thread} note=${thread} sx=${(threadPoint.x - scroll.x) * z} sy=${(Math.min(threadPoint.y, Math.max(pageH, scroll.h)) - scroll.y) * z} view=${stageView(stage.current, frameBox.current)} onClose=${() => setOpenThread(null)} />`}
             </div>`}
     </div>`}
+    ${zoomMenu}
+    </div>
     ${here.note && html`<p class="hint view-note view-note-text">${here.note}</p>`}
     <p class="hint view-note view-hints" role="status">${hints.map((h, i) => html`${i ? ' ' : ''}${h}`)}</p>
-    <${PrototypeBar} frame=${here} stack=${stack} onShow=${show} onAdd=${add} page=${pageName_} zoom=${view === 'map'
-      ? { value: cam.zoom, onOut: () => map.current?.zoomBy(0.8), onIn: () => map.current?.zoomBy(1.25), onReset: () => map.current?.zoomTo(1), onFit: () => map.current?.fit() }
-      : { value: z, onOut: () => zoomBy(0.8), onIn: () => zoomBy(1.25), onReset: () => setManual(1), onFit: fit }} />
     </div>
   </div>`;
 }

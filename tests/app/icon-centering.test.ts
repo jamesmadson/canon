@@ -14,13 +14,13 @@ describe('icons sit at the centre of their buttons', () => {
   });
 });
 
-describe('the prototype name keeps its room in the bottom bar', () => {
-  it('never squeezes the rename button', () => {
-    expect(css).toMatch(/\.vb-id \.vb-rename \{ flex: none; \}/);
+describe('the prototype name keeps its room in the top bar', () => {
+  it('lets the name shrink with an ellipsis and never squeezes the version pill', () => {
+    expect(css).toMatch(/\.proto-name \{[^}]*min-width: 0[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/\.vb-ver \{ display: flex; align-items: center; flex: none;/);
   });
 
-  it('lets the tags and then the version text go before the name is cut', () => {
-    expect(css).toMatch(/@container \(max-width: 920px\) \{\s*\.vb-tags-wrap \{ display: none; \}/);
-    expect(css).toMatch(/@container \(max-width: 820px\) \{\s*\.vpill \.vd \{ display: none; \}/);
+  it('gives the device widths up before the name is cut', () => {
+    expect(css).toMatch(/@container \(max-width: 1180px\) \{ \.tb-mid \.w \{ display: none; \}/);
   });
 });

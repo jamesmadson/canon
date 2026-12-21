@@ -70,17 +70,23 @@ describe('Move in the prototype view', () => {
     return box;
   };
 
-  it('is a labelled button after Archive in the action group', async () => {
+  const openMove = async (box: HTMLElement) => {
+    await click(box.querySelector('.topbar .tb-right .menu-trigger')!);
+    await click(by(box, '[role="menuitem"]', /^Move$/));
+  };
+
+  it('is a Move item in the More menu, between Star and Rename', async () => {
     const box = await open();
-    const acts = box.querySelector('.vb-acts')!;
-    const names = Array.from(acts.querySelectorAll('button')).map((b) => nameOf(b));
-    expect(names.findIndex((n) => /^Archive,/.test(n))).toBeLessThan(names.findIndex((n) => /^Move /.test(n)));
-    expect(box.querySelector('.vb-move .lbl')!.textContent).toBe('Move');
+    await click(box.querySelector('.topbar .tb-right .menu-trigger')!);
+    const names = Array.from(box.querySelectorAll('[role="menu"] [role="menuitem"]')).map((i) => i.textContent!.trim());
+    expect(names.indexOf('Star')).toBeLessThan(names.indexOf('Move'));
+    expect(names.indexOf('Move')).toBeLessThan(names.indexOf('Rename'));
+    expect(box.querySelector('.vb-move')).toBeNull();
   });
 
   it('lists the projects with the current one marked and not selectable', async () => {
     const box = await open();
-    await click(box.querySelector('.vb-move')!);
+    await openMove(box);
     const items = Array.from(box.querySelectorAll<HTMLButtonElement>('.move-list .move-item'));
     expect(items.map((i) => i.querySelector('span')!.textContent)).toEqual(['Pricing', 'Checkout', 'Search']);
     expect(items[0].disabled).toBe(true);
@@ -90,7 +96,7 @@ describe('Move in the prototype view', () => {
 
   it('searches the projects', async () => {
     const box = await open();
-    await click(box.querySelector('.vb-move')!);
+    await openMove(box);
     await typeInto(box.querySelector<HTMLInputElement>('#move-search')!, 'sea');
     expect(Array.from(box.querySelectorAll('.move-list .move-item span')).map((s) => s.textContent)).toEqual(['Search']);
     await typeInto(box.querySelector<HTMLInputElement>('#move-search')!, 'zzz');
@@ -99,7 +105,7 @@ describe('Move in the prototype view', () => {
 
   it('moves on choosing a project and offers Undo', async () => {
     const box = await open();
-    await click(box.querySelector('.vb-move')!);
+    await openMove(box);
     await click(by(box, '.move-item', /Checkout/));
     await settle();
     expect(projectOf('a')).toBe('p2');
@@ -114,7 +120,7 @@ describe('Move in the prototype view', () => {
 
   it('turns New project into a name field and moves into the project it makes', async () => {
     const box = await open();
-    await click(box.querySelector('.vb-move')!);
+    await openMove(box);
     await click(by(box, '.move-new', /New project/));
     const input = box.querySelector<HTMLInputElement>('#move-new-name')!;
     expect(nameOf(input)).toBe('New project name');
@@ -128,7 +134,7 @@ describe('Move in the prototype view', () => {
 
   it('asks for a name when the field is empty and moves nothing', async () => {
     const box = await open();
-    await click(box.querySelector('.vb-move')!);
+    await openMove(box);
     await click(by(box, '.move-new', /New project/));
     await fire(box.querySelector('#move-new-name')!.closest('form')!, new Event('submit', { bubbles: true, cancelable: true }));
     await settle();
@@ -139,7 +145,7 @@ describe('Move in the prototype view', () => {
 
   it('closes on Escape', async () => {
     const box = await open();
-    await click(box.querySelector('.vb-move')!);
+    await openMove(box);
     await act(() => { box.querySelector('#move-search')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
     expect(box.querySelector('.move-pop')).toBeNull();
   });
