@@ -198,6 +198,20 @@ describe('the top bar of the prototype view', () => {
     vi.unstubAllGlobals();
   });
 
+  it('moves Share into More in a narrow window', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }));
+    const box = await open('a2');
+    expect(trigger(box, /^Share$/)).toBeUndefined();
+    await click(trigger(box, /^More actions for/));
+    expect(words(box)).toContain('Share');
+    await click(items(box).find((i) => i.textContent!.trim() === 'Share')!);
+    await settle();
+    expect(writeText).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('zooms from the 100% menu: in, out, to 100% and fit', async () => {
     const box = await open('b');
     const zoom = () => box.querySelector<HTMLElement>('.zoom-float [aria-haspopup]')!;

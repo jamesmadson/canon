@@ -554,8 +554,7 @@ input, textarea { caret-color: var(--accent); }
 .frame-blocked { align-self: center; justify-self: center; width: min(100%, 520px); padding: 28px; border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .frame-blocked .tip { font-size: var(--fs-meta); margin-top: 4px; }
 /* The view's outlined buttons rule would otherwise flatten the notice's one primary. */
-.focus .frame-blocked .btn.primary { margin-top: 4px; background: var(--text); color: var(--bg); box-shadow: none; }
-@media (hover: hover) and (pointer: fine) { .focus .frame-blocked .btn.primary:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); } }
+.focus .frame-blocked .btn { margin-top: 4px; }
 .frame-blocked h2 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.3; text-wrap: balance; }
 .frame-blocked p { margin: 0; color: var(--soft); font-size: var(--fs-base); letter-spacing: var(--ls-text); text-wrap: pretty; }
 
@@ -1164,10 +1163,9 @@ button.ver-chip:hover { color: var(--text); }
 /* Rows give up the source column before the name has to shrink much. */
 @container (max-width: 860px) { .prow .src { display: none; } }
 
-/* ── Prototype view: one panel with the top bar, the preview and the bottom bar ───────────
-   Every control here is outlined. The view has no solid primary of its own, so none is filled.
-   The bottom bar and the top bar are containers: as they narrow, labels give way to icons in a
-   set order (Archive, Versions, Star, Note) and the tags give way to a count. */
+/* ── Prototype view: one panel with the top bar and the preview ───────────
+   Controls are told apart by a soft fill. Brief is the one solid button. Below 1000px the bar
+   wraps: the size tabs drop to a second row and Share moves into More. */
 .focus { padding: 8px; }
 .focus-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: var(--r-lg); background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 1px 2px var(--shadow); overflow: hidden; }
 .focus .topbar { container-type: inline-size; flex: none; gap: 8px; padding: 0 16px; border-bottom: 0; background: none; }
@@ -1182,7 +1180,6 @@ button.ver-chip:hover { color: var(--text); }
 .focus .btn:active { background: var(--ctl-press); }
 .focus .btn.ghost { box-shadow: none; background: none; color: var(--soft); }
 .focus .btn[disabled] { opacity: .45; }
-/* Show on board sits in the top bar with Copy link and Open in new tab, so it takes their height, size and weight. */
 .focus .topbar .seg { background: var(--ctl-fill); }
 .focus .topbar .seg button[aria-pressed="true"] { background: var(--ground); }
 .focus .topbar .select { height: var(--h-ctl); border-radius: var(--r-md); background: var(--raised); }
@@ -1271,8 +1268,6 @@ button.ver-chip:hover { color: var(--text); }
   .scard:hover .more, .lib-card:hover .more { opacity: 1; }
   .move-item:hover:not(:disabled) { background: var(--hover); }
   .toast-act:hover { opacity: .85; }
-}
-@container (max-width: 1040px) {
 }
 
 /* Settings at the foot of the sidebar. */
@@ -1464,7 +1459,7 @@ button.ver-chip:hover { color: var(--text); }
 .tb-left, .tb-mid, .tb-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb-left { flex: 1 1 0; }
 .tb-mid { flex: none; }
-.tb-right { flex: 1 1 0; justify-content: flex-end; }
+.tb-right { flex: 0 0 auto; justify-content: flex-end; }
 .tb-right > * { flex: none; }
 .topbar .back { flex: 0 1 auto; min-width: 0; max-width: 220px; }
 .topbar .back .back-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1473,9 +1468,8 @@ button.ver-chip:hover { color: var(--text); }
 .proto-page { flex: none; color: var(--soft); font-size: var(--fs-name); letter-spacing: var(--ls-text); }
 .proto-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 @media (hover: hover) and (pointer: fine) { .proto-name:hover { background: var(--ctl-hover); } }
-.focus .topbar .vpill { background: var(--ctl-fill); }
 .focus .topbar .vpill-wrap .bar-pop { top: calc(100% + 8px); bottom: auto; left: 0; right: auto; transform: none; }
-.focus .topbar .vpill { gap: 6px; padding: 0 12px 0 14px; font-size: var(--fs-meta); letter-spacing: 0; }
+.focus .topbar .vpill { background: var(--ctl-fill); gap: 6px; padding: 0 12px 0 14px; font-size: var(--fs-meta); letter-spacing: 0; }
 .focus .topbar .btn.primary { background: var(--text); color: var(--bg); }
 .focus .topbar .btn.primary:active { background: color-mix(in srgb, var(--text) 78%, var(--bg)); }
 @media (hover: hover) and (pointer: fine) { .focus .topbar .btn.primary:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); } }
@@ -1491,4 +1485,16 @@ button.ver-chip:hover { color: var(--text); }
 .zoom-float .menu-trigger { background: var(--ctl-fill); font: 500 var(--fs-meta) var(--mono); letter-spacing: 0; }
 .focus .topbar .menu-trigger { background: var(--ctl-fill); }
 /* The name comes first: the device widths give up their numbers as the bar narrows. */
-@container (max-width: 1180px) { .tb-mid .w { display: none; } }
+@container (max-width: 1500px) { .tb-mid .w { display: none; } }
+
+/* Narrow windows: the bar wraps, the size tabs take the second row, and everything can shrink. */
+.tb-left > * { min-width: 0; }
+.vb-ver { flex: 0 1 auto; min-width: 0; }
+.vpill-wrap, .vpill { min-width: 0; }
+@media (max-width: 1000px) {
+  .focus .topbar { flex-wrap: wrap; height: auto; padding: 8px 16px; row-gap: 8px; }
+  .tb-left { flex: 1 1 0; }
+  .tb-mid { order: 3; flex: 1 0 100%; justify-content: center; flex-wrap: wrap; }
+  .tb-mid .w { display: none; }
+  .topbar .back { max-width: 140px; }
+}

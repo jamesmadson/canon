@@ -261,7 +261,9 @@ describe('a page that will not show', () => {
     expect(text).toContain('This site can’t be shown inside Canon');
     expect(text).toContain('Open it in a new tab. It stays saved here with its notes and versions.');
     expect(text).toContain('To see it here, add a build folder or a zip as another version.');
-    const a = box.querySelector('.frame-blocked a.btn.primary')!;
+    expect(box.querySelector('.frame-blocked a.btn.primary')).toBeNull();
+    expect(box.querySelectorAll('.btn.primary')).toHaveLength(1);
+    const a = box.querySelector('.frame-blocked a.btn')!;
     expect(a.getAttribute('href')).toBe('https://x.webflow.io/');
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('rel')).toBe('noopener');

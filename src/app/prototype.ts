@@ -34,7 +34,7 @@ function Blocked({ href }: { href: string }) {
   return html`<div class="frame-blocked" role="status">
     <h2>${FRAME_BLOCKED}</h2>
     <p>Open it in a new tab. It stays saved here with its notes and${'\u00a0'}versions.</p>
-    <a class="btn primary" href=${href} target="_blank" rel="noopener" onClick=${() => record('open_new_tab')}><${Icon} name="open" />Open in new tab</a>
+    <a class="btn" href=${href} target="_blank" rel="noopener" onClick=${() => record('open_new_tab')}><${Icon} name="open" />Open in new tab</a>
     <p class="tip">${framingTip(href)}</p>
   </div>`;
 }
@@ -53,6 +53,20 @@ function LinkBar() {
 function insideMenu(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return !!target.closest('[role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"]');
+}
+
+/** Whether the window is 1000px or narrower, where Share moves into More. */
+function useNarrow(): boolean {
+  const q = typeof matchMedia === 'function' ? matchMedia('(max-width: 1000px)') : null;
+  const [narrow, setNarrow] = useState(!!q?.matches);
+  useEffect(() => {
+    if (!q) return;
+    const on = () => setNarrow(q.matches);
+    q.addEventListener?.('change', on);
+    on();
+    return () => q.removeEventListener?.('change', on);
+  }, []);
+  return narrow;
 }
 
 export function PrototypeView({ address, askUrl }: { address: FullAddress; askUrl?: () => Promise<string | null> }) {
@@ -255,12 +269,14 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     setDraft({ frameId: here.id, page: notePage, fx: pageW ? x / pageW : 0, py: y, anchor: anchorIn(box, x, y), sx: vx * z, sy: vy * z });
   };
 
+  const narrow = useNarrow();
   const projectName = store.getState().projects.find((p) => p.id === here.projectId)?.name ?? 'Projects';
   const moreItems: MenuItem[] = [
     ...(address && !address.board
       ? boardsHere.map((b): MenuItem => ({ kind: 'link', icon: 'board', label: boardsHere.length > 1 ? `Show in board view: ${b.name}` : 'Show in board view', href: buildAddress({ name: 'project', project: b.projectId, tab: 'prototypes', view: 'board', board: b.id, show: here.id }) }))
       : []),
     ...(known ? [] : [{ kind: 'link', icon: 'open', label: 'Open in new tab', href: newTab, newTab: true, onSelect: () => record('open_new_tab') } as MenuItem]),
+    ...(narrow && address ? [{ label: 'Share', icon: 'link', onSelect: () => void copy() } as MenuItem] : []),
     ...prototypeItems(here, { rename: true }),
   ];
   const zoomMenu = html`<${ZoomMenu} className="zoom-float" ...${view === 'map'
@@ -292,7 +308,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
       </div>
       <div class="tb-right">
         <${LiveToggle} frame=${here} />
-        ${address && html`<button type="button" class="btn" title="Copy link" onClick=${copy}><${Icon} name="link" />Share</button>`}
+        ${address && !narrow && html`<button type="button" class="btn" title="Copy link" onClick=${copy}><${Icon} name="link" />Share</button>`}
         <${MoreMenu} label=${`More actions for ${here.name}`} text="More" items=${moreItems} />
         <${BriefButton} frame=${here} primary />
       </div>
