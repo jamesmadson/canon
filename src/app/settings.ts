@@ -1,5 +1,5 @@
 /** Settings: the foot button and the dialog that holds Canon's housekeeping. */
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import * as vault from './vault';
 import { APPEARANCES, type Appearance, chooseAppearance, readAppearance } from './lib/appearance';
@@ -36,6 +36,14 @@ export function SettingsDialog({ onClose, returnTo, onOpen }: { onClose: () => v
   const { agents } = useBridge();
   const [choice, setChoice] = useState<Appearance>(readAppearance);
   const me = store.myName();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  // The Disconnect button that had focus goes with the last agent, so focus moves to Close rather than to nothing.
+  const had = useRef(agents.length);
+  useEffect(() => {
+    const lost = had.current > 0 && agents.length === 0;
+    had.current = agents.length;
+    if (lost && !closeButton.current?.closest('[role="dialog"]')?.contains(document.activeElement)) closeButton.current?.focus();
+  }, [agents.length]);
   const pick = (v: Appearance) => { setChoice(v); chooseAppearance(v); };
   const canInstall = !store.isInstalled() && store.canInstall();
   const safari = !store.isInstalled() && !store.canInstall() && safariOnly();
@@ -84,7 +92,7 @@ export function SettingsDialog({ onClose, returnTo, onOpen }: { onClose: () => v
       <h4 id="set-archive">Archived prototypes</h4>
       <a class="link" href="#/archive" onClick=${onClose}>Open the archive</a>
     </section>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" onClick=${onClose}>Close</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" ref=${closeButton} onClick=${onClose}>Close</button></div>
   <//>`;
 }
 

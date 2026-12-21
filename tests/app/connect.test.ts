@@ -9,6 +9,7 @@ vi.mock('../../src/app/bridge/client', async (orig) => ({
   ...(await orig<typeof import('../../src/app/bridge/client')>()),
   bridgeView: () => view,
   subscribeBridge: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); },
+  removeAgent: async (id: string) => { view.agents = view.agents.filter((a) => a.id !== id); listeners.forEach((f) => f()); },
 }));
 const { ConnectRow } = await import('../../src/app/connect');
 const { Settings } = await import('../../src/app/settings');
@@ -71,6 +72,20 @@ describe('Connect an agent', () => {
     await click([...next.querySelectorAll('button')].find((b) => b.textContent === 'Close')!);
     expect(box.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(box.querySelector('.settings-btn'));
+  });
+  it('keeps focus inside Settings after the last agent is disconnected', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await set({ agents: [{ id: 'a1', name: 'Claude Code' }], connected: new Set(['a1']) });
+    const box = await mount(Settings, {});
+    await click(box.querySelector('.settings-btn')!);
+    const d = box.querySelector('[role="dialog"]')!;
+    const disconnect = d.querySelector<HTMLButtonElement>('button[aria-label="Disconnect Claude Code"]')!;
+    disconnect.focus();
+    await click(disconnect);
+    await act(async () => { await Promise.resolve(); });
+    expect(d.querySelector('.agents')).toBeNull();
+    expect(d.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe([...d.querySelectorAll('button')].find((b) => b.textContent === 'Close'));
   });
   it('says when Chrome blocks it, and when it is connecting', async () => {
     const box = await mount(ConnectRow, {});
