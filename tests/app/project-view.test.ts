@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 
 // The real store runs over a fake database: it reads these lists and every write lands in `writes`.
 const db = vi.hoisted(() => ({ lists: {} as Record<string, unknown[]>, writes: [] as [string, any][] }));
@@ -10,8 +11,8 @@ vi.mock('../../src/app/db', async (orig) => ({
 }));
 
 import * as store from '../../src/app/store';
-import { Library } from '../../src/app/ui';
-import { clear, click, frame, mount, nameOf, project, unnamed } from './helpers/dom';
+import { Library, ProjectView } from '../../src/app/ui';
+import { clear, click, frame, mount, project, unnamed } from './helpers/dom';
 
 const T = 1_700_000_000_000;
 const seed = () => {
@@ -33,118 +34,95 @@ const seed = () => {
 beforeEach(async () => { seed(); await store.load(); });
 afterEach(clear);
 
-const names = (box: HTMLElement) => Array.from(box.querySelectorAll('[data-card] .nm, [data-card] .meta b')).map((n) => n.textContent);
-const pickOption = async (select: HTMLSelectElement, value: string) => {
-  select.value = value;
-  await (await import('preact/test-utils')).act(() => { select.dispatchEvent(new Event('change', { bubbles: true })); });
-};
-const lib = () => mount(Library, { projectId: 'p1', askUrl: async () => null });
-const viewButton = (box: HTMLElement, label: string) => Array.from(box.querySelectorAll<HTMLButtonElement>('.seg button')).find((b) => b.textContent === label)!;
+const names = (box: HTMLElement) => Array.from(box.querySelectorAll('[data-card] .meta b')).map((n) => n.textContent);
+const view = { sort: 'updated' as const, archived: false, tags: [] as string[] };
+const lib = () => mount(Library, { projectId: 'p1', askUrl: async () => null, query: '', view });
+const page = async () => mount(ProjectView, { id: 'p1', tab: 'prototypes' as const, askUrl: async () => null });
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+const items = (box: ParentNode) => Array.from(box.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
 
 describe('the project view', () => {
-  it('lists the prototypes as a grid by default, hiding archived ones, newest update first', async () => {
+  it('lists the prototypes as a grid, hiding archived ones, newest update first', async () => {
     const box = await lib();
     expect(box.querySelector('.lib-grid')).toBeTruthy();
     expect(names(box)).toEqual(['Single plan', 'Checkout v2', 'Annual toggle', 'Three tiers']);
   });
 
-  it('sorts by starred first on request, then by update', async () => {
-    const box = await lib();
-    await pickOption(box.querySelector('select[aria-label="Sort"]')!, 'starred');
-    expect(names(box)).toEqual(['Three tiers', 'Single plan', 'Checkout v2', 'Annual toggle']);
-  });
-
-  const openFilter = async (box: HTMLElement) => {
-    await click(Array.from(box.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Filter'))!);
-    return box.querySelector('#filter-panel')!;
-  };
-  const pill = (root: ParentNode, label: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.replace(/\d+$/, '') === label)!;
-
-  it('keeps the toolbar to one Filter pill: the sources and quick filters live in its popover', async () => {
-    const box = await lib();
-    expect(box.querySelector('.lib-bar select[aria-label="Source"]')).toBeNull();
-    expect(Array.from(box.querySelectorAll('.lib-bar .chip-toggle'))).toHaveLength(0);
-    const panel = await openFilter(box);
-    for (const label of ['All sources', 'Files', 'Linked folders', 'URLs', 'Multi-page', 'Open notes', 'Not on a board', 'Archived']) expect(pill(panel, label), label).toBeTruthy();
-  });
-
-  it('filters by tag, shows the tag as a chip that removes it, and clears the filter', async () => {
-    const box = await lib();
-    const panel = await openFilter(box);
-    const tagPills = Array.from(panel.querySelectorAll('[aria-label="Tags"] button')).map((b) => b.textContent);
-    expect(tagPills).toEqual(['pricing2', 'table1', 'toggle1']);
-    await click(panel.querySelector('[aria-label="Tags"] button')!);
-    expect(names(box)).toEqual(['Annual toggle', 'Three tiers']);
-    const chip = box.querySelector<HTMLButtonElement>('.active-filters button')!;
-    expect(chip.getAttribute('aria-label')).toBe('Remove filter: pricing');
-    await click(chip);
-    expect(names(box).length).toBe(4);
+  it('has search, View and Add, and no Filter, sort select, board select or Grid and List switch', async () => {
+    const box = await page();
+    const bar = box.querySelector('.lib-bar')!;
+    expect(bar.querySelector('input[placeholder="Search prototypes"]')).toBeTruthy();
+    expect(bar.querySelector('button[aria-haspopup="menu"]')!.textContent).toBe('View: Grid');
+    expect(box.querySelector('.topbar button.add')!.textContent).toBe('Add');
+    expect(Array.from(box.querySelectorAll('button')).some((b) => b.textContent?.startsWith('Filter'))).toBe(false);
+    expect(box.querySelector('select')).toBeNull();
+    expect(box.querySelector('.seg')).toBeNull();
     expect(box.querySelector('.active-filters')).toBeNull();
-    await click(panel.querySelector('[aria-label="Tags"] button')!);
-    await click(pill(box.querySelector('#filter-panel')!, 'Clear filters'));
-    expect(names(box).length).toBe(4);
   });
 
-  it('filters by source and by a quick filter from the popover', async () => {
-    const box = await lib();
-    const panel = await openFilter(box);
-    await click(pill(panel, 'URLs'));
-    expect(names(box)).toEqual([]);
-    expect(box.querySelector('.active-filters')!.textContent).toBe('URLs');
-    await click(pill(panel, 'All sources'));
-    await click(pill(panel, 'Open notes'));
-    expect(names(box)).toEqual([]);
-    await click(pill(panel, 'Open notes'));
-    expect(names(box).length).toBe(4);
+  it('narrows the grid with the search field', async () => {
+    const box = await page();
+    const input = box.querySelector<HTMLInputElement>('.lib-bar input')!;
+    input.value = 'single';
+    await act(() => { input.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(names(box)).toEqual(['Single plan']);
   });
 
-  it('shows archived prototypes only behind the Archived filter', async () => {
+  it('shows plain grey meta such as 2 open notes · 3 versions, with no mono chip', async () => {
+    db.lists.notes = [
+      { id: 'n1', boardId: '', frameId: 'e3', kind: 'comment', author: 'A', createdAt: 1, resolved: false },
+      { id: 'n2', boardId: '', frameId: 'e3', kind: 'comment', author: 'A', createdAt: 1, resolved: false },
+    ];
+    db.lists.frames.push(frame({ id: 'e3', name: 'Checkout v3', stackId: 'e1', createdAt: T + 7, updatedAt: T + 10 }));
+    await store.load();
     const box = await lib();
-    const panel = await openFilter(box);
-    const chip = pill(panel, 'Archived');
-    await click(chip);
-    expect(names(box)).toEqual(['Old idea']);
-    expect(pill(box.querySelector('#filter-panel')!, 'Archived').getAttribute('aria-pressed')).toBe('true');
-    expect(box.querySelector('.active-filters')!.textContent).toBe('Archived');
+    const line = box.querySelector<HTMLElement>('[data-card="e3"] .lib-line')!;
+    expect(line.textContent).toBe('2 open notes · 3 versions');
+    expect(box.querySelector('.ver-chip')).toBeNull();
+    expect(line.className).not.toMatch(/mono/);
+    expect(box.querySelector('.lib-sheet')).toBeNull();
   });
 
-  it('switches to a list with a row per prototype, and remembers it', async () => {
+  it('gives every card a More menu with Star, Move and Archive', async () => {
     const box = await lib();
-    await click(viewButton(box, 'List'));
-    expect(box.querySelectorAll('.prow').length).toBe(4);
-    expect(viewButton(box, 'List').getAttribute('aria-pressed')).toBe('true');
-    expect(localStorage.getItem('canon-project-view')).toBe('list');
+    const more = box.querySelector<HTMLButtonElement>('[data-card="a"] .more')!;
+    expect(more.getAttribute('aria-label')).toBe('More actions for Annual toggle');
+    await click(more);
+    expect(items(box).map((i) => i.textContent)).toEqual(['Star', 'Move', 'Archive']);
+    expect(box.querySelectorAll('[data-card] .more')).toHaveLength(4);
+    expect(box.querySelector('.st')).toBeNull();
   });
 
-  it('stars a prototype for all of its versions and the button reflects it', async () => {
+  it('stars a prototype for all of its versions from the menu and the item then reads Unstar', async () => {
     const box = await lib();
-    const star = box.querySelector<HTMLButtonElement>('[data-card="e2"] .st')!;
-    expect(nameOf(star)).toBe('Star Checkout v2');
-    expect(star.getAttribute('aria-pressed')).toBe('false');
-    await click(star);
-    await new Promise((r) => setTimeout(r, 0));
+    await click(box.querySelector('[data-card="e2"] .more')!);
+    expect(items(box)[0].textContent).toBe('Star');
+    await click(items(box)[0]);
+    await settle();
     const stored = db.writes.filter(([n, v]) => n === 'frames' && v.starred === true).map(([, v]) => v.id).sort();
     expect(stored).toEqual(['e1', 'e2']);
-    expect(box.querySelector('[data-card="e2"] .st')!.getAttribute('aria-pressed')).toBe('true');
+    await click(box.querySelector('[data-card="e2"] .more')!);
+    expect(items(box)[0].textContent).toBe('Unstar');
   });
 
-  it('shows a prototype with versions as one item with a count, in the grid and in the list', async () => {
-    const box = await lib();
-    expect(box.querySelectorAll('[data-card^="e"]').length).toBe(1);
-    await click(viewButton(box, 'Grid'));
-    expect(box.querySelector('[data-card="e2"] .lib-ver')!.textContent).toBe('2 versions');
-    expect(box.querySelectorAll('[data-card^="e"]').length).toBe(1);
-    await click(viewButton(box, 'List'));
-    expect(box.querySelectorAll('.prow').length).toBe(4);
-    expect(box.querySelector('[data-card="e2"] .ver')!.textContent).toBe('2 versions');
-    expect(box.querySelector('.ver-btn')).toBeNull();
-    expect(box.querySelector('.link')).toBeNull();
+  it('removes a card archived from its menu unless Show archived is on', async () => {
+    const box = await page();
+    await click(box.querySelector('[data-card="c"] .more')!);
+    await click(items(box).find((i) => i.textContent === 'Archive')!);
+    await settle();
+    expect(names(box)).not.toContain('Single plan');
+    expect(names(box)).toHaveLength(3);
+    expect(store.getState().toast).toMatch(/^Archived Single plan/);
   });
 
-  it('has a name and a real label on every control, in the grid and in the list', async () => {
+  it('shows a prototype with versions as one card', async () => {
     const box = await lib();
-    expect(unnamed(box)).toEqual([]);
-    await click(viewButton(box, 'List'));
+    expect(box.querySelectorAll('[data-card^="e"]').length).toBe(1);
+    expect(box.querySelector('[data-card="e2"] .lib-line')!.textContent).toBe('2 versions');
+  });
+
+  it('has a name and a real label on every control', async () => {
+    const box = await page();
     expect(unnamed(box)).toEqual([]);
     expect(box.querySelectorAll('input[type="checkbox"]').length).toBe(4);
   });

@@ -147,13 +147,12 @@ describe('Move in the prototype view', () => {
 
 describe('Move to project in a row menu', () => {
   it('opens from a named button on each row and moves the prototype', async () => {
-    const box = await mount(Library, { projectId: 'p1', askUrl: async () => null });
-    await click(by(box, '.seg button', /List/));
-    const more = box.querySelector<HTMLButtonElement>('.prow .more')!;
+    const box = await mount(Library, { projectId: 'p1', askUrl: async () => null, query: '', view: { sort: 'updated', archived: false, tags: [] } });
+    const more = box.querySelector<HTMLButtonElement>('.lib-card .more')!;
     expect(nameOf(more)).toMatch(/^More actions for /);
     await click(more);
-    expect(Array.from(box.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent)).toEqual(['Rename', 'Move to project']);
-    const item = by(box, '[role="menuitem"]', /Move to project/);
+    expect(Array.from(box.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent)).toEqual(['Star', 'Move', 'Archive']);
+    const item = by(box, '[role="menuitem"]', /Move/);
     await click(item);
     await click(by(box, '.move-item', /Search/));
     await settle();
@@ -162,7 +161,7 @@ describe('Move to project in a row menu', () => {
   });
 
   it('moves everything picked from the selection bar, as one step', async () => {
-    const box = await mount(Library, { projectId: 'p1', askUrl: async () => null });
+    const box = await mount(Library, { projectId: 'p1', askUrl: async () => null, query: '', view: { sort: 'updated', archived: false, tags: [] } });
     for (const c of Array.from(box.querySelectorAll<HTMLInputElement>('.lib-check input'))) await click(c);
     await click(by(box, '.selection-bar button', /Move to project/));
     await click(by(box, '.move-item', /Checkout/));

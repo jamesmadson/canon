@@ -1,16 +1,16 @@
 import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as store from './store';
-import type { Board, Frame, Note } from './db';
+import type { Frame, Note } from './db';
 import { groupsFromDrop } from './intake';
 import { BoardView } from './canvas';
 import { PrototypeView, openPrototype } from './prototype';
-import { filterPrototypes, sortPrototypes, type LibraryFilter, type LibrarySort } from './lib/library';
+import { cardLine, filterPrototypes, sortPrototypes } from './lib/library';
 import { Home } from './home';
-import { ActiveFilters, FilterPop } from './libfilter';
-import { AddMenu, LinkTile, PasteHint, ProtoRow, StarButton, Tags, metaOf } from './parts';
-import { MoveMenu, RowMenu, carries, startDrag, useDismiss } from './move';
-import { pagesOf } from './lib/pageview';
+import { ViewMenu, type ViewState } from './viewmenu';
+import { prototypeItems } from './protomenu';
+import { AddMenu, LinkTile, PasteHint, Tags } from './parts';
+import { MoveMenu, carries, startDrag, useDismiss } from './move';
 import { currentOf, stackKey } from './lib/versions';
 import { ENTER_ADDRESS, OWN_ORIGIN_MESSAGE, checkPrototypeUrl } from './lib/resolve';
 import { nameFromUrl, rememberLinkName } from './lib/linkname';
@@ -162,6 +162,8 @@ export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes'
   const [drop, setDrop] = useState(false);
   const nameBox = useRef<HTMLInputElement>(null);
   const escaped = useRef(false);
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<ViewState>({ sort: 'updated', archived: false, tags: [] });
   // A project that was just made asks for its name: the cursor goes in, with the default selected.
   useEffect(() => {
     if (project && takeProjectNameAsk(project.id)) { nameBox.current?.focus(); nameBox.current?.select(); }
@@ -176,6 +178,7 @@ export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes'
     await addGroups(id, groups);
   };
   const newBoard = async () => go(`/b/${(await store.createBoard(id)).id}`);
+  const tagList = tagCounts(scopeCards(cardsOf(store.libraryItems(id).map((i) => i.frame)), { kind: view.archived ? 'archive' : 'home' }));
   return html`<div class="main" onDragOver=${(e: DragEvent) => { if (carries(e)) return; e.preventDefault(); setDrop(true); }} onDragLeave=${(e: DragEvent) => !e.relatedTarget && setDrop(false)} onDrop=${onDrop}>
     <div class="topbar">
       <div class="crumb"><a href="#/">Projects</a><span class="faint">/</span>
@@ -203,7 +206,13 @@ export function ProjectView({ id, tab, askUrl }: { id: string; tab: 'prototypes'
       ${tab === 'prototypes' && html`<${AddMenu} primary label="Add" onWay=${(w: Way) => openWhatIsAdded(() => runWay(w, id, undefined, askUrl), openPrototype)} />`}
       ${tab === 'boards' && html`<button class="btn primary" onClick=${newBoard}><${Icon} name="plus" />New board</button>`}
     </div>
-    ${tab === 'prototypes' && html`<${Library} projectId=${id} askUrl=${askUrl} />`}
+    ${tab === 'prototypes' && html`<div class="page library">
+      <div class="lib-bar">
+        <label class="search small"><${Icon} name="search" /><span class="sr">Search prototypes</span><input placeholder="Search prototypes" value=${query} onInput=${(e: Event) => setQuery((e.target as HTMLInputElement).value)} /></label>
+        <${ViewMenu} state=${view} onChange=${setView} tags=${tagList} />
+      </div>
+      <${Library} projectId=${id} askUrl=${askUrl} query=${query} view=${view} onClear=${() => { setQuery(''); setView({ ...view, archived: false, tags: [] }); }} />
+    </div>`}
     ${tab === 'boards' && html`<div class="page"><p class="hint boards-note">Boards lay prototypes side by side. Agents file new prototypes onto a\u00a0board.</p><div class="grid">
       ${store.boardsOf(id).map((b) => html`<a class="card" href=${`#/b/${b.id}`}>
         <${BoardThumb} rects=${boardRects(b.id)} />
@@ -228,27 +237,12 @@ function MoveSelected({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   </div>`;
 }
 
-/* The library: every prototype in the project, searchable, sortable by update or star, filterable by tag, in a grid or a list. */
-const VIEW_KEY = 'canon-project-view';
-function useProjectView(): ['grid' | 'list', (v: 'grid' | 'list') => void] {
-  const [view, set] = useState<'grid' | 'list'>(() => {
-    try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
-  });
-  return [view, (v) => {
-    set(v);
-    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: the choice lasts this visit */ }
-  }];
-}
-
-export function Library({ projectId, askUrl }: { projectId: string; askUrl: () => Promise<string | null> }) {
+/* The library: every prototype in the project as a grid. Search, sort, archived and tags come from the project bar. */
+export function Library({ projectId, query, view, onClear }: { projectId: string; askUrl: () => Promise<string | null>; query: string; view: ViewState; onClear?: () => void }) {
   useStore();
-  const [view, setView] = useProjectView();
-  const [filter, setFilter] = useState<LibraryFilter>({ source: 'all', tags: [] });
-  const [sort, setSort] = useState<LibrarySort>('updated');
-  const [board, setBoard] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const all = store.libraryItems(projectId);
-  const matched = sortPrototypes(filterPrototypes(all, filter), sort);
+  const matched = sortPrototypes(filterPrototypes(all, { query, tags: view.tags, archived: view.archived }), view.sort);
   // One item per prototype, showing its current version. Its versions are opened from the prototype view.
   const items: ((typeof matched)[number] & { versions: number })[] = [];
   const seen = new Set<string>();
@@ -262,23 +256,14 @@ export function Library({ projectId, askUrl }: { projectId: string; askUrl: () =
     items.push({ ...lead, versions: stack.length });
   }
   const boards = store.boardsOf(projectId);
-  // Board names show only when there is more than one board to tell apart.
-  const manyBoards = boards.length > 1;
-  const boardsOfItem = (i: (typeof items)[number]): Board[] => {
-    const stack = store.stackOf(i.id);
-    const ids = new Set((stack.length ? stack : [i.frame]).flatMap((f) => store.boardsHolding(f.id).map((b) => b.id)));
-    return boards.filter((b) => ids.has(b.id));
-  };
-  const shownBoard = manyBoards && board && boards.some((b) => b.id === board) ? board : null;
-  const shown = shownBoard ? items.filter((i) => boardsOfItem(i).some((b) => b.id === shownBoard)) : items;
-  useHomeProbe(shown.map((i) => i.frame));
+  useHomeProbe(items.map((i) => i.frame));
   const toggle = (fid: string) => {
     const next = new Set(picked);
     next.has(fid) ? next.delete(fid) : next.add(fid);
     setPicked(next);
   };
   const open = (fid: string) => openPrototype(all.find((i) => i.id === fid)!.frame);
-  // A row that is part of the selection carries the whole selection; any other carries itself.
+  // A card that is part of the selection carries the whole selection; any other carries itself.
   const dragIds = (fid: string) => (picked.has(fid) ? [...picked] : [fid]);
   const addTo = async (boardId: string | 'new') => {
     const bid = boardId === 'new' ? (await store.createBoard(projectId, 'New board')).id : boardId;
@@ -292,30 +277,7 @@ export function Library({ projectId, askUrl }: { projectId: string; askUrl: () =
     for (const fid of picked) await store.deleteFrame(fid);
     setPicked(new Set());
   };
-  const clear = () => { setFilter({ source: 'all', tags: [] }); setBoard(null); };
-  const tagList = tagCounts(scopeCards(cardsOf(all.map((i) => i.frame)), { kind: filter.archived ? 'archive' : 'home' }));
-  const cardFor = (i: (typeof items)[number]) => ({ ...cardOf(i.frame), versions: i.versions });
-  const filtering = !!(shownBoard || filter.query || filter.tags?.length || filter.multiPage || filter.hasComments || filter.unplaced || filter.archived || (filter.source && filter.source !== 'all'));
-
-  const versionsSlot = (i: (typeof items)[number]) =>
-    html`<span class="ver">${metaOf({ pages: pagesOf(i.frame), versions: i.versions })}</span>`;
-  const boardText = (i: (typeof items)[number]) => boardsOfItem(i).map((b) => b.name).join(', ');
-
-  return html`<div class="page library">
-    <div class="lib-bar">
-      <label class="search small"><${Icon} name="search" /><span class="sr">Search prototypes</span><input placeholder="Search prototypes" value=${filter.query ?? ''} onInput=${(e: Event) => setFilter({ ...filter, query: (e.target as HTMLInputElement).value })} /></label>
-      <${FilterPop} filter=${filter} onChange=${setFilter} tags=${tagList} />
-      <${ActiveFilters} filter=${filter} onChange=${setFilter} />
-      <span class="spacer"></span>
-      ${manyBoards && html`<select class="select" value=${shownBoard ?? ''} onChange=${(e: Event) => setBoard((e.target as HTMLSelectElement).value || null)} aria-label="Board">
-        <option value="">All boards</option>${boards.map((b) => html`<option key=${b.id} value=${b.id}>${b.name}</option>`)}
-      </select>`}
-      <select class="select" value=${sort} onChange=${(e: Event) => setSort((e.target as HTMLSelectElement).value as LibrarySort)} aria-label="Sort">
-        <option value="updated">Updated</option><option value="starred">Starred first</option><option value="added">Newest</option><option value="name">Name</option><option value="comments">Most notes</option>
-      </select>
-      <div class="seg" role="group" aria-label="View"><button type="button" aria-pressed=${view === 'grid'} onClick=${() => setView('grid')}>Grid</button><button type="button" aria-pressed=${view === 'list'} onClick=${() => setView('list')}>List</button></div>
-    </div>
-
+  return html`<${Fragment}>
     ${picked.size > 0 && html`<div class="selection-bar">
       <b>${picked.size} selected</b>
       <span class="faint">Add to</span>
@@ -331,43 +293,36 @@ export function Library({ projectId, askUrl }: { projectId: string; askUrl: () =
     ${all.length === 0 && html`<div class="empty-board" style="position:static;padding:40px 0"><div>
       <h2>No prototypes yet</h2><p>Or use Add, above, to pick files or link a folder.</p>
     </div></div>`}
-    ${all.length > 0 && shown.length === 0 && html`<div class="empty">${filter.archived && !filtering ? 'Nothing is archived.' : 'Nothing matches.'} <button type="button" class="btn ghost" onClick=${clear}>Clear filters</button></div>`}
+    ${all.length > 0 && items.length === 0 && html`<div class="empty">${view.archived && !query && !view.tags.length ? 'Nothing is archived.' : 'Nothing matches.'} <button type="button" class="btn ghost" onClick=${() => onClear?.()}>Clear filters</button></div>`}
 
-    ${view === 'grid'
-      ? html`<div class="lib-grid">
-          ${shown.map((i) => {
-            const f = i.frame;
-            const card = cardFor(i);
-            const s = Math.min(240 / f.w, 160 / f.h);
-            return html`<div class=${`lib-card${picked.has(i.id) ? ' picked' : ''}`} key=${i.id} data-card=${i.id} draggable="true" onDragStart=${(e: DragEvent) => startDrag(e, dragIds(i.id))}>
-              <button type="button" class="lib-thumb" onClick=${() => open(i.id)} aria-label=${`Open ${f.name}`}>
-                ${(pageCount(f) > 1 || i.versions > 1) && html`<span class="lib-sheet"></span>`}
-                <span class="lib-frame" style=${{ width: f.w * s, height: f.h * s }}>
-                  ${showsCover(f)
-                    ? html`<img class="frame-cover" src=${coverSrc(f)} alt="" />`
-                    : f.kind === 'url'
-                    ? html`<${LinkTile} frame=${f} />`
-                    : html`<iframe src=${frameSrc(f)} tabindex="-1" loading="lazy" sandbox=${SANDBOX} aria-hidden="true" style=${{ width: f.w, height: f.h, transform: `scale(${s})` }}></iframe>`}
-                </span>
-              </button>
-              <label class="lib-check"><input type="checkbox" checked=${picked.has(i.id)} onChange=${() => toggle(i.id)} aria-label=${`Select ${f.name}`} /></label>
-              <${StarButton} card=${card} />
-              <${RowMenu} ids=${dragIds(i.id)} name=${f.name} />
-              <div class="meta">
-                <b>${f.name}</b>
-                <${ReachNote} frame=${f} />
-                ${f.summary && html`<span class="lib-sum">${f.summary}</span>`}
-                <small>${manyBoards ? boardText(i) || 'Not on a board' : i.boards ? `${i.boards} board${i.boards > 1 ? 's' : ''}` : 'Not on a board'}${i.comments ? ` · ${i.comments} open` : ''}</small>
-                ${card.tags.length > 0 && html`<${Tags} tags=${card.tags} />`}
-                ${metaOf(card) && html`<div class="lib-ver"><span class="ver-chip">${metaOf(card)}</span></div>`}
-              </div>
-            </div>`;
-          })}
-        </div>`
-      : html`<ul class="rows lib-rows">
-          ${shown.map((i) => html`<${ProtoRow} key=${i.id} card=${cardFor(i)} onOpen=${() => open(i.id)} versions=${versionsSlot(i)} board=${manyBoards ? boardText(i) : undefined} drag=${dragIds(i.id)} pick=${{ checked: picked.has(i.id), onChange: () => toggle(i.id) }} />`)}
-        </ul>`}
-  </div>`;
+    <div class="lib-grid">
+      ${items.map((i) => {
+        const f = i.frame;
+        const s = Math.min(240 / f.w, 160 / f.h);
+        const card = cardOf(f);
+        return html`<div class=${`lib-card${picked.has(i.id) ? ' picked' : ''}`} key=${i.id} data-card=${i.id} draggable="true" onDragStart=${(e: DragEvent) => startDrag(e, dragIds(i.id))}>
+          <button type="button" class="lib-thumb" onClick=${() => open(i.id)} aria-label=${`Open ${f.name}`}>
+            <span class="lib-frame" style=${{ width: f.w * s, height: f.h * s }}>
+              ${showsCover(f)
+                ? html`<img class="frame-cover" src=${coverSrc(f)} alt="" />`
+                : f.kind === 'url'
+                ? html`<${LinkTile} frame=${f} />`
+                : html`<iframe src=${frameSrc(f)} tabindex="-1" loading="lazy" sandbox=${SANDBOX} aria-hidden="true" style=${{ width: f.w, height: f.h, transform: `scale(${s})` }}></iframe>`}
+            </span>
+          </button>
+          <label class="lib-check"><input type="checkbox" checked=${picked.has(i.id)} onChange=${() => toggle(i.id)} aria-label=${`Select ${f.name}`} /></label>
+          <${MoreMenu} label=${`More actions for ${f.name}`} items=${prototypeItems(f)} />
+          <div class="meta">
+            <b>${f.name}</b>
+            <${ReachNote} frame=${f} />
+            ${f.summary && html`<span class="lib-sum">${f.summary}</span>`}
+            ${card.tags.length > 0 && html`<${Tags} tags=${card.tags} />`}
+            <small class="lib-line">${cardLine({ comments: i.comments, versions: i.versions, pages: card.pages, boards: i.boards }, { hasBoard: boards.length > 0 })}</small>
+          </div>
+        </div>`;
+      })}
+    </div>
+  </${Fragment}>`;
 }
 
 /**

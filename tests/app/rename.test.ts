@@ -49,10 +49,12 @@ describe('renameFrame', () => {
   });
 });
 
-describe('Rename in a row menu', () => {
+describe('The rename dialog', () => {
+  // The grid card menu no longer has Rename; the dialog opens from the prototype view.
   const openRename = async (box: HTMLElement, name: string) => {
-    await click(box.querySelector(`button[aria-label="More actions for ${name}"]`)!);
-    await click(Array.from(box.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((b) => b.textContent!.trim() === 'Rename')!);
+    history.replaceState(null, '', '#/f/b/full');
+    await act(() => { window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    await click(Array.from(box.querySelectorAll('button')).find((b) => nameOf(b) === `Rename ${name}`)!);
   };
 
   it('opens a small dialog with the name selected, and Enter saves it', async () => {

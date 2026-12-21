@@ -22,11 +22,11 @@ describe('tag filter chips', () => {
   });
 });
 
-describe('utility buttons such as Filter', () => {
+describe('utility buttons such as View', () => {
   it('use a light fill and no outline', () => {
-    const util = rule(/^\.util \{([^}]*)\}/m);
+    const util = rule(/^\.btn \{([^}]*)\}/m);
     expect(util).toMatch(/border: 0/);
-    expect(util).toMatch(/background: var\(--panel\)/);
+    expect(util).toMatch(/background: var\(--raised\)/);
   });
 });
 
