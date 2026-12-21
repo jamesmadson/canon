@@ -34,12 +34,12 @@ describe('the note thread', () => {
     const box = await mount(Thread, { note: note(), sx: 0, sy: 0, onClose: () => {} });
     const icons = Array.from(box.querySelectorAll('button.icon'));
     expect(icons.map(label)).toEqual(['Close']);
-    expect(Array.from(box.querySelectorAll('.thread-head button')).map((b) => label(b) ?? b.textContent)).toEqual(['Resolve', 'Delete', 'Close']);
+    expect(Array.from(box.querySelectorAll('.msg-head button')).map((b) => label(b) ?? b.textContent)).toEqual(['More actions for this note', 'Resolve', 'Close']);
     expect(label(box.querySelector('textarea.field'))).toBe('Reply to this note');
   });
   it('says Reopen on a resolved thread', async () => {
     const box = await mount(Thread, { note: note({ resolved: true }), sx: 0, sy: 0, onClose: () => {} });
-    expect(box.querySelector('.thread-head button')?.textContent).toBe('Reopen');
+    expect(Array.from(box.querySelectorAll('.msg-head button')).map((b) => b.textContent)).toContain('Reopen');
   });
 });
 

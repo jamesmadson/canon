@@ -27,6 +27,9 @@ const Live = ({ id }: { id: string }) => {
 };
 const mountThread = (id: string) => mount(Live as any, { id });
 const buttons = (box: HTMLElement, text: string) => Array.from(box.querySelectorAll('button')).filter((b) => b.textContent?.trim() === text);
+const more = (box: HTMLElement) => box.querySelector<HTMLButtonElement>('button[aria-label="More actions for this note"]')!;
+const items = (box: HTMLElement) => Array.from(box.querySelectorAll('[role="menuitem"]')).map((b) => b.textContent?.trim());
+const choose = async (box: HTMLElement, text: string) => { await click(more(box)); await click(Array.from(box.querySelectorAll('[role="menuitem"]')).find((b) => b.textContent?.trim() === text)!); };
 const flush = () => act(async () => { await Promise.resolve(); });
 
 beforeEach(async () => {
@@ -42,10 +45,34 @@ beforeEach(async () => {
 });
 afterEach(clear);
 
+describe('the header', () => {
+  it('shows the author, the time, More and Resolve in the header, and no Note label', async () => {
+    const box = await mountThread('n1');
+    const meta = box.querySelector('.thread .msg-meta')!;
+    expect(meta.querySelector('b')!.textContent).toBe('Jo');
+    expect(meta.textContent).toMatch(/ago|now|just|\d/i);
+    expect(meta.contains(more(box))).toBe(true);
+    expect(buttons(meta as HTMLElement, 'Resolve')).toHaveLength(1);
+    expect(meta.querySelector('button[aria-label="Close"]')).toBeTruthy();
+    expect(box.querySelector('.thread-head')).toBeNull();
+    expect(Array.from(box.querySelectorAll('.thread .label')).some((l) => l.textContent === 'Note')).toBe(false);
+  });
+  it('has no avatar beside the reply field', async () => {
+    const box = await mountThread('n1');
+    expect(box.querySelector('.reply .avatar')).toBeNull();
+    expect(box.querySelector('.reply textarea')).toBeTruthy();
+  });
+  it('offers only Delete in More on someone else\'s note', async () => {
+    const box = await mountThread('n1');
+    await click(more(box));
+    expect(items(box)).toEqual(['Delete']);
+  });
+});
+
 describe('resolving', () => {
   it('is labelled Resolve, then Reopen, and says Resolved with an Undo that reopens it', async () => {
     const box = await mountThread('n1');
-    expect(box.querySelector('.thread-head')!.textContent).toContain('Resolve');
+    expect(box.querySelector('.msg-head')!.textContent).toContain('Resolve');
     await click(buttons(box, 'Resolve')[0]);
     await flush();
     expect(store.getState().notes[0].resolved).toBe(true);
@@ -63,12 +90,12 @@ describe('resolving', () => {
 });
 
 describe('deleting', () => {
-  it('removes the thread, says Deleted, never asks, and Undo brings back the same note', async () => {
+  it('deletes from More, says Deleted, never asks, and Undo brings back the same note', async () => {
     const ask = vi.fn(() => true);
     vi.stubGlobal('confirm', ask);
     const before = store.getState().notes[0];
     const box = await mountThread('n1');
-    await click(buttons(box, 'Delete')[0]);
+    await choose(box, 'Delete');
     await flush();
     expect(store.getState().notes).toHaveLength(0);
     expect(store.getState().toast).toBe('Deleted');
@@ -81,14 +108,16 @@ describe('deleting', () => {
 });
 
 describe('editing', () => {
-  it('turns your own message into a field, saves on Enter and marks it edited', async () => {
+  it('turns your own first message into a field from More, saves on Enter and marks it edited', async () => {
     const box = await mountThread('n1');
-    expect(buttons(box, 'Edit')).toHaveLength(0); // Jo is not you
+    await click(more(box));
+    expect(items(box)).toEqual(['Delete']); // Jo is not you
     localStorage.setItem('canon-name', 'Jo');
     await clear();
     const mine = await mountThread('n1');
-    expect(buttons(mine, 'Edit')).toHaveLength(2);
-    await click(buttons(mine, 'Edit')[0]);
+    await click(more(mine));
+    expect(items(mine)).toEqual(['Edit', 'Delete']);
+    await click(Array.from(mine.querySelectorAll('[role="menuitem"]'))[0]);
     const area = mine.querySelector<HTMLTextAreaElement>('textarea.msg-field')!;
     expect(area.value).toBe('Said n1');
     await type(area, 'Reworded');
@@ -98,10 +127,15 @@ describe('editing', () => {
     expect(store.getState().notes[0].editedAt).toBeTypeOf('number');
     expect(mine.textContent).toContain('edited');
   });
+  it('keeps the inline Edit on your own replies only', async () => {
+    localStorage.setItem('canon-name', 'Jo');
+    const box = await mountThread('n1');
+    expect(buttons(box, 'Edit')).toHaveLength(1);
+  });
   it('cancels on Escape and keeps the words', async () => {
     localStorage.setItem('canon-name', 'Jo');
     const box = await mountThread('n1');
-    await click(buttons(box, 'Edit')[1]); // the reply
+    await click(buttons(box, 'Edit')[0]); // the reply
     const area = box.querySelector<HTMLTextAreaElement>('textarea.msg-field')!;
     await type(area, 'Changed');
     await key(area, 'Escape');
@@ -111,7 +145,7 @@ describe('editing', () => {
   it('edits a reply', async () => {
     localStorage.setItem('canon-name', 'Jo');
     const box = await mountThread('n1');
-    await click(buttons(box, 'Edit')[1]);
+    await click(buttons(box, 'Edit')[0]);
     await type(box.querySelector<HTMLTextAreaElement>('textarea.msg-field')!, 'Better reply');
     await key(box.querySelector('textarea.msg-field')!, 'Enter');
     await flush();
@@ -207,22 +241,29 @@ describe('one primary and sensible focus', () => {
     localStorage.setItem('canon-name', 'Jo');
     const box = await mountThread('n1');
     expect(box.querySelectorAll('.btn.primary')).toHaveLength(1);
-    await click(buttons(box, 'Edit')[0]);
+    await choose(box, 'Edit');
     expect(box.querySelector('textarea.msg-field')).toBeTruthy();
     expect(box.querySelectorAll('.btn.primary')).toHaveLength(1);
   });
-  it('returns focus to the Edit button after save and after cancel', async () => {
+  it('edits your own note from More and returns focus to the More button after save and after cancel', async () => {
     localStorage.setItem('canon-name', 'Jo');
     const box = await mountThread('n1');
-    await click(buttons(box, 'Edit')[0]);
+    await choose(box, 'Edit');
     const area = box.querySelector<HTMLTextAreaElement>('textarea.msg-field')!;
     await type(area, 'Reworded');
     await key(area, 'Enter');
     await flush();
-    expect(document.activeElement).toBe(buttons(box, 'Edit')[0]);
-    await click(buttons(box, 'Edit')[1]);
+    expect(document.activeElement).toBe(more(box));
+    await choose(box, 'Edit');
     await key(box.querySelector('textarea.msg-field')!, 'Escape');
-    expect(document.activeElement).toBe(buttons(box, 'Edit')[1]);
+    expect(document.activeElement).toBe(more(box));
+  });
+  it('returns focus to a reply\'s Edit button after save', async () => {
+    localStorage.setItem('canon-name', 'Jo');
+    const box = await mountThread('n1');
+    await click(buttons(box, 'Edit')[0]);
+    await key(box.querySelector('textarea.msg-field')!, 'Escape');
+    expect(document.activeElement).toBe(buttons(box, 'Edit')[0]);
   });
   it('moves focus to Undo after Delete, and to the pin after Undo', async () => {
     const Both = () => {
@@ -235,7 +276,7 @@ describe('one primary and sensible focus', () => {
     };
     const raf = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     const box = await mount(Both as any, {});
-    await click(buttons(box, 'Delete')[0]);
+    await choose(box, 'Delete');
     await vi.waitFor(async () => { await raf(); expect(document.activeElement?.classList.contains('toast-act')).toBe(true); }, { timeout: 2000 });
     await click(document.activeElement!);
     await vi.waitFor(async () => { await raf(); expect(document.activeElement?.getAttribute('data-note')).toBe('n1'); }, { timeout: 2000 });

@@ -671,8 +671,7 @@ input, textarea { caret-color: var(--accent); }
   background: var(--pop); box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px var(--shadow-lg);
   display: flex; flex-direction: column; gap: 12px;
 }
-.thread-head { display: flex; align-items: center; gap: 2px; margin: 0 -6px; }
-.thread-head .spacer { flex: 1; }
+.msg-head { display: inline-flex; align-items: center; gap: 2px; margin: -4px -6px -4px auto; align-self: center; }
 .thread .msg { display: flex; gap: 10px; }
 .thread .msg p { margin: 2px 0 0; color: var(--text); white-space: pre-wrap; }
 .thread q { quotes: none; }
@@ -680,7 +679,6 @@ input, textarea { caret-color: var(--accent); }
 .msg-meta b { color: var(--text); font-weight: 600; font-size: var(--fs-meta); letter-spacing: 0; }
 .reply { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
 .reply .field { flex: 1; }
-.reply .avatar { margin-bottom: 5px; }
 .reply textarea.field { line-height: 20px; overflow-y: auto; }
 .thread .msg-main { flex: 1; min-width: 0; }
 .msg-edit { background: none; border: 0; padding: 0; color: var(--faint); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
