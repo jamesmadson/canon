@@ -106,6 +106,16 @@ describe('Home as plain cards', () => {
     expect(box.querySelectorAll('.recent')[1].querySelectorAll('.rcard')).toHaveLength(1);
   });
 
+  it('keeps ids unique when a starred prototype is also recent', async () => {
+    const cards = cardsOf([frame({ id: 'a', projectId: 'p1', starred: true }), frame({ id: 'b', projectId: 'p1' })]);
+    const box = await mount(HomeBody, props({ cards, projects: [project('p1', 'One')] }));
+    const ids = Array.from(box.querySelectorAll('[id]')).map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    box.querySelectorAll('.ropen').forEach((b) => {
+      expect(document.getElementById(b.getAttribute('aria-labelledby')!)!.closest('li')).toBe(b.closest('li'));
+    });
+  });
+
   it('has no arrow buttons on Recent', async () => {
     const box = await mount(HomeBody, props());
     const names = Array.from(box.querySelectorAll('button')).map((b) => nameOf(b));

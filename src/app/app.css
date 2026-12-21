@@ -938,8 +938,9 @@ button.ver-chip:hover { color: var(--text); }
 .addwrap .menu { top: calc(100% + 6px); bottom: auto; right: 0; left: auto; min-width: 260px; }
 .addwrap .add-pop { position: absolute; z-index: 10; top: calc(100% + 6px); right: 0; width: 260px; border-radius: 11px; background: var(--pop); box-shadow: 0 0 0 1px var(--line-strong), 0 16px 40px var(--shadow-lg); }
 .addwrap .add-pop .menu { position: static; min-width: 0; background: none; box-shadow: none; }
-.add-hint { margin: 0; padding: 4px 18px 12px; text-wrap: pretty; }
-.first .add-hint { margin-top: 16px; padding: 0; }
+.add-hint { margin: 0; text-wrap: pretty; }
+.add-pop .add-hint { padding: 4px 18px 12px; }
+.first .add-hint { margin-top: 16px; }
 .menu .clear { color: var(--soft); }
 .filter-panel button[aria-pressed="true"] { background: var(--raised); font-weight: 500; }
 .filter-panel button[aria-pressed="true"] span::before { content: "\2713\00a0"; }
@@ -1489,6 +1490,8 @@ button.ver-chip:hover { color: var(--text); }
   background: none; color: var(--soft); font-size: var(--fs-base); line-height: var(--lh-base);
 }
 .fnew svg { flex: none; }
+.fnew:active { transform: scale(0.97); }
+.fnew { transition: transform 120ms var(--ease); }
 
 @media (hover: hover) and (pointer: fine) {
   .rcard:hover .st { opacity: 1; }

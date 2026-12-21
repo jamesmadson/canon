@@ -23,12 +23,12 @@ function arrowsBetween(selector: string) {
 }
 
 /* ── Recent ────────────────────────────────────────────────────────────── */
-function RecentCard({ card, project, arriving, onOpen }: { card: Card; project: string; arriving: boolean; onOpen: (c: Card) => void }) {
+function RecentCard({ card, prefix, project, arriving, onOpen }: { card: Card; prefix: string; project: string; arriving: boolean; onOpen: (c: Card) => void }) {
   const meta = [project, metaOf(card)].filter(Boolean).join(' · ');
   return html`<li class=${`rcard${arriving ? ' arriving' : ''}`} data-card=${card.id} draggable="true" onDragStart=${(e: DragEvent) => startDrag(e, [card.id])}>
-    <button type="button" class="ropen" aria-labelledby=${`rn-${card.id}`} aria-describedby=${`rm-${card.id}`} onClick=${() => onOpen(card)}></button>
+    <button type="button" class="ropen" aria-labelledby=${`${prefix}n-${card.id}`} aria-describedby=${`${prefix}m-${card.id}`} onClick=${() => onOpen(card)}></button>
     <span class="rshot"><${Thumb} card=${card} big /></span>
-    <span class="rcap"><b id=${`rn-${card.id}`}>${card.name}</b><small id=${`rm-${card.id}`}>${meta}</small></span>
+    <span class="rcap"><b id=${`${prefix}n-${card.id}`}>${card.name}</b><small id=${`${prefix}m-${card.id}`}>${meta}</small></span>
     <${StarButton} card=${card} />
   </li>`;
 }
@@ -37,7 +37,7 @@ function RecentRow({ title, id, cards, projectName, arriving, onOpen }: { title:
   return html`<section class="recent" aria-labelledby=${id}>
     <div class="fhead"><h2 id=${id}>${title}</h2></div>
     <ul class="rrow" onKeyDown=${arrowsBetween('.ropen')}>
-      ${cards.map((c) => html`<${RecentCard} key=${c.id} card=${c} project=${projectName(c.projectId)} arriving=${arriving === c.stack} onOpen=${onOpen} />`)}
+      ${cards.map((c) => html`<${RecentCard} key=${c.id} card=${c} prefix=${id === 'recent-h' ? 'r' : 's'} project=${projectName(c.projectId)} arriving=${arriving === c.stack} onOpen=${onOpen} />`)}
     </ul>
   </section>`;
 }
