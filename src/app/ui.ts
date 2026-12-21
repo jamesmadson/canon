@@ -256,34 +256,37 @@ export function Library({ projectId, query, view, onClear }: { projectId: string
     items.push({ ...lead, versions: stack.length });
   }
   const boards = store.boardsOf(projectId);
+  // Bulk actions reach only the cards on screen: a picked card that was archived or filtered out is dropped.
+  const shownIds = new Set(items.map((i) => i.id));
+  const chosen = [...picked].filter((id) => shownIds.has(id));
   useHomeProbe(items.map((i) => i.frame));
   const toggle = (fid: string) => {
-    const next = new Set(picked);
+    const next = new Set(chosen);
     next.has(fid) ? next.delete(fid) : next.add(fid);
     setPicked(next);
   };
   const open = (fid: string) => openPrototype(all.find((i) => i.id === fid)!.frame);
   // A card that is part of the selection carries the whole selection; any other carries itself.
-  const dragIds = (fid: string) => (picked.has(fid) ? [...picked] : [fid]);
+  const dragIds = (fid: string) => (chosen.includes(fid) ? chosen : [fid]);
   const addTo = async (boardId: string | 'new') => {
     const bid = boardId === 'new' ? (await store.createBoard(projectId, 'New board')).id : boardId;
-    for (const fid of picked) await store.placeOnBoard(bid, fid);
-    store.toast(`Added ${picked.size} to ${store.getState().boards.find((b) => b.id === bid)?.name}.`);
+    for (const fid of chosen) await store.placeOnBoard(bid, fid);
+    store.toast(`Added ${chosen.length} to ${store.getState().boards.find((b) => b.id === bid)?.name}.`);
     setPicked(new Set());
     if (boardId === 'new') go(`/b/${bid}`);
   };
   const remove = async () => {
-    if (!confirm(`Delete ${picked.size} prototype${picked.size > 1 ? 's' : ''} from the project, every board, and their notes?`)) return;
-    for (const fid of picked) await store.deleteFrame(fid);
+    if (!confirm(`Delete ${chosen.length} prototype${chosen.length > 1 ? 's' : ''} from the project, every board, and their notes?`)) return;
+    for (const fid of chosen) await store.deleteFrame(fid);
     setPicked(new Set());
   };
   return html`<${Fragment}>
-    ${picked.size > 0 && html`<div class="selection-bar">
-      <b>${picked.size} selected</b>
+    ${chosen.length > 0 && html`<div class="selection-bar">
+      <b>${chosen.length} selected</b>
       <span class="faint">Add to</span>
       ${boards.map((b) => html`<button type="button" class="btn" key=${b.id} onClick=${() => addTo(b.id)}>${b.name}</button>`)}
       <button type="button" class="btn" onClick=${() => addTo('new')}><${Icon} name="plus" />New board</button>
-      <${MoveSelected} ids=${[...picked]} onDone=${() => setPicked(new Set())} />
+      <${MoveSelected} ids=${chosen} onDone=${() => setPicked(new Set())} />
       <span class="spacer"></span>
       <button type="button" class="btn ghost danger" onClick=${remove}><${Icon} name="trash" />Delete</button>
       <button type="button" class="btn ghost" onClick=${() => setPicked(new Set())}>Clear</button>
@@ -300,7 +303,7 @@ export function Library({ projectId, query, view, onClear }: { projectId: string
         const f = i.frame;
         const s = Math.min(240 / f.w, 160 / f.h);
         const card = cardOf(f);
-        return html`<div class=${`lib-card${picked.has(i.id) ? ' picked' : ''}`} key=${i.id} data-card=${i.id} draggable="true" onDragStart=${(e: DragEvent) => startDrag(e, dragIds(i.id))}>
+        return html`<div class=${`lib-card${chosen.includes(i.id) ? ' picked' : ''}`} key=${i.id} data-card=${i.id} draggable="true" onDragStart=${(e: DragEvent) => startDrag(e, dragIds(i.id))}>
           <button type="button" class="lib-thumb" onClick=${() => open(i.id)} aria-label=${`Open ${f.name}`}>
             <span class="lib-frame" style=${{ width: f.w * s, height: f.h * s }}>
               ${showsCover(f)
@@ -310,7 +313,7 @@ export function Library({ projectId, query, view, onClear }: { projectId: string
                 : html`<iframe src=${frameSrc(f)} tabindex="-1" loading="lazy" sandbox=${SANDBOX} aria-hidden="true" style=${{ width: f.w, height: f.h, transform: `scale(${s})` }}></iframe>`}
             </span>
           </button>
-          <label class="lib-check"><input type="checkbox" checked=${picked.has(i.id)} onChange=${() => toggle(i.id)} aria-label=${`Select ${f.name}`} /></label>
+          <label class="lib-check"><input type="checkbox" checked=${chosen.includes(i.id)} onChange=${() => toggle(i.id)} aria-label=${`Select ${f.name}`} /></label>
           <${MoreMenu} label=${`More actions for ${f.name}`} items=${prototypeItems(f)} />
           <div class="meta">
             <b>${f.name}</b>

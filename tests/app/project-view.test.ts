@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 
 // The real store runs over a fake database: it reads these lists and every write lands in `writes`.
-const db = vi.hoisted(() => ({ lists: {} as Record<string, unknown[]>, writes: [] as [string, any][] }));
+const db = vi.hoisted(() => ({ lists: {} as Record<string, unknown[]>, writes: [] as [string, any][], removed: [] as string[] }));
 vi.mock('../../src/app/db', async (orig) => ({
   ...(await orig<typeof import('../../src/app/db')>()),
   getAll: async (name: string) => db.lists[name] ?? [],
   put: async (name: string, value: unknown) => { db.writes.push([name, value]); },
+  remove: async () => {},
+  removeFrameDeep: async (id: string) => { db.removed.push(id); },
 }));
 
 import * as store from '../../src/app/store';
@@ -17,6 +19,7 @@ import { clear, click, frame, mount, project, unnamed } from './helpers/dom';
 const T = 1_700_000_000_000;
 const seed = () => {
   db.writes = [];
+  db.removed = [];
   db.lists = {
     projects: [project('p1', 'Pricing')],
     boards: [], placements: [], notes: [],
@@ -113,6 +116,30 @@ describe('the project view', () => {
     expect(names(box)).not.toContain('Single plan');
     expect(names(box)).toHaveLength(3);
     expect(store.getState().toast).toMatch(/^Archived Single plan/);
+  });
+
+  it('keeps an archived card out of the grid until Show archived is on', async () => {
+    const box = await page();
+    await click(box.querySelector('[data-card="c"] .more')!);
+    await click(items(box).find((i) => i.textContent === 'Archive')!);
+    await settle();
+    expect(names(box)).not.toContain('Single plan');
+    await click(box.querySelector('.lib-bar button[aria-haspopup="menu"]')!);
+    await click(items(box).find((i) => i.textContent === 'Show archived')!);
+    expect(names(box).sort()).toEqual(['Old idea', 'Single plan']);
+  });
+
+  it('bulk Delete reaches only the picked cards that are still shown', async () => {
+    const box = await page();
+    for (const id of ['a', 'c']) await click(box.querySelector(`[data-card="${id}"] .lib-check input`)!);
+    await click(box.querySelector('[data-card="c"] .more')!);
+    await click(items(box).find((i) => i.textContent === 'Archive')!);
+    await settle();
+    expect(box.querySelector('.selection-bar b')!.textContent).toBe('1 selected');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await click(Array.from(box.querySelectorAll<HTMLButtonElement>('.selection-bar button')).find((b) => b.textContent === 'Delete')!);
+    await settle();
+    expect(db.removed).toEqual(['a']);
   });
 
   it('shows a prototype with versions as one card', async () => {
