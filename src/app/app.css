@@ -662,7 +662,7 @@ input, textarea { caret-color: var(--accent); }
 .lib-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lib-bar .spacer { flex: 1; }
 /* The same bar above the board view, which fills the rest of the page. */
-.board-bar { padding: 0 24px 12px; }
+.board-bar { padding: 24px 24px 16px; background: none; }
 .prow .brd { min-width: 0; font-size: var(--fs-meta); letter-spacing: 0; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .selection-bar {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--r-md);
@@ -1027,6 +1027,10 @@ button.link:hover { color: var(--text); }
   display: flex; flex-direction: column; gap: 8px; text-align: left;
 }
 .bar-pop .row { justify-content: flex-end; }
+.focus .topbar .bar-note .bar-pop { top: calc(100% + 8px); bottom: auto; left: auto; right: 0; transform: none; }
+.focus .topbar .vb-note { position: relative; }
+.focus .topbar .vb-note .badge { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--bg); }
+.versions-pop .vrow[disabled] { opacity: .45; }
 
 .scard .cver { display: block; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; }
 
@@ -1223,6 +1227,7 @@ button.link:hover { color: var(--text); }
   .topbar .crumb input { flex: 1; width: auto; }
   .topbar .tabs { order: 3; flex: 1 0 100%; margin-left: -8px; overflow-x: auto; }
   .page { padding: 16px; }
+  .board-bar { padding: 16px 16px 12px; }
   .lib-bar .spacer { display: none; }
   .search.small { flex: 1 1 200px; max-width: none; }
   .lib-bar { position: relative; }
@@ -1351,7 +1356,7 @@ button.link:hover { color: var(--text); }
 .focus-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .focus-main .focus-stage { min-height: 0; }
 .focus-main .rowmenu.zoom-float { position: absolute; right: 36px; bottom: 24px; z-index: 5; }
-.zoom-float .menu-trigger { background: var(--ctl-fill); font: 500 var(--fs-meta) var(--mono); letter-spacing: 0; }
+.zoom-float .menu-trigger { background: var(--ctl-fill); font: 500 var(--fs-meta) var(--sans); letter-spacing: 0; }
 .focus .topbar .menu-trigger { background: var(--ctl-fill); }
 /* The name comes first: the device widths give up their numbers as the bar narrows. */
 @container (max-width: 1500px) { .tb-mid .w { display: none; } }
