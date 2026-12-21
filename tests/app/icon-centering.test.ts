@@ -21,6 +21,6 @@ describe('the prototype name keeps its room in the top bar', () => {
   });
 
   it('gives the device widths up before the name is cut', () => {
-    expect(css).toMatch(/@container \(max-width: 1180px\) \{ \.tb-mid \.w \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 1500px\) \{ \.tb-mid \.w \{ display: none; \}/);
   });
 });
