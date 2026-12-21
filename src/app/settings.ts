@@ -54,8 +54,7 @@ export function SettingsDialog({ onClose, returnTo, onOpen }: { onClose: () => v
         ${APPEARANCES.map((a) => html`<button type="button" key=${a.value} aria-pressed=${choice === a.value} onClick=${() => pick(a.value)}>${a.label}</button>`)}
       </div>
     </section>
-    ${(canInstall || safari) && html`<section class="set-sec" aria-labelledby="set-install">
-      <h4 id="set-install">Install Canon</h4>
+    ${(canInstall || safari) && html`<section class="set-sec">
       ${canInstall
         ? html`<button type="button" class="install" onClick=${() => store.install()}>
             <img src="/canon/icons/canon-192.png" alt="" width="28" height="28" />
