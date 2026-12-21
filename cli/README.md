@@ -29,6 +29,12 @@ Cursor, in `.cursor/mcp.json`:
 { "mcpServers": { "canon": { "command": "npx", "args": ["-y", "usecanon", "mcp"] } } }
 ```
 
+## Notes your agent can act on
+
+1. Pin a note to any element of a prototype in Canon.
+2. Ask your agent to read the notes and fix them, for example “Read the notes on the pricing page and fix them.” It calls `canon_notes`, which names each element with a CSS selector.
+3. The fix comes back as the next version. Your note stays on the element it was about, marked as from the earlier version.
+
 ## Pairing
 
 The first time an agent uses a tool, it gets a link. Open it in the browser where Canon lives. Canon asks "Connect <agent name> to Canon?" and you choose Connect or Cancel. Each agent pairs on its own. You can disconnect one from the Agents list in Canon's sidebar. The pairings are kept in `~/.canon/mcp.json`.

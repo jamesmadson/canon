@@ -4,29 +4,22 @@ import Thumb from './Thumb.astro';
 import type { ThumbKey } from '../../lib/thumbs';
 import { withBase } from '../../lib/withBase';
 import HeroVariantStyles from './HeroVariantStyles.astro';
-import { EXTRAS, TABS, TAB_OF_CARD } from './heroVariants';
+import { TABS, TAB_OF_CARD } from './heroVariants';
 import Terminal from './Terminal.astro';
 import { tie } from '../../lib/words';
 
 /**
- * The alternate hero. Eight prototypes sit loose, each with a chip naming where
- * it lives, then line up in the Home shelf of Canon's window, where the chip
- * becomes the source line. The cards are laid out in their final grid places;
- * the loose state is only a transform per card, set by the script.
- * Without the script, or with reduced motion, the filed state is what shows.
+ * The homepage hero. Eight prototypes start as tabs in a browser that also has
+ * a prototype page open. The tabs crowd into slivers, then the prototypes file
+ * into the Home shelf of Canon's window, where the tab's source becomes the
+ * source line. The cards are laid out in their final grid places; the tab
+ * state is only a transform per card, set by the script. Without the script,
+ * or with reduced motion, the filed state is what shows.
  */
 interface Props {
   waitlistUrl?: string;
-  /**
-   * 'tabs' is the homepage hero: a browser with eight readable tabs and a
-   * prototype page open, which crowds into slivers, then files into Canon.
-   * 'scatter' (the earlier hero) has loose cards instead of tabs. 'cards'
-   * (/hero-c/) spreads the cards past the container's edges and has no prompt.
-   * They share the prompt box (except 'cards'), the window and the script.
-   */
-  variant?: 'scatter' | 'cards' | 'tabs';
 }
-const { waitlistUrl = '', variant = 'tabs' } = Astro.props;
+const { waitlistUrl = '' } = Astro.props;
 
 interface Card {
   k: ThumbKey;
@@ -76,7 +69,7 @@ const LABEL = `A Claude Code session. You ask it: “${PROMPT}” It adds ${tota
 const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
 ---
 
-<section class:list={['hero hero-b', variant === 'cards' && 'hero-c', variant === 'tabs' && 'hero-tabs']} aria-labelledby="h-hero">
+<section class="hero hero-b hero-tabs" aria-labelledby="h-hero">
   <HeroText waitlistUrl={waitlistUrl} />
 
   <div class="hpanel" aria-hidden="true">
@@ -94,13 +87,10 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
     <div class="hgrain" style={`background-image: url(${withBase('/texture/grain.png')})`}></div>
   </div>
 
-  {variant !== 'cards' && (
-    <Terminal prompt={PROMPT} added={ADDED} reply={DONE} label={LABEL} title="fieldnote · claude" />
-  )}
+  <Terminal prompt={PROMPT} added={ADDED} reply={DONE} label={LABEL} title="fieldnote · claude" />
 
-  <div class="sstage" aria-hidden="true" data-scatter data-variant={variant}>
+  <div class="sstage" aria-hidden="true" data-scatter data-variant="tabs">
     <div class="sclip">
-    {variant === 'tabs' && (
       <div class="bframe">
         <div class="bdots"><i></i><i></i><i></i></div>
         <div class="btabs">
@@ -135,17 +125,6 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
           </div>
         </div>
       </div>
-    )}
-      {variant === 'cards' && (
-        <div class="xcards">
-          {EXTRAS.map(([k, fx, fy, rot, sc, phone], n) => (
-            <div class:list={['xcard', phone && 'xphone']} style={`--fx:${fx};--fy:${fy}px;--rot:${rot}deg;--sc:${sc};--dep:${Math.min(1, Math.max(0.35, (sc - 0.5) * 2.2)).toFixed(2)};z-index:${Math.round(sc * 10)};--n:${n}`}>
-              <div class="sh"></div>
-              <Thumb k={k} />
-            </div>
-          ))}
-        </div>
-      )}
       <div class="sapp">
         <div class="sbg fx"><div class="sbg-main"></div></div>
         <div class="wn-rail fx">
@@ -203,7 +182,7 @@ const ADDED = `Added ${total} prototypes to ${PROJECTS.length} projects`;
   import '../../scripts/scatter';
 </script>
 
-{variant !== 'scatter' && <HeroVariantStyles />}
+<HeroVariantStyles />
 
 <style is:global>
   /* Text, then the prompt, then the stage. From 1100px the prompt moves up

@@ -16,7 +16,7 @@ const ITEMS = [
 ];
 
 const path = Astro.url.pathname.replace(/\/$/, '');
-const isHome = path === withBase('/').replace(/\/$/, '') || ['/hero-a', '/hero-c', '/hero-d'].some((p) => path === withBase(p));
+const isHome = path === withBase('/').replace(/\/$/, '');
 const onSkills = path.startsWith(withBase('/skills'));
 const current = ITEMS.findIndex((it) => (it.section === null ? onSkills : false));
 // Sections link in page on the homepage and to the homepage everywhere else.
@@ -28,7 +28,7 @@ const href = (it: (typeof ITEMS)[number]) => (isHome && it.section ? `#${it.sect
     <span class="pill-glide" aria-hidden="true"></span>
     {
       ITEMS.map((it, i) => (
-        <a href={href(it)} data-section={it.section ?? undefined} data-ga="nav_section" data-ga-section={it.section ?? 'skills'} aria-current={i === current ? 'page' : undefined}>
+        <a href={href(it)} data-section={it.section ?? undefined} aria-current={i === current ? 'page' : undefined}>
           {it.label}
         </a>
       ))

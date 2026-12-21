@@ -9,9 +9,6 @@
  */
 export const WAITLIST_URL = 'https://formspree.io/f/xrpqqjqb';
 
-/** The Google Analytics 4 measurement ID. Only the marketing pages use it, never the app. */
-export const GA_ID = 'G-F4MW70DVD4';
-
 export const REPO_URL = 'https://github.com/jamesmadson/canon';
 export const ISSUES_URL = 'https://github.com/jamesmadson/canon/issues';
 export const SETUP_COMMAND = 'claude mcp add canon --scope user -- npx -y usecanon mcp';
