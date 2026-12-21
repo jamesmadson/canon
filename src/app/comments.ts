@@ -346,7 +346,7 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
   return html`<div ref=${pop.ref} class="thread" style=${pop.style} onPointerDown=${(e: Event) => e.stopPropagation()}>
     <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
       editable=${false} editing=${editingFirst} onEditing=${setEditingFirst}
-      head=${html`<span class="msg-head"><${MoreMenu} label="More actions for this note" items=${menu} /><button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button><button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button></span>`}
+      head=${html`<div class="msg-head"><${MoreMenu} label="More actions for this note" items=${menu} /><button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button><button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button></div>`}
       page=${note.page && frame && isMulti(frame) ? pageName(note.page) : undefined}
       below=${note.anchor && html`<p class="note-on">On ${note.anchor.label ? html`<span class="note-label" title=${note.anchor.selector}>${note.anchor.label}</span>` : html`<code title=${note.anchor.selector}>${note.anchor.selector}</code>`}${isLost(note) && html`<span>Element not found, shown where it was left</span>`}</p>`} />
     ${note.carriedFrom && html`<${CarriedLine} note=${note} />`}
