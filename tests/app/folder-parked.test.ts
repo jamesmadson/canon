@@ -12,11 +12,16 @@ vi.mock('../../src/app/db', async (orig) => ({
 import * as vault from '../../src/app/vault';
 import * as store from '../../src/app/store';
 import { Sidebar } from '../../src/app/sidebar';
-import { clear, frame, mount, project } from './helpers/dom';
+import { clear, click, frame, mount, project } from './helpers/dom';
 
 afterEach(() => { clear(); vi.restoreAllMocks(); });
 
-const rail = () => mount(Sidebar, { route: { name: 'home' } as any, activeProject: null });
+const rail = async () => {
+  const box = await mount(Sidebar, { route: { name: 'home' } as any, activeProject: null });
+  await click(box.querySelector('.settings-btn')!);
+  return box;
+};
+const dialog = (box: HTMLElement) => box.querySelector('[role="dialog"]')!;
 
 describe('the folder library is parked', () => {
   it('offers no Save to a folder, Reconnect or Stop saving, only Back up and Restore', async () => {
@@ -25,9 +30,9 @@ describe('the folder library is parked', () => {
     for (const status of ['none', 'unsupported', 'needs-permission', 'connected'] as const) {
       store.setVault(status === 'connected' ? { status, name: 'x', saving: false } as any : status === 'needs-permission' ? { status, name: 'x' } as any : { status });
       const box = await rail();
-      const labels = Array.from(box.querySelectorAll('.store button')).map((b) => b.textContent?.trim());
+      const labels = Array.from(dialog(box).querySelectorAll('.store button')).map((b) => b.textContent?.trim());
       expect(labels).toEqual(['Back up', 'Restore']);
-      expect(box.querySelector('.store')!.textContent).toContain('Only in this browser');
+      expect(dialog(box).querySelector('.store')!.textContent).toContain('Only in this browser');
       clear();
     }
   });
@@ -36,7 +41,8 @@ describe('the folder library is parked', () => {
     db.tables = { projects: [], boards: [], frames: [], placements: [], notes: [], agents: [] };
     await store.load();
     const box = await rail();
-    expect(box.querySelector('.store')).toBeNull();
+    expect(dialog(box)).not.toBeNull();
+    expect(dialog(box).querySelector('.store')).toBeNull();
     expect(box.textContent).not.toContain('Only in this browser');
     expect(box.textContent).not.toContain('Try the sample project');
   });

@@ -1,18 +1,14 @@
-/** The left rail: search, Home, Starred, Archive, projects with counts, tags with counts, and the paired agent. */
-import { useEffect, useMemo, useState } from 'preact/hooks';
+/** The left rail: Canon, search, Home, projects, Connect an agent and Settings. */
+import { useEffect, useState } from 'preact/hooks';
 import * as store from './store';
 import * as vault from './vault';
-import { type Address, buildAddress } from './lib/address';
-import { askTagMenu, sameTag } from './lib/tagbar';
-import { cardsOf, countPrototypes, scopeCards, tagCounts } from './lib/home';
-import { CHROME_BLOCKED, bridgeView, removeAgent, subscribeBridge } from './bridge/client';
-import { Avatar } from './comments';
-import { html, Icon, go, ago, useStore } from './shared';
+import type { Address } from './lib/address';
+import { countPrototypes } from './lib/home';
+import { bridgeView, subscribeBridge } from './bridge/client';
+import { html, Icon, go, useStore } from './shared';
 import { isMac, openSearch } from './palette';
-import { tryDestination } from './lib/tryout';
 import { orderProjects } from './lib/projects';
 import { askProjectName } from './lib/naming';
-import { FeedbackFoot } from './feedback';
 import { Settings } from './settings';
 import { ConnectRow } from './connect';
 import { ThemeDot } from './themedot';
@@ -32,38 +28,6 @@ export function pickBackup() {
   input.click();
 }
 
-/* ── Where the library is kept ─────────────────────────────────────────── */
-/** The folder library is parked (it lost data in review), so the rail offers only a downloaded backup and a restore. */
-function Storage() {
-  return html`<div class="store">
-    <div class="store-line warn"><span class="dot"></span><span>Only in this browser. Back up now and then.</span></div>
-    <div class="store-tools">
-      <button type="button" onClick=${() => vault.downloadBackup()}>Back up</button><button type="button" onClick=${pickBackup}>Restore</button>
-    </div>
-  </div>`;
-}
-
-/* ── The paired agent ──────────────────────────────────────────────────── */
-function Agents() {
-  const { agents, connected, connecting, blocked } = useBridge();
-  if (!agents.length) return null;
-  const disconnect = (id: string, name: string) => {
-    if (confirm(`Disconnect ${name}? It will stop adding prototypes to Canon, and nothing already here is deleted. To connect it again, ask it to run canon_pair and open the link it gives you.`)) removeAgent(id).catch(() => store.toast(`Could not disconnect ${name}.`));
-  };
-  return html`<div class="agents" role="group" aria-label="Connected agents">
-    ${[...agents].sort((a, b) => a.name.localeCompare(b.name)).map((a) => {
-      const state = connected.has(a.id) ? 'on' : connecting.has(a.id) ? 'wait' : 'off';
-      const label = { on: 'connected', wait: 'connecting', off: 'not connected' }[state];
-      return html`<div class="agent" key=${a.id}>
-        <span class="dot" data-state=${state} aria-hidden="true"></span>
-        <span class="agent-name"><b>${a.name}</b> ${label}</span>
-        <button type="button" class="btn ghost" aria-label=${`Disconnect ${a.name}`} onClick=${() => disconnect(a.id, a.name)}>Disconnect</button>
-      </div>`;
-    })}
-    ${blocked && html`<p class="agent-note" role="alert">${CHROME_BLOCKED}</p>`}
-  </div>`;
-}
-
 /* ── The rail ──────────────────────────────────────────────────────────── */
 const here = (on: boolean) => (on ? 'page' : undefined);
 
@@ -72,18 +36,8 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
   const [dropOn, setDropOn] = useState<string | null>(null);
   // A drag that ends anywhere else leaves no project lit.
   useEffect(() => { const off = () => setDropOn(null); addEventListener('dragend', off); addEventListener('drop', off); return () => { removeEventListener('dragend', off); removeEventListener('drop', off); }; }, []);
-  const cards = useMemo(() => cardsOf(s.frames), [s.frames]);
-  const live =scopeCards(cards, { kind: 'home' });
-  const starred = scopeCards(cards, { kind: 'starred' }).length;
-  const allTags = tagCounts(live);
-  const tags = allTags.slice(0, 8);
   const projects = orderProjects(s.projects);
   const countIn = (id: string) => countPrototypes(s.frames, { projectId: id });
-  const me = store.myName();
-  const sample = async () => {
-    const { project, board, ring, note } = await store.createSampleProject();
-    location.hash = tryDestination(project.id, board.id, { target: null }, ring.id, note.id);
-  };
   const newProject = async () => {
     const made = await store.createProject();
     askProjectName(made.id);
@@ -97,8 +51,6 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
     <div class="rail-scroll">
       <nav aria-label="Library">
         <a class="ni" href="#/" aria-current=${here(route.name === 'home' && !route.tags?.length)}><${Icon} name="home" size=${14} /><span>Home</span><em>${countPrototypes(s.frames)}</em></a>
-        <a class="ni" href="#/starred" aria-current=${here(route.name === 'starred')}><${Icon} name="star" size=${14} /><span>Starred</span><em>${starred}</em></a>
-        <a class="ni" href="#/archive" aria-current=${here(route.name === 'archive')}><${Icon} name="archive" size=${14} /><span>Archive</span></a>
       </nav>
       <div class="sh"><span>Projects</span><button type="button" class="ibtn" aria-label="New project" onClick=${newProject}><${Icon} name="plus" size=${14} /></button></div>
       <nav aria-label="Projects">
@@ -108,29 +60,11 @@ export function Sidebar({ route, activeProject }: { route: Address; activeProjec
           onDrop=${(e: DragEvent) => { if (!carries(e)) return; e.preventDefault(); e.stopPropagation(); setDropOn(null); void moveTo(draggedIds(e), { id: p.id }); }}>
           <${Icon} name="project" size=${14} /><span>${p.name}</span><em>${countIn(p.id)}</em>
         </a>`)}
-        ${projects.length === 0 && !(route.name === 'home' && s.frames.length === 0) && html`<button type="button" class="ni sample" onClick=${sample}><${Icon} name="spark" size=${14} /><span>Try the sample project</span></button>`}
       </nav>
-      ${tags.length > 0 && html`<div class="sh"><span>Tags</span></div>
-        <nav aria-label="Tags">
-          ${tags.map(({ tag, count }) => html`<a class="ni tg" key=${tag} href=${buildAddress({ name: 'home', tags: [tag] })} aria-current=${here(route.name === 'home' && route.tags?.length === 1 && sameTag(route.tags[0], tag))}><i aria-hidden="true"></i><span>${tag}</span><em>${count}</em></a>`)}
-          ${allTags.length > tags.length && html`<a class="ni see-all" href="#/" onClick=${askTagMenu}><span>See all ${allTags.length} tags</span></a>`}
-        </nav>`}
     </div>
-    ${!store.isInstalled() && store.canInstall() && html`<button type="button" class="install" onClick=${() => store.install()}>
-      <img src="/canon/icons/canon-192.png" alt="" width="28" height="28" />
-      <span><b>Install Canon</b><small>Its own window, in your Dock or taskbar</small></span>
-    </button>`}
-    ${!store.isInstalled() && !store.canInstall() && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent) && html`<div class="install hint">
-      <img src="/canon/icons/canon-192.png" alt="" width="28" height="28" />
-      <span><b>Install Canon</b><small>In Safari: File, then Add to Dock</small></span>
-    </div>`}
     <div class="rail-foot">
-      ${me ? html`<div class="me"><${Avatar} name=${me} /><span>${me}</span></div>` : null}
-      ${s.frames.length > 0 && html`<${Storage} />`}
       <${ConnectRow} />
-      <${Agents} />
       <${Settings} />
-      <${FeedbackFoot} />
     </div>
   </aside>`;
 }

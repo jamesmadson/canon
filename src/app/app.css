@@ -1084,8 +1084,8 @@ button.ver-chip:hover { color: var(--text); }
   .focus .topbar .show-board.quiet-link:active, .focus .topbar .show-board .quiet-link:active { transform: none; }
   .cards.arriving > .scard:not(.arriving), .scard.arriving .card-main, .scard.arriving *, .scard.zipped .th { animation: none !important; }
   .zip { display: none; }
-  .more, .move-item, .toast-act, .settings-btn, .settings-pop .seg button { transition: none; }
-  .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-pop .seg button:active { transform: none; }
+  .more, .move-item, .toast-act, .settings-btn, .settings-dialog .seg button { transition: none; }
+  .more:active, .move-item:active, .toast-act:active, .settings-btn:active, .settings-dialog .seg button:active { transform: none; }
   .find, .ni, .ibtn, .util, .add, .st, .th, .bar .seg button, .connect-btn { transition: none; }
   .find:active, .ibtn:active, .util:active, .add:active, .st:active, .bar .seg button:active, .connect-btn:active { transform: none; }
   .rcard, .folder, .sheet, .fnew { transition: none; }
@@ -1341,11 +1341,15 @@ button.ver-chip:hover { color: var(--text); }
 .settings { position: relative; }
 .settings-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--h-nav); padding: 0 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; text-align: left; transition: transform 120ms var(--ease); }
 .settings-btn:active { transform: scale(0.97); }
-.settings-pop { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; width: 244px; padding: 12px; display: flex; flex-direction: column; gap: 8px; border-radius: 11px; background: var(--pop); box-shadow: 0 0 0 1px var(--line-strong), 0 16px 40px var(--shadow-lg); }
-.settings-pop .seg { display: flex; padding: 3px; border-radius: var(--r-btn); background: var(--panel); }
-.settings-pop .seg button { flex: 1; height: 30px; padding: 0 6px; border: 0; border-radius: var(--r-btn); background: none; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; white-space: nowrap; transition: transform 120ms var(--ease); }
-.settings-pop .seg button:active { transform: scale(0.97); }
-.settings-pop .seg button[aria-pressed="true"] { background: var(--ground); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shadow); }
+.settings-dialog { width: 480px; max-height: calc(100vh - 48px); overflow: auto; }
+.set-sec { display: flex; flex-direction: column; gap: 8px; }
+.set-sec h4 { margin: 0; font-size: var(--fs-meta); letter-spacing: 0; font-weight: 500; color: var(--soft); }
+.settings-dialog .seg { display: flex; }
+.settings-dialog .seg button { flex: 1; height: 30px; padding: 0 6px; white-space: nowrap; transition: transform 120ms var(--ease); }
+.settings-dialog .seg button:active { transform: scale(0.97); }
+.settings-dialog .seg button[aria-pressed="true"] { background: var(--ground); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shadow); }
+.settings-dialog .install { margin-top: 0; }
+.settings-dialog .agents { margin-top: 0; padding-top: 0; border-top: 0; }
 @media (hover: hover) and (pointer: fine) { .settings-btn:hover { background: var(--rail-hover); color: var(--text); } }
 
 /* Quiet links into a board: text, not buttons. */

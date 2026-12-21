@@ -255,10 +255,4 @@ describe('the filter through the app', () => {
     expect(location.hash).toBe('#/');
     expect(names()).toHaveLength(4);
   });
-
-  it('sends a sidebar tag to the same filter', async () => {
-    const box = await mount(App as ComponentType, {});
-    const link = Array.from(box.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Tags"] a')).find((a) => a.textContent?.startsWith('Billing'))!;
-    expect(link.getAttribute('href')).toBe('#/?tag=Billing');
-  });
 });

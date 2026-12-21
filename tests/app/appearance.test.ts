@@ -88,7 +88,9 @@ describe('the Settings panel', () => {
     localStorage.setItem(APPEARANCE_KEY, 'light');
     const box = await mount(Settings, {});
     await click(box.querySelector('.settings-btn')!);
-    const group = box.querySelector('[role="group"]')!;
+    const dialog = box.querySelector('[role="dialog"][aria-labelledby]')!;
+    expect(nameOf(dialog)).toBe('Settings');
+    const group = dialog.querySelector('[role="group"]')!;
     expect(nameOf(group)).toBe('Appearance');
     const buttons = Array.from(group.querySelectorAll('button'));
     expect(buttons.map((b) => b.textContent)).toEqual(['Match system', 'Light', 'Dark']);
