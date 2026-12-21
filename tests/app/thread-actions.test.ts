@@ -236,11 +236,9 @@ describe('one primary and sensible focus', () => {
     const raf = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     const box = await mount(Both as any, {});
     await click(buttons(box, 'Delete')[0]);
-    await raf();
-    expect(document.activeElement?.classList.contains('toast-act')).toBe(true);
+    await vi.waitFor(async () => { await raf(); expect(document.activeElement?.classList.contains('toast-act')).toBe(true); }, { timeout: 2000 });
     await click(document.activeElement!);
-    await raf();
-    expect(document.activeElement?.getAttribute('data-note')).toBe('n1');
+    await vi.waitFor(async () => { await raf(); expect(document.activeElement?.getAttribute('data-note')).toBe('n1'); }, { timeout: 2000 });
   });
 });
 

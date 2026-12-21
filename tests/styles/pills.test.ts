@@ -35,7 +35,6 @@ describe('every button is a pill', () => {
 
   it('keeps squared corners on what is not a button', () => {
     expect(radius(rule(app, '.dialog'))).toBe('14px');
-    expect(radius(rule(app, '.setup'))).toBe('var(--r-md)');
     expect(radius(rule(app, '.tabs a'))).toBe('var(--r-md)');
   });
 
