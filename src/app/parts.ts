@@ -168,21 +168,18 @@ export function PasteHint({ className = '' }: { className?: string }) {
 export function AddMenu({ onWay, label = 'Add prototype', primary = false }: { onWay: (w: Way) => void; label?: string; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    addEventListener('pointerdown', away);
-    addEventListener('keydown', esc);
-    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', esc); };
-  }, [open]);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+  useDismiss(open, close, wrap, button);
+  useMenuKeys(open, wrap);
+  const opener = (e: KeyboardEvent) => { if (!open && e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } };
   const pick = (w: Way) => { setOpen(false); onWay(w); };
-  return html`<div class="addwrap" ref=${wrap}>
+  return html`<div class="addwrap" ref=${wrap} onKeyDown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && open) close(); }}>
     ${primary
-      ? html`<button type="button" class="add" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="plus" size=${14} />${label}</button>`
-      : html`<button type="button" class="ibtn" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)}><${Icon} name="plus" size=${14} /></button>`}
+      ? html`<button type="button" ref=${button} class="add" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)} onKeyDown=${opener}><${Icon} name="plus" size=${14} />${label}</button>`
+      : html`<button type="button" ref=${button} class="ibtn" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)} onKeyDown=${opener}><${Icon} name="plus" size=${14} /></button>`}
     ${open && html`<div class="add-pop">
-      <div class="menu" role="menu"><${WayButtons} pick=${pick} /></div>
+      <div class="menu" role="menu" aria-label=${label}><${WayButtons} pick=${pick} /></div>
       <${PasteHint} />
     </div>`}
   </div>`;
