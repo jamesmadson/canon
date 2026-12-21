@@ -3,7 +3,6 @@
  * renders the homepage component.
  *
  *   node tests/helpers/renderPage.mjs index        the homepage, at /
- *   node tests/helpers/renderPage.mjs hero-a       the earlier terminal hero
  */
 import { createServer } from 'vite';
 import { getViteConfig } from 'astro/config';

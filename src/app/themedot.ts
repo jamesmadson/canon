@@ -12,7 +12,7 @@ export function showingDark(): boolean {
 }
 
 /**
- * The mark's dot is the light and dark switch, as on /try/. Hover previews
+ * The mark's dot is the light and dark switch, as in the site header. Hover previews
  * the other theme: a crescent in light, rays in dark.
  */
 export function ThemeDot() {

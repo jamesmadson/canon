@@ -5,7 +5,7 @@ import { withBase } from '../../lib/withBase';
 import { tie } from '../../lib/words';
 
 /**
- * The hero's words and actions, shared by every hero variant. "Try it with
+ * The hero’s words and actions. "Try it with
  * your agent" opens a panel under the buttons with the setup command. Without
  * script the panel is simply open and its button is hidden. The hosted
  * waitlist is not in the hero; the hosted section lower down has its own form.
@@ -20,10 +20,10 @@ interface Props {
   <p class="lede lede-hero rise rise-2">{tie('Links, zips and agent builds, filed by project on your machine.')}</p>
   <div class="mcp-scope" data-mcp>
     <div class="cta rise rise-3">
-      <a class="hbtn hbtn-primary" href={withBase('/app/')} data-ga="open_app" data-ga-location="hero">Open the app</a>
+      <a class="hbtn hbtn-primary" href={withBase('/app/')}>Open the app</a>
       <button type="button" class="hbtn" data-mcp-toggle aria-expanded="false" aria-controls="mcp-panel">Try it with your agent</button>
     </div>
-    <p class="try-line rise rise-3">Or <a href={withBase('/try/')} data-ga="open_try" data-ga-location="hero">click through a sample team’s prototypes</a>, with nothing to&nbsp;install.</p>
+    <p class="try-line rise rise-3">Or <a href={withBase('/app/#try')}>open a sample project in the app</a>, with nothing to&nbsp;install.</p>
     <div class="mcp">
       <div class="mcp-panel" id="mcp-panel" role="group" aria-labelledby="mcp-label">
         <p class="mcp-label" id="mcp-label">{tie('Connect your agent')}</p>
@@ -37,22 +37,22 @@ interface Props {
             </div>
             <div class="mcp-cmd" data-mcp-agent="Claude Code">
               <p class="mcp-where">{tie('Claude Code, in your terminal')}</p>
-              <CopyField command={SETUP_COMMAND} name="the setup command" location="hero" />
+              <CopyField command={SETUP_COMMAND} name="the setup command" />
             </div>
             <div class="mcp-cmd" data-mcp-agent="Codex">
               <p class="mcp-where">{tie('Codex, in ~/.codex/config.toml')}</p>
-              <CopyField command={CODEX_CONFIG} name="the Codex config" location="hero" />
+              <CopyField command={CODEX_CONFIG} name="the Codex config" />
             </div>
             <div class="mcp-cmd" data-mcp-agent="Cursor">
               <p class="mcp-where">{tie('Cursor, in .cursor/mcp.json')}</p>
-              <CopyField command={CURSOR_CONFIG} name="the Cursor config" location="hero" />
+              <CopyField command={CURSOR_CONFIG} name="the Cursor config" />
             </div>
           </li>
-          <li><p>Open <a href={withBase('/app/')} data-ga="open_app" data-ga-location="hero_steps">Canon</a> in Chrome.</p></li>
+          <li><p>Open <a href={withBase('/app/')}>Canon</a> in Chrome.</p></li>
           <li><p>{tie('Ask your agent to connect to Canon. Open the link it gives you in a new tab and approve it. Chrome asks to allow local network access: allow it.')}</p></li>
         </ol>
         <p class="mcp-note">
-          {'Every agent, in more detail: '}<a href={`${REPO_URL}#connect-your-agent`} data-ga="readme_click">the&nbsp;README</a>.
+          {'Every agent, in more detail: '}<a href={`${REPO_URL}#connect-your-agent`}>the&nbsp;README</a>.
         </p>
       </div>
     </div>

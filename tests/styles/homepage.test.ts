@@ -7,9 +7,12 @@ const root = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
 /** The homepage as HTML, rendered by Astro in a child process. */
-function render(waitlistUrl = '', hero = 'scatter'): string {
-  const out = execFileSync('node', ['tests/helpers/renderHome.mjs', waitlistUrl, hero], { cwd: root, encoding: 'utf8', maxBuffer: 20_000_000 });
-  return out.slice(out.indexOf('\u0001') + 1);
+function render(waitlistUrl = ''): string {
+  const out = execFileSync('node', ['tests/helpers/renderHome.mjs', waitlistUrl], { cwd: root, encoding: 'utf8', maxBuffer: 20_000_000 });
+  const html = out.slice(out.indexOf('\u0001') + 1);
+  // The hero's browser and Canon window are a decorative picture (aria-hidden) with their own sample page; these checks are about the page's own words.
+  const stage = html.indexOf('<div class="sstage"');
+  return html.slice(0, stage) + html.slice(html.indexOf('</section>', stage));
 }
 
 const text = (html: string) =>
@@ -25,11 +28,9 @@ const text = (html: string) =>
 const WAITLIST = 'https://example.test/join';
 let closed = '';
 let open = '';
-let terminal = '';
 beforeAll(() => {
   closed = render('');
   open = render(WAITLIST);
-  terminal = render('', 'terminal');
 }, 120_000);
 
 describe('the commands and feedback link', () => {
@@ -78,11 +79,6 @@ describe('the pictures', () => {
       expect(t).toContain('settings-new.zip');
       expect(t).toContain('Make Team the default plan.');
     }
-  });
-
-  it('keeps the terminal hero prompt on the earlier hero', () => {
-    expect(terminal).toContain('data-type="Add the single screen version of the welcome flow"');
-    expect(text(terminal)).toContain('“Welcome, single screen”');
   });
 
   // Mutation: rename the section back, or drop the project row under the three cards.
@@ -282,7 +278,7 @@ describe('words', () => {
   // Mutation: go back to a line break, or drop the tie on a sentence's last two words.
   it('sets each sentence of a two-sentence heading in its own block span, tied at the end', () => {
     const heads = [...closed.matchAll(/<h([12])\b[^>]*>((?:<span class="sent">[^<]*<\/span>)+)<\/h\1>/g)];
-    expect(heads).toHaveLength(5);
+    expect(heads).toHaveLength(6);
     for (const h of heads) {
       const spans = [...h[2].matchAll(/<span class="sent">([^<]*)<\/span>/g)].map((m) => m[1]);
       expect(spans).toHaveLength(2);
@@ -357,14 +353,11 @@ describe('motion', () => {
     }
   });
 
-  // Mutation: drop the pause when the hero is off screen, or the fade before the reset.
-  it('loops the hero demo, fading before the reset and pausing when unseen', () => {
-    expect(script).toMatch(/function loop\(/);
-    expect(script).toContain("root.classList.add('fading')");
-    expect(script).toContain("root.classList.remove('fading')");
-    expect(script).toContain("document.addEventListener('visibilitychange'");
+  it('plays the agent demo once, with no looping hero demo left in the script', () => {
+    expect(script).not.toMatch(/function loop\(/);
+    expect(script).not.toContain('fading');
     expect(script).toContain('new IntersectionObserver');
-    expect(styles).toMatch(/\.motion \.fading \[data-step\][\s\S]*?opacity: 0 !important;\s*transition: opacity 360ms var\(--ease\)/);
+    expect(styles).not.toContain('.fading');
   });
 
   it('uses the one curve and moves only by transform and opacity', () => {

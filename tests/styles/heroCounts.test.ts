@@ -10,14 +10,12 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 const flat = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;| /g, ' ').replace(/\s+/g, ' ');
 
 let html = '';
-let heroD = '';
 beforeAll(() => {
   const page = (name: string) => {
     const out = execFileSync('node', ['tests/helpers/renderPage.mjs', name], { cwd: root, encoding: 'utf8', maxBuffer: 20_000_000 });
     return out.slice(out.indexOf('\u0001') + 1);
   };
   html = page('index');
-  heroD = page('hero-d');
 }, 180_000);
 
 const heroText = () => html.slice(html.indexOf('class="htext"'), html.indexOf('class="hpanel"'));
@@ -61,7 +59,7 @@ describe('three projects and eight prototypes, everywhere', () => {
     expect(TAB_OF_CARD).toHaveLength(8);
     expect(new Set(TAB_OF_CARD).size).toBe(8);
     for (const n of TAB_OF_CARD) expect(n).toBeLessThan(8);
-    expect(heroD.match(/data-tab-of="\d"/g)).toHaveLength(8);
+    expect(html.match(/data-tab-of="\d"/g)).toHaveLength(8);
   });
 
   it('draw every prototype in the hero with a thumbnail of real words, not bars alone', () => {

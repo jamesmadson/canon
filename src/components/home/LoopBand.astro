@@ -1,0 +1,57 @@
+---
+import { tie } from '../../lib/words';
+
+/**
+ * The note loop in three drawn steps: a note pinned to the Team option of a
+ * plan choice, the agent line that reads it and its reply, and version 4 with
+ * Team selected and the pin still on it. Drawn in HTML and CSS, so there is
+ * nothing to load.
+ */
+const OPTIONS = ['Solo', 'Team'];
+---
+
+<section class="band" id="loop" aria-labelledby="h-loop">
+  <div class="bhead">
+    <h2 id="h-loop"><span class="sent">Leave a note.</span><span class="sent">Your agent does the rest.</span></h2>
+    <p class="lede">{tie('Pin a note to any element of a prototype. Ask your agent to read the notes and fix them. The fix comes back as the next version, with your note still on the element it was about.')}</p>
+  </div>
+  <ol class="loop">
+    <li class="panel loop-step">
+      <span class="num" aria-hidden="true">1</span>
+      <div class="loop-pic" role="img" aria-label="A plan choice with two options, Solo and Team. Solo is selected. A pin on Team carries the note: Make the Team plan the default.">
+        <div class="loop-opts" aria-hidden="true">
+          {OPTIONS.map((o) => (
+            <span class:list={['loop-opt', o === 'Solo' && 'on']}>
+              {o}
+              {o === 'Team' && <span class="loop-pin">MO</span>}
+            </span>
+          ))}
+        </div>
+        <p class="loop-note" aria-hidden="true">{tie('Make the Team plan the default.')}</p>
+      </div>
+    </li>
+    <li class="panel loop-step">
+      <span class="num" aria-hidden="true">2</span>
+      <div class="loop-pic" role="img" aria-label="Your agent is asked: Read the notes on the pricing page and fix them. It reads them with the canon_notes tool and replies: Changed the default to Team. Added version 4.">
+        <p class="loop-say" aria-hidden="true">{tie('Read the notes on the pricing page and fix them.')}</p>
+        <p class="loop-reply" aria-hidden="true">{tie('Changed the default to Team. Added version 4.')}</p>
+        <p class="loop-tool mono" aria-hidden="true">canon_notes</p>
+      </div>
+    </li>
+    <li class="panel loop-step">
+      <span class="num" aria-hidden="true">3</span>
+      <div class="loop-pic" role="img" aria-label="Version 4 of the plan choice. Team is now selected, and the same pin is still on Team, marked From version 3.">
+        <p class="loop-ver" aria-hidden="true">{tie('Version 4')}</p>
+        <div class="loop-opts" aria-hidden="true">
+          {OPTIONS.map((o) => (
+            <span class:list={['loop-opt', o === 'Team' && 'on']}>
+              {o}
+              {o === 'Team' && <span class="loop-pin">MO</span>}
+            </span>
+          ))}
+        </div>
+        <p class="loop-from" aria-hidden="true">{tie('From version 3')}</p>
+      </div>
+    </li>
+  </ol>
+</section>

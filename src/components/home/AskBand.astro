@@ -14,7 +14,7 @@ import { ASK_LINKS, askHref } from '../../lib/askLinks';
     {
       ASK_LINKS.map((l) => (
         <li>
-          <a class="ask-link" href={askHref(l)} target="_blank" rel="noopener" data-ga="ask_click" data-ga-location={l.name}>
+          <a class="ask-link" href={askHref(l)} target="_blank" rel="noopener">
             {l.path && (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
                 <path d={l.path} />

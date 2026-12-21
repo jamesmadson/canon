@@ -12,10 +12,8 @@ const page = (name: string) => {
 };
 
 let html = '';
-let heroA = '';
 beforeAll(() => {
   html = page('index');
-  heroA = page('hero-a');
 }, 120_000);
 
 const stage = () => html.slice(html.indexOf('data-scatter'), html.indexOf('</section>', html.indexOf('data-scatter')));
@@ -137,26 +135,16 @@ describe('the scattered hero at /', () => {
     expect(statSync(join(root, 'public/texture/hero-grain-960.webp')).size).toBeLessThan(120 * 1024);
   });
 
+  it('links the sample line to the sample in the app', () => {
+    expect(html).toContain('href="/canon/app/#try"');
+    expect(html).toContain('open a sample project in the app');
+    expect(html).not.toContain('/try/');
+  });
+
   it('is the default hero of the homepage', () => {
     expect(read('src/pages/index.astro')).not.toContain('hero=');
-    expect(read('src/components/home/HomePage.astro')).toContain("hero = 'tabs'");
+    expect(read('src/components/home/HeroScatter.astro')).toContain('hero hero-b hero-tabs');
     expect(html).toContain('class="hero hero-b hero-tabs"');
-  });
-});
-
-describe('the earlier terminal hero at /hero-a/', () => {
-  it('is kept out of search results and still draws the terminal and the app window', () => {
-    expect(heroA).toContain('<meta name="robots" content="noindex">');
-    expect(heroA).toContain('class="term');
-    expect(heroA).toContain('class="stage');
-    expect(heroA).not.toContain('data-scatter');
-    expect(read('src/pages/hero-a.astro')).toContain('hero="terminal"');
-  });
-
-  it('is its own page, and the old /hero-b/ address lands on the homepage', () => {
-    expect(existsSync(join(root, 'src/pages/hero-a.astro'))).toBe(true);
-    expect(existsSync(join(root, 'src/pages/hero-b.astro'))).toBe(false);
-    expect(read('astro.config.mjs')).toContain("'/hero-b': '/canon/'");
   });
 });
 
