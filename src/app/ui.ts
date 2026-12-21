@@ -20,7 +20,7 @@ import { currentAddress, openHash, replaceAddress } from './lib/nav';
 import { chooseView, setStartPage } from './lib/pageview';
 import { CHROME_BLOCKED, type PairLink, pairNotice, parsePairLink, saveAgent, waitForConnection } from './bridge/client';
 import { SearchHost } from './palette';
-import { RenameHost } from './rename';
+import { RenameHost, askRenameBoard } from './rename';
 import { SameNameHost } from './samename';
 import { Sidebar, useBridge } from './sidebar';
 import { type Card, type Scope, cardOf, cardsOf, countPrototypes, scopeCards, tagCounts } from './lib/home';
@@ -173,10 +173,14 @@ export function ProjectView({ address, askUrl }: { address: Extract<Address, { n
     const target = boardId ?? (await store.ensureBoard(id)).id;
     replaceAddress({ name: 'project', project: id, tab: 'prototypes', view: 'board', board: target });
   };
+  const onNewBoard = async () => {
+    const made = await store.createBoard(id, 'Untitled board');
+    replaceAddress({ name: 'project', project: id, tab: 'prototypes', view: 'board', board: made.id });
+  };
   const tagList = tagCounts(scopeCards(cardsOf(store.libraryItems(id).map((i) => i.frame)), { kind: look.archived ? 'archive' : 'home' }));
   const bar = html`<${Fragment}>
     <label class="search small"><${Icon} name="search" /><span class="sr">Search prototypes</span><input placeholder="Search prototypes" value=${query} onInput=${(e: Event) => setQuery((e.target as HTMLInputElement).value)} /></label>
-    <${ViewMenu} state=${look} onChange=${setLook} tags=${tagList} view=${mode} boards=${boards} board=${board?.id ?? null} tidy=${board?.arrangement === 'tidy'} onView=${onView}
+    <${ViewMenu} state=${look} onChange=${setLook} tags=${tagList} view=${mode} boards=${boards} board=${board?.id ?? null} tidy=${board?.arrangement === 'tidy'} onView=${onView} onNewBoard=${onNewBoard} onRenameBoard=${() => board && askRenameBoard(board.id)}
       onTidy=${(on: boolean) => { if (board) void store.setArrangement(board.id, on ? 'tidy' : 'free'); }} />
   <//>`;
   return html`<div class="main" onDragOver=${(e: DragEvent) => { if (carries(e)) return; e.preventDefault(); setDrop(true); }} onDragLeave=${(e: DragEvent) => !e.relatedTarget && setDrop(false)} onDrop=${onDrop}>

@@ -17,9 +17,11 @@ interface Props {
   tidy: boolean;
   onView: (view: 'grid' | 'board', board?: string) => void;
   onTidy: (on: boolean) => void;
+  onNewBoard: () => void;
+  onRenameBoard: () => void;
 }
 
-export function ViewMenu({ state, onChange, tags, view, boards, board, tidy, onView, onTidy }: Props) {
+export function ViewMenu({ state, onChange, tags, view, boards, board, tidy, onView, onTidy, onNewBoard, onRenameBoard }: Props) {
   const several = boards.length > 1;
   const items: MenuItem[] = [{ kind: 'group', label: 'View' }, { kind: 'radio', label: 'Grid', checked: view === 'grid', onSelect: () => onView('grid') }];
   if (!several) items.push({ kind: 'radio', label: 'Board', checked: view === 'board', onSelect: () => onView('board') });
@@ -27,6 +29,8 @@ export function ViewMenu({ state, onChange, tags, view, boards, board, tidy, onV
     items.push({ kind: 'group', label: 'Board' });
     for (const b of boards) items.push({ kind: 'radio', label: b.name, checked: view === 'board' && board === b.id, onSelect: () => onView('board', b.id) });
   }
+  items.push({ label: 'New board', onSelect: onNewBoard });
+  if (view === 'board' && board) items.push({ label: 'Rename board', onSelect: onRenameBoard });
   items.push(
     { kind: 'separator' },
     { kind: 'group', label: 'Sort' },
