@@ -95,6 +95,23 @@ describe('MoreMenu', () => {
     expect(trigger(withText).querySelector('svg')).toBeNull();
   });
 
+  it('opens above the trigger when a panel item would not fit below', async () => {
+    const rect = { top: 600, bottom: 632, left: 700, right: 732, width: 32, height: 32, x: 700, y: 600, toJSON: () => ({}) } as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+    const tall = await mountMenu([{ kind: 'panel', label: 'Move', panelLabel: 'Move it', panel: () => h('div', null, 'Picker') }]);
+    await click(trigger(tall));
+    const menu = tall.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu.style.bottom).not.toBe('auto');
+    expect(menu.style.top).toBe('auto');
+    await click(items(tall)[0]);
+    expect(tall.querySelector<HTMLElement>('[role="dialog"]')!.style.top).toBe('auto');
+    clear();
+    const short = await mountMenu(plain(1));
+    await click(trigger(short));
+    expect(short.querySelector<HTMLElement>('[role="menu"]')!.style.top).not.toBe('auto');
+    spy.mockRestore();
+  });
+
   it('closes on Tab', async () => {
     const box = await mountMenu(plain(2));
     await click(trigger(box));

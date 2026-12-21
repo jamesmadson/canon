@@ -29,7 +29,7 @@ type Props = {
 };
 
 /** The items as a list of nodes, with the ones after a group heading gathered into a labelled group. */
-function renderItems(items: MenuItem[], select: (item: MenuItem, after?: () => void) => void): ComponentChildren[] {
+function renderItems(items: MenuItem[], select: (item: MenuItem) => void): ComponentChildren[] {
   const out: ComponentChildren[] = [];
   let group: { label: string; nodes: ComponentChildren[] } | null = null;
   const flush = () => {
@@ -69,7 +69,8 @@ export function MoreMenu({ label, items, text, icon, chevron, className = '', al
 
   const show = () => {
     const r = button.current!.getBoundingClientRect();
-    const height = Math.min(items.length * 40 + 16, 420);
+    // A panel (the move picker) is taller than the menu that opens it, so leave room for it.
+    const height = items.some((i) => i.kind === 'panel') ? 330 : Math.min(items.length * 40 + 16, 420);
     const above = r.bottom + height > innerHeight && r.top > height;
     // Fixed, so a list's own scrolling never clips it; above the trigger when there is no room below.
     const side = align === 'end' ? { left: 'auto', right: `${innerWidth - r.right}px` } : { left: `${r.left}px`, right: 'auto' };
@@ -82,7 +83,7 @@ export function MoreMenu({ label, items, text, icon, chevron, className = '', al
     if (open) return close();
     show();
   };
-  const select = (item: MenuItem, _after?: () => void) => {
+  const select = (item: MenuItem) => {
     if (item.kind === 'panel') return setPanel(items.indexOf(item));
     if (item.kind === 'check') return item.onSelect();
     close();
