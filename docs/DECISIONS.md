@@ -2491,9 +2491,22 @@ D-59 in this repository.
 
 The site already calls the skill Prune, but the plugin here still installed
 as deter, so the skill’s page told people to install a plugin the
-marketplace did not list and linked to a folder that was not here. The
-plugin folder, its manifest, the skill’s own name, the marketplace entry,
-the README and the tests now say prune. As D-14 and D-59 ask, the old name
-still lands somewhere: the marketplace maps deter to prune, so an existing
-install is carried over with a notice, and /skills/deter/ redirects to the
-Prune page beside the older dieter address.
+marketplace did not list, and its entry named a source folder that was not
+here. The plugin folder, its manifest, the skill’s own name, the marketplace
+entry, the README and the tests now say prune. As D-14 and D-59 ask, the old
+name still lands somewhere: the marketplace maps deter to prune, so an
+existing install is carried over with a notice, and /skills/deter/ redirects
+to the Prune page beside the older dieter address.
+
+### D-165 · Lath is in this repository and its marketplace · 2026-12-27
+
+**Status:** decided by James on 2026-12-27, in conversation. Carries out
+D-118 in this repository.
+
+Lath’s page on the site says it installs from the Canon marketplace, and
+its entry names a folder here as its source. Neither was true: the skill
+had only been built where development happens. Lath 1.2.0 is now in
+`plugin/lath` as it stands there, with its four references, its check
+script and its licence, and the marketplace lists it beside Graft, Strata
+and Prune. The README names four plugins. Graft, Strata and Prune stay at
+the versions already here.

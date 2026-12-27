@@ -1,0 +1,10 @@
+{
+  "name": "lath",
+  "description": "Low-fidelity wireframes as one self-contained HTML file, drawn from a closed kit of twelve parts plus twelve chat and app parts: black line on white, one 1.5px stroke, solid black only for what you can act on, heights on the 8px raster, real copy, a states list beside every screen, and numbered pins in Canon orange for notes.",
+  "version": "1.2.0",
+  "license": "MIT",
+  "author": {
+    "name": "James Madson",
+    "url": "https://jamesmadson.github.io/canon/"
+  }
+}

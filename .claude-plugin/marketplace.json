@@ -1,6 +1,6 @@
 {
   "name": "canon",
-  "description": "James Madson's design skills for AI agents: graft, strata, prune.",
+  "description": "James Madson's design skills for AI agents: strata, lath, prune and graft.",
   "owner": {
     "name": "James Madson",
     "url": "https://jamesmadson.github.io/canon/"
@@ -25,6 +25,16 @@
       },
       "category": "design",
       "source": "./plugin/strata"
+    },
+    {
+      "name": "lath",
+      "description": "Wireframes before visual design. Sketches a screen from a brief as one HTML file, from twelve parts plus twelve chat and app parts, with a states list beside it and numbered notes.",
+      "author": {
+        "name": "James Madson",
+        "url": "https://jamesmadson.github.io/canon/"
+      },
+      "category": "design",
+      "source": "./plugin/lath"
     },
     {
       "name": "prune",
