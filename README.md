@@ -54,14 +54,14 @@ Canon also ships three Claude Code plugins of its own:
   trunk, subagents as forks, compactions as diamonds.
 - **strata** keeps a record of what users actually said, in dated layers,
   under pseudonyms, with verbatim kept apart from interpretation.
-- **deter** is a review that removes: every finding priced against the
+- **prune** is a review that removes: every finding priced against the
   surface's job, one thing kept, at most one thing missing.
 
 ```
 /plugin marketplace add jamesmadson/canon
 ```
 
-Then install `graft`, `strata` or `deter`. Sources are in `plugin/`.
+Then install `graft`, `strata` or `prune`. Sources are in `plugin/`.
 
 ## Run it locally
 

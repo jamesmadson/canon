@@ -21,6 +21,16 @@ describe('plugin marketplace', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  // Claude Code moves an install made under an old name to the new one
+  // through this map. Without the entry it reports the old plugin as not
+  // found in the marketplace (D-59).
+  it('carries an install made as deter over to prune', () => {
+    const names = marketplace.plugins.map((p: { name: string }) => p.name);
+    expect(names).not.toContain('deter');
+    expect(names).toContain('prune');
+    expect(marketplace.renames).toMatchObject({ deter: 'prune' });
+  });
+
   for (const plugin of marketplace.plugins as { name: string; source: string }[]) {
     // A marketplace entry pointing at a directory that does not exist installs
     // nothing and fails only on the user's machine.

@@ -2483,3 +2483,17 @@ the name in the header switches between light and dark, and the choice
 is kept in the same setting the app reads, so both open in the same mode.
 Dark mode uses the app’s dark tokens. Prototype pictures and their tints
 stay light in both modes.
+
+### D-164 · The plugin in this repository is renamed to Prune · 2026-12-27
+
+**Status:** decided by James on 2026-12-27, in conversation. Carries out
+D-59 in this repository.
+
+The site already calls the skill Prune, but the plugin here still installed
+as deter, so the skill’s page told people to install a plugin the
+marketplace did not list and linked to a folder that was not here. The
+plugin folder, its manifest, the skill’s own name, the marketplace entry,
+the README and the tests now say prune. As D-14 and D-59 ask, the old name
+still lands somewhere: the marketplace maps deter to prune, so an existing
+install is carried over with a notice, and /skills/deter/ redirects to the
+Prune page beside the older dieter address.

@@ -1,6 +1,6 @@
 {
   "name": "canon",
-  "description": "James Madson's design skills for AI agents: graft, strata, deter.",
+  "description": "James Madson's design skills for AI agents: graft, strata, prune.",
   "owner": {
     "name": "James Madson",
     "url": "https://jamesmadson.github.io/canon/"
@@ -27,14 +27,17 @@
       "source": "./plugin/strata"
     },
     {
-      "name": "deter",
+      "name": "prune",
       "description": "Less, but better. A review that removes — every finding priced against the surface's job, one thing kept, at most one thing missing, and never an unrequested rewrite.",
       "author": {
         "name": "James Madson",
         "url": "https://jamesmadson.github.io/canon/"
       },
       "category": "design",
-      "source": "./plugin/deter"
+      "source": "./plugin/prune"
     }
-  ]
+  ],
+  "renames": {
+    "deter": "prune"
+  }
 }

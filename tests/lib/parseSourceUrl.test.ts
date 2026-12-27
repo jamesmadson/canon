@@ -3,8 +3,8 @@ import { parseSourceUrl } from '../../src/lib/parseSourceUrl';
 
 describe('parseSourceUrl', () => {
   it('parses a subtree URL into owner, repo, and path', () => {
-    const result = parseSourceUrl('https://github.com/jamesmadson/canon/tree/main/plugin/deter');
-    expect(result).toEqual({ owner: 'jamesmadson', repo: 'canon', path: 'plugin/deter' });
+    const result = parseSourceUrl('https://github.com/jamesmadson/canon/tree/main/plugin/prune');
+    expect(result).toEqual({ owner: 'jamesmadson', repo: 'canon', path: 'plugin/prune' });
   });
 
   it('parses a repo-root URL with an empty path', () => {

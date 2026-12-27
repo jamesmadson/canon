@@ -2,16 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { skillSchema } from '../../src/content/skillSchema';
 
 const validSkill = {
-  slug: 'deter',
-  name: 'Deter',
+  slug: 'prune',
+  name: 'Prune',
   tagline: 'A tagline.',
   story: 'A story.',
-  sourceUrl: 'https://github.com/jamesmadson/canon/tree/main/plugin/deter/skills/deter',
+  sourceUrl: 'https://github.com/jamesmadson/canon/tree/main/plugin/prune/skills/prune',
   sourceAuthor: 'James Madson',
   license: 'MIT',
   tools: ['claude'],
   previewType: 'image',
-  previewAssets: ['/previews/deter.svg'],
+  previewAssets: ['/previews/prune.svg'],
   prompt: 'Do the thing.',
   notice: ['It did the thing.', 'It stopped there.'],
   next: 'Ask for the next thing.',
@@ -22,7 +22,7 @@ const validSkill = {
 describe('skillSchema', () => {
   it('parses a valid skill entry', () => {
     const result = skillSchema.parse(validSkill);
-    expect(result.name).toBe('Deter');
+    expect(result.name).toBe('Prune');
   });
 
   it('rejects an unknown tool value', () => {
