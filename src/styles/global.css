@@ -1,5 +1,4 @@
 @import "tailwindcss" source(none);
-@import "./tints.css";
 @source "../**/*.{astro,ts,mdx}";
 @plugin "@tailwindcss/typography";
 
@@ -17,9 +16,10 @@
    so the "/canon" deploy base is hardcoded here. If the deploy path ever changes,
    update these alongside astro.config.mjs (site/base) and buildInstallScript.ts. */
 
-/* Geist for everything, IBM Plex Mono for commands (D-132). Geist ships as
+/* Geist for everything, Geist Mono for commands, as in the app (D-143). Geist ships as
    three static cuts: 400 for text and headings, 500 for emphasis and buttons,
-   600 for the rare strong label. IBM Plex Mono is two static cuts. */
+   600 for the rare strong label.
+   Geist Mono is one cut, 400. */
 @font-face {
   font-family: "Geist";
   font-weight: 400;
@@ -39,15 +39,9 @@
   font-display: swap;
 }
 @font-face {
-  font-family: "IBM Plex Mono";
+  font-family: "Geist Mono";
   font-weight: 400;
-  src: url("/canon/fonts/ibm-plex-mono/IBMPlexMono-400.woff2") format("woff2");
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-weight: 500;
-  src: url("/canon/fonts/ibm-plex-mono/IBMPlexMono-500.woff2") format("woff2");
+  src: url("/canon/fonts/geist/GeistMono-Regular.woff2") format("woff2");
   font-display: swap;
 }
 
@@ -60,7 +54,7 @@
    metric divided by size-adjust.
      Geist: 1000 upm, ascent 1.005, descent 0.295, line gap 0, average
        0.4732 em; Arial averages 0.4471 em, so size-adjust is 105.86%.
-     IBM Plex Mono: 1000 upm, ascent 1.025, descent 0.275, line gap 0, every
+     Geist Mono: 1000 upm, ascent 1.005, descent 0.295, line gap 0, every
        advance 0.6 em; Courier New averages 0.6001 em, so 99.98%. */
 @font-face {
   font-family: "Geist Fallback";
@@ -72,12 +66,12 @@
   line-gap-override: 0%;
 }
 @font-face {
-  font-family: "IBM Plex Mono Fallback";
+  font-family: "Geist Mono Fallback";
   src: local("Courier New");
-  font-weight: 400 500;
+  font-weight: 400;
   size-adjust: 99.98%;
-  ascent-override: 102.52%;
-  descent-override: 27.50%;
+  ascent-override: 100.52%;
+  descent-override: 29.51%;
   line-gap-override: 0%;
 }
 
@@ -90,9 +84,9 @@
    site and the product read as one place. Colour lives only inside RamsMark and the orange dot. */
 @theme {
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, monospace;
+  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
   --font-app: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
-  --font-app-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, monospace;
+  --font-app-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
 
   --color-ground: #FFFFFF;
   --color-panel: #F3F4F5;
@@ -278,125 +272,6 @@ summary,
   cursor: pointer;
 }
 
-/* One shape, four values: every button is a pill (--radius-btn). The four
-   differ by fill, not by corner. No borders on any of them, the fill is
-   the control. One height, one press, one focus ring, written here rather than
-   spelled out per screen so a fifth variant cannot quietly appear.
-
-   The house rule that goes with this ladder is not enforceable in CSS: at most
-   one primary per view. */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding-inline: 22px;
-  border: 0;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.2;
-  text-align: center;
-  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
-}
-.btn:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 3px;
-}
-.btn:active {
-  transform: scale(0.97);
-}
-
-.btn-primary {
-  border-radius: var(--radius-btn);
-  background-color: var(--color-ink);
-  color: var(--color-ground);
-}
-@media (hover: hover) and (pointer: fine) {
-  .btn-primary:hover {
-    background-color: color-mix(in oklab, var(--color-ink) 86%, var(--color-ground));
-  }
-}
-
-.btn-secondary {
-  border-radius: var(--radius-btn);
-  background-color: var(--color-recess);
-  color: var(--color-ink);
-}
-@media (hover: hover) and (pointer: fine) {
-  .btn-secondary:hover {
-    background-color: color-mix(in oklab, var(--color-recess) 80%, var(--color-ink));
-  }
-}
-
-.btn-utility {
-  border-radius: var(--radius-btn);
-  background-color: var(--color-recess);
-  color: var(--color-ink);
-}
-@media (hover: hover) and (pointer: fine) {
-  .btn-utility:hover {
-    background-color: color-mix(in oklab, var(--color-recess) 80%, var(--color-ink));
-  }
-}
-
-.btn-quiet {
-  border-radius: var(--radius-btn);
-  background-color: transparent;
-  color: var(--color-ink-soft);
-}
-@media (hover: hover) and (pointer: fine) {
-  .btn-quiet:hover {
-    background-color: color-mix(in oklab, var(--color-recess) 55%, transparent);
-    color: var(--color-ink);
-  }
-}
-
-.btn[disabled],
-.btn[aria-disabled="true"] {
-  color: var(--color-ink-soft);
-  background-color: var(--color-recess);
-  cursor: default;
-}
-
-/* One field shape. The recess fill defines the edge, so there is no border to
-   thicken on focus, the ring does that job on its own. */
-.field {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding-inline: 14px;
-  border: 0;
-  border-radius: 9px;
-  background-color: var(--color-recess);
-  color: var(--color-ink);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-.field::placeholder {
-  color: var(--color-ink-soft);
-}
-.field:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 3px;
-}
-/* iPhone Safari zooms the page when a field under 16px takes focus, and stays
-   zoomed. Touch screens get 16px; a fine pointer keeps the 14px. */
-@media (pointer: coarse) {
-  .field {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .btn {
-    transition-duration: 0s;
-  }
-  .btn:active {
-    transform: none;
-  }
-}
-
 /* Silkscreened control labels: the dt in a definition list, the
    caption over a group. Mono, small, wide, and never a sentence. In the
    components layer so a text-ink on the markup can still win. */
@@ -404,7 +279,7 @@ summary,
   .label {
     font-family: var(--font-app-mono);
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.45;
     color: var(--color-ink-soft);
     font-variant-numeric: tabular-nums;
@@ -441,191 +316,5 @@ summary,
       font-size: 46px;
     }
   }
-}
-
-/* ── The title bar ────────────────────────────────────────────────────────
-   Solid ink, a name on the left and a mono aside on the right. It is a heading
-   that has been given a fill, not a control: nothing inside it is clickable,
-   which is what keeps it clear of the one-primary-per-view rule. */
-.titlebar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-  min-height: 44px;
-  padding: 10px 16px;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-ink);
-  color: var(--color-ground);
-}
-.titlebar .titlebar-name {
-  font-family: var(--font-app-mono);
-  font-size: 11px;
-  font-weight: 500;
-}
-.titlebar .titlebar-meta {
-  font-family: var(--font-app-mono);
-  font-size: 11px;
-  opacity: 0.78;
-}
-
-/* ── Outlined chip ────────────────────────────────────────────────────────
-   The one place a line beats a fill: a chip has to read as a marker sitting on
-   a surface, and a second fill on a fill turns to mush. */
-.chip-outline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1.5px solid var(--color-ink);
-  border-radius: 999px;
-  font-family: var(--font-app-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--color-ink);
-}
-.chip-outline.chip-soft {
-  border-color: var(--color-rule-strong);
-  color: var(--color-ink-soft);
-}
-
-/* ── The tick rail ────────────────────────────────────────────────────────
-   Every nav row and list link: a 14px rule that extends to 64px and carries
-   from ink-soft to ink. The rule is drawn 64px wide and scaled from its right
-   edge, so it moves by transform only; the colour change is instant. */
-.tick-link {
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  color: var(--color-ink-soft);
-}
-.tick-link .tick {
-  display: block;
-  height: 1px;
-  width: 64px;
-  margin-left: auto;
-  background-color: var(--color-ink-soft);
-  opacity: 0.55;
-  transform: scaleX(0.21875);
-  transform-origin: right center;
-  transition:
-    transform 260ms cubic-bezier(0.2, 0, 0, 1),
-    opacity 260ms cubic-bezier(0.2, 0, 0, 1);
-}
-.tick-link:focus-visible {
-  color: var(--color-ink);
-}
-.tick-link:focus-visible .tick {
-  transform: none;
-  opacity: 1;
-  background-color: var(--color-ink);
-}
-@media (hover: hover) and (pointer: fine) {
-  .tick-link:hover {
-    color: var(--color-ink);
-  }
-  .tick-link:hover .tick {
-    transform: none;
-    opacity: 1;
-    background-color: var(--color-ink);
-  }
-}
-.tick-link:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 3px;
-}
-.tick-link[aria-current="page"] {
-  color: var(--color-ink);
-}
-.tick-link[aria-current="page"] .tick {
-  transform: scaleX(0.46875);
-  opacity: 0.9;
-  background-color: var(--color-ink);
-}
-
-/* The same gesture in a horizontal bar, where a 64px rule has nowhere to go:
-   a 14px tick rests under the label, and a full-width rule grows over it from
-   the left edge to the label's width. */
-.tick-bar {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: 10px;
-  color: var(--color-ink-soft);
-}
-.tick-bar::before,
-.tick-bar::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  bottom: 8px;
-  height: 1px;
-}
-.tick-bar::before {
-  width: 14px;
-  background-color: var(--color-ink-soft);
-  opacity: 0.55;
-}
-.tick-bar::after {
-  width: calc(100% - 20px);
-  background-color: var(--color-ink);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
-}
-.tick-bar:focus-visible {
-  color: var(--color-ink);
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-}
-.tick-bar:focus-visible::after {
-  transform: scaleX(1);
-}
-@media (hover: hover) and (pointer: fine) {
-  .tick-bar:hover {
-    color: var(--color-ink);
-  }
-  .tick-bar:hover::after {
-    transform: scaleX(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tick-link .tick,
-  .tick-bar::after {
-    transition-duration: 0s;
-  }
-}
-
-/* ── The mark ─────────────────────────────────────────────────────────────
-   One blue circle. Wordmark.astro sets its diameter. */
-.wordmark-dot {
-  display: inline-block;
-  border-radius: 50%;
-  background: var(--brand-orange);
-}
-
-/* ── The rail ─────────────────────────────────────────────────────────────
-   Oversized thin numerals, from the principles poster, carrying the product. */
-.rail-num {
-  font-weight: 400;
-  font-size: 4.4rem;
-  line-height: 0.9;
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink);
-}
-
-.price {
-  margin-top: 8px;
-  font-weight: 400;
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--color-ink);
 }
 

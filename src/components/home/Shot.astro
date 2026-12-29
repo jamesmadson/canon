@@ -1,0 +1,27 @@
+---
+/**
+ * A real screenshot of the app, in light and dark. The page shows the one
+ * that matches the theme (see .shot in HomeStyles).
+ */
+import { withBase } from '../../lib/withBase';
+
+interface Props {
+  /** The file name in public/shots, without the theme or extension: home gives home-light.jpg and home-dark.jpg. */
+  name: string;
+  alt: string;
+  /** Its size in CSS pixels. The file is twice that, and the page never shows it larger. */
+  width: number;
+  height: number;
+  /** The hero's picture loads at once; the rest wait until they are near. */
+  eager?: boolean;
+  /** png for a picture with see-through corners. */
+  type?: 'jpg' | 'png';
+}
+const { name, alt, width, height, eager = false, type = 'jpg' } = Astro.props;
+const loading = eager ? 'eager' : 'lazy';
+---
+
+<figure class="shot" style={`max-width:${width}px`}>
+  <img class="light" src={withBase(`/shots/${name}-light.${type}`)} alt={alt} width={width} height={height} loading={loading} decoding="async" />
+  <img class="dark" src={withBase(`/shots/${name}-dark.${type}`)} alt="" aria-hidden="true" width={width} height={height} loading="lazy" decoding="async" />
+</figure>

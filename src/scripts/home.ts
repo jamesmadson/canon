@@ -1,12 +1,9 @@
 /**
- * The homepage's small scripts: copy buttons, the
- * agent demo that plays once and rests on its last frame, and the waitlist form. The page is complete
- * without any of it: the markup is the last frame of each demo.
+ * The homepage's small scripts: copy buttons and the waitlist form. The
+ * page is complete without them.
  */
 
 import { submitWaitlist } from '../lib/waitlist';
-
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* Copy buttons */
 function copyText(text: string): Promise<void> {
@@ -44,62 +41,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => 
     }, 1800);
   });
 });
-
-/* Demos. One tick is 100ms; a demo runs 140 ticks and stops. */
-const TICKS = 140;
-
-function prepare(root: HTMLElement) {
-  root.querySelectorAll<HTMLElement>('[data-type]').forEach((el) => (el.textContent = ''));
-  root.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => (el.textContent = el.dataset.from ?? ''));
-  root.querySelectorAll<HTMLElement>('[data-caret]').forEach((el) => (el.style.opacity = '1'));
-}
-
-function frame(root: HTMLElement, t: number) {
-  root.querySelectorAll<HTMLElement>('[data-step]').forEach((el) => el.classList.toggle('on', t >= Number(el.dataset.step)));
-  root.querySelectorAll<HTMLElement>('[data-tidy]').forEach((el) => el.classList.toggle('tidy', t >= Number(el.dataset.tidy)));
-  root.querySelectorAll<HTMLElement>('[data-type]').forEach((el) => {
-    const text = el.dataset.type ?? '';
-    const start = Number(el.dataset.typeStart ?? 0);
-    el.textContent = text.slice(0, Math.min(text.length, Math.max(0, (t - start) * 2)));
-  });
-  root.querySelectorAll<HTMLElement>('[data-caret]').forEach((el) => {
-    const end = Number(el.dataset.caret);
-    el.style.opacity = t >= end ? '0' : Math.floor(t / 4) % 2 ? '1' : '0.25';
-  });
-  root.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
-    el.textContent = (t >= Number(el.dataset.at) ? el.dataset.to : el.dataset.from) ?? '';
-  });
-}
-
-function play(root: HTMLElement) {
-  let t = 0;
-  const timer = setInterval(() => {
-    t += 1;
-    frame(root, Math.min(t, TICKS));
-    if (t >= TICKS) clearInterval(timer);
-  }, 100);
-}
-
-if (!still) {
-  document.querySelectorAll<HTMLElement>('[data-demo]').forEach((root) => {
-    prepare(root);
-    frame(root, 0);
-    if (typeof IntersectionObserver === 'undefined') {
-      play(root);
-      return;
-    }
-    // The agent demo waits until it is on screen, then plays once.
-    const watcher = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        watcher.disconnect();
-        play(root);
-      },
-      { threshold: 0.4 },
-    );
-    watcher.observe(root);
-  });
-}
 
 /* The waitlist form posts to the address it was given, and says what happened. */
 const form = document.querySelector<HTMLFormElement>('[data-waitlist]');

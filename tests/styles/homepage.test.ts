@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -9,10 +9,7 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 /** The homepage as HTML, rendered by Astro in a child process. */
 function render(waitlistUrl = ''): string {
   const out = execFileSync('node', ['tests/helpers/renderHome.mjs', waitlistUrl], { cwd: root, encoding: 'utf8', maxBuffer: 20_000_000 });
-  const html = out.slice(out.indexOf('\u0001') + 1);
-  // The hero's browser and Canon window are a decorative picture (aria-hidden) with their own sample page; these checks are about the page's own words.
-  const stage = html.indexOf('<div class="sstage"');
-  return html.slice(0, stage) + html.slice(html.indexOf('</section>', stage));
+  return out.slice(out.indexOf("\u0001") + 1);
 }
 
 const text = (html: string) =>
@@ -46,7 +43,7 @@ describe('the commands and feedback link', () => {
   // Mutation: bring back the bare command or point the hero link elsewhere.
   it('has an Open the app link in the hero and no bare npx usecanon command', () => {
     for (const html of [closed, open]) {
-      const hero = html.slice(html.indexOf('class="hero'), html.indexOf('id="projects"'));
+      const hero = html.slice(html.indexOf('class="hero'), html.indexOf('id="add"'));
       expect(hero).toMatch(/<a class="hbtn hbtn-primary" href="\/canon\/app\/"[^>]*>Open the app<\/a>/);
       expect(hero).toContain('claude mcp add canon --scope user -- npx -y usecanon mcp');
       expect(text(html).replaceAll('npx -y usecanon mcp', '')).not.toMatch(/npx\s+usecanon/);
@@ -65,64 +62,57 @@ describe('the commands and feedback link', () => {
   });
 });
 
-describe('the pictures', () => {
-  // Mutation: bring the old Welcome story back, or change the prompt.
-  it('tells the Fieldnote story in every picture', () => {
+describe('the page', () => {
+  // Mutation: bring back a cut section, or reorder them.
+  it('has the hero and then four sections: add, find, notes and hosted', () => {
     for (const html of [closed, open]) {
-      const t = text(html);
-      const lower = text(html.slice(html.indexOf('id="projects"'), html.indexOf('id="hosted"')));
-      expect(lower).not.toMatch(/checkout|Welcome, |Invite a teammate|Mobile sign-up/);
-      expect(html).toContain('data-type="Add Today and Profile to the iPhone app project."');
-      expect(t).toContain('canon_add');
-      expect(t).toContain('fieldnote-pricing.lovable.app');
-      expect(t).toContain('Lovable · added just now');
-      expect(t).toContain('settings-new.zip');
-      expect(t).toContain('Make Team the default plan.');
+      const ids = [...html.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
+      expect(ids).toEqual(['add', 'find', 'notes', 'hosted']);
+      expect(html).toMatch(/<section class="hero"/);
     }
   });
 
-  // Mutation: rename the section back, or drop the project row under the three cards.
-  it('labels the nav Projects', () => {
-    expect(read('src/components/home/SectionNav.astro')).toContain("{ label: 'Projects', section: 'projects', href: '/#projects' }");
+  // Mutation: put the command block back in a second section.
+  it('shows the setup command once below the hero', () => {
+    const below = closed.slice(closed.indexOf('id="add"'));
+    expect(below.match(/data-copy="claude mcp add canon --scope user -- npx -y usecanon mcp"/g)).toHaveLength(1);
   });
 
-  it('opens with projects: the heading, the nav label, and one project fed by three ways in', () => {
-    for (const html of [closed, open]) {
-      const t = text(html);
-      expect(t).toContain('Every prototype lands in a project.');
-      expect(t).toContain('it is filed under the project it belongs to, beside its earlier versions.');
-      expect(html).toContain('id="projects"');
-      expect(t).not.toContain('Three ways in');
-      const ways = html.slice(html.indexOf('id="projects"'), html.indexOf('id="agents"'));
-      expect(ways).toContain('aria-label="The Web app project with three prototypes in a row');
-      for (const src of ['v0', 'localhost:5173', 'settings-new.zip']) expect(text(ways)).toContain(src);
+  // Mutation: point a picture at a file that is not there, or drop a theme.
+  it('shows real screenshots of the app, in both themes, each with a description', () => {
+    const shots = [...closed.matchAll(/<figure class="shot"[\s\S]*?<\/figure>/g)].map((m) => m[0]);
+    expect(shots).toHaveLength(3);
+    for (const shot of shots) {
+      const [light, dark] = [...shot.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
+      expect(light).toMatch(/class="light"[^>]*alt="[^"]{30,}"/);
+      expect(dark).toMatch(/class="dark"[^>]*alt=""[^>]*aria-hidden="true"/);
+      for (const img of [light, dark]) {
+        const src = img.match(/src="\/canon\/([^"]+)"/)![1];
+        expect(existsSync(join(root, 'public', src)), src).toBe(true);
+      }
     }
   });
 
-  it('shows the agent filing Today and Profile as a move from No project to iPhone app', () => {
-    const agents = closed.slice(closed.indexOf('id="agents"'), closed.indexOf('id="find"'));
-    expect(agents).toContain('aria-label="Two loose prototypes under No project, Today and Profile, move into the iPhone app project');
-    expect(text(agents)).toContain('No project');
-    expect(text(agents)).toContain('Nothing loose');
+  // Mutation: bring back the floating tabs, the footer wordmark or the assistant links.
+  it('has no section tabs, no footer wordmark and no ask-your-assistant links', () => {
+    expect(read('src/layouts/BaseLayout.astro')).not.toMatch(/SectionNav|scripts\/nav/);
+    for (const html of [closed, open]) {
+      expect(html).not.toContain('class="word"');
+      expect(text(html)).not.toMatch(/Ask your assistant|ChatGPT|Perplexity/);
+    }
   });
 
-  it('searches for team', () => {
-    expect(closed).toMatch(/<span>team<\/span>/);
-    expect(closed).toContain('Search results for the word team.');
+  // Mutation: drop a footer link, or link the hidden roadmap.
+  it('ends on one row of links: Skills, the source and feedback', () => {
+    const foot = read('src/components/home/SiteFooter.astro');
+    for (const href of ["withBase('/skills/')", 'REPO_URL', 'ISSUES_URL']) expect(foot).toContain(`href={${href}}`);
+    expect(foot).not.toContain('/roadmap');
+    expect(foot).toContain('MIT licence');
   });
 
-  // Mutation: drop the mask from the hero window, or put orange in a thumbnail.
-  it('fades the hero window out and keeps thumbnails free of orange', () => {
-    const css = read('src/components/home/HomeStyles.astro');
-    expect(css).toMatch(/\.fade \{[^}]*overflow: hidden;[^}]*mask-image: linear-gradient\(to bottom/);
-    expect(css).toMatch(/\.canvas|\.cmask \{[^}]*mask-image/);
-    const thumbs = css.slice(css.indexOf('A prototype thumbnail'), css.indexOf('The terminal, a second window'));
-    expect(thumbs).not.toMatch(/ff4f00|b83a00|var\(--color-orange\)/i);
-    expect(read('src/lib/thumbs.ts')).not.toMatch(/ff4f00|orange/i);
-  });
-
-  it('keeps the terminal text at 13px or larger', () => {
-    expect(read('src/components/home/HomeStyles.astro')).toMatch(/\.term \{[^}]*font-size: 13px/);
+  // Mutation: make the local card's button solid too.
+  it('keeps one solid primary on the page', () => {
+    expect(closed.match(/hbtn-primary/g)).toHaveLength(1);
   });
 });
 
@@ -136,24 +126,7 @@ describe('the shared container', () => {
     expect(layout).not.toMatch(/max-w-6xl|px-6/);
     const css = read('src/components/home/HomeStyles.astro');
     expect(css).toMatch(/\n  \.wrap \{\s*max-width: 1240px;\s*margin-inline: auto;\s*padding-inline: 40px;/);
-    expect(css).toMatch(/\.foot \{\s*padding-block: 72px 40px;/);
-  });
-});
-
-describe('the footer wordmark', () => {
-  // Mutation: go back to one letter per column, or loosen the tracking.
-  it('sets Canon as one piece of text, sized to the container, with display tracking', () => {
-    const footer = read('src/components/home/SiteFooter.astro');
-    expect(footer).toContain('<span class="word" aria-hidden="true">Canon</span>');
-    expect(footer).not.toContain('glyph');
-    const css = read('src/components/home/HomeStyles.astro');
-    const rule = css.match(/\n  \.word \{([^}]*)\}/)![1];
-    expect(rule).toMatch(/font-size: [\d.]+cqw/);
-    expect(rule).toMatch(/font-weight: 400/);
-    expect(rule).toMatch(/font-kerning: normal/);
-    const tracking = Number(rule.match(/letter-spacing: (-[\d.]+)em/)![1]);
-    expect(tracking).toBeGreaterThanOrEqual(-0.05);
-    expect(tracking).toBeLessThanOrEqual(-0.03);
+    expect(css).toMatch(/\.foot \{[^}]*padding-block: 120px 40px;/);
   });
 });
 
@@ -173,7 +146,7 @@ describe('the waitlist', () => {
 
   // Mutation: drop a field, or post somewhere else.
   it('with an address shows the short form posting to it, and no waitlist button in the hero', () => {
-    const heroText = open.slice(open.indexOf('class="htext"'), open.indexOf('class="hpanel"'));
+    const heroText = open.slice(open.indexOf('class="htext"'), open.indexOf('id="add"'));
     expect(text(heroText)).not.toMatch(/waitlist/i);
     expect(heroText).not.toContain('href="#hosted"');
     expect(text(open)).toContain('Join the waitlist');
@@ -229,9 +202,8 @@ describe('what the copy claims', () => {
     }
   });
 
-  it('does not promise tagging for dropped zips or tag controls', () => {
+  it('does not promise tagging for dropped zips', () => {
     expect(text(closed)).not.toMatch(/tags? (every|each) (zip|folder)/i);
-    expect(text(closed)).toContain('Your agent can add or remove tags, and tags filter Home in one click.');
   });
 });
 
@@ -242,7 +214,6 @@ describe('words', () => {
     'src/layouts/BaseLayout.astro',
     'src/scripts/home.ts',
     'src/lib/site.ts',
-    'src/lib/thumbs.ts',
     'src/lib/words.ts',
     'src/lib/waitlist.ts',
     'src/styles/global.css',
@@ -278,7 +249,7 @@ describe('words', () => {
   // Mutation: go back to a line break, or drop the tie on a sentence's last two words.
   it('sets each sentence of a two-sentence heading in its own block span, tied at the end', () => {
     const heads = [...closed.matchAll(/<h([12])\b[^>]*>((?:<span class="sent">[^<]*<\/span>)+)<\/h\1>/g)];
-    expect(heads).toHaveLength(6);
+    expect(heads).toHaveLength(2);
     for (const h of heads) {
       const spans = [...h[2].matchAll(/<span class="sent">([^<]*)<\/span>/g)].map((m) => m[1]);
       expect(spans).toHaveLength(2);
@@ -329,35 +300,14 @@ describe('structure and names', () => {
 });
 
 describe('motion', () => {
-  const layout = read('src/layouts/BaseLayout.astro');
   const global = read('src/styles/global.css');
   const styles = read('src/components/home/HomeStyles.astro');
-  const script = read('src/scripts/home.ts');
 
   // Mutation: let the rise move under reduced motion.
   it('rises 12px over 400ms on load, and only fades under reduced motion', () => {
     expect(global).toMatch(/@keyframes rise \{\s*from \{\s*opacity: 0;\s*transform: translateY\(12px\)/);
     expect(global).toMatch(/\.rise \{\s*animation: rise 0\.4s cubic-bezier\(0\.2, 0, 0, 1\) both/);
     expect(global).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.rise \{\s*animation-name: fade/);
-  });
-
-  // Mutation: start the demos without checking the preference.
-  it('plays the demos only when motion is welcome, and they rest on their last frame', () => {
-    expect(script).toContain("matchMedia('(prefers-reduced-motion: reduce)').matches");
-    expect(script).toContain('if (!still)');
-    expect(script).toMatch(/if \(t >= TICKS\) clearInterval\(timer\)/);
-    expect(layout).toContain("if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion')");
-    // The first-frame styles only apply under .motion, so with no script or reduced motion nothing is hidden.
-    for (const m of styles.matchAll(/(^|\n)\s*([^{}\n]*\[data-step\][^{}\n]*|[^{}\n]*\.kcard:not\(\.tidy\)[^{}\n]*) \{/g)) {
-      expect(m[2], m[2]).toContain('.motion');
-    }
-  });
-
-  it('plays the agent demo once, with no looping hero demo left in the script', () => {
-    expect(script).not.toMatch(/function loop\(/);
-    expect(script).not.toContain('fading');
-    expect(script).toContain('new IntersectionObserver');
-    expect(styles).not.toContain('.fading');
   });
 
   it('uses the one curve and moves only by transform and opacity', () => {
@@ -374,10 +324,9 @@ describe('motion', () => {
   });
 
   // Mutation: paint anything else in var(--color-orange).
-  it('draws orange only for the caret in the ink panel and the header dot, and never puts white type on orange', () => {
+  it('draws orange only for the header dot, and never puts white type on orange', () => {
     const orange = [...styles.matchAll(/var\(--color-orange\)/g)];
-    expect(orange).toHaveLength(3);
-    expect(styles).toMatch(/\.big \.caret \{\s*background: var\(--color-orange\)/);
+    expect(orange).toHaveLength(2);
     expect(styles).toMatch(/\.theme-dot \{[^}]*background: var\(--color-orange\)/);
     expect(styles).toMatch(/\.theme-dot \.rays i \{[^}]*background: var\(--color-orange\)/);
   });
@@ -385,9 +334,11 @@ describe('motion', () => {
 
 describe('fonts and tokens', () => {
   const global = read('src/styles/global.css');
-  it('uses Geist and IBM Plex Mono from the site, with no CDN', () => {
+  it('uses Geist and Geist Mono from the site, as the app does, with no CDN', () => {
     expect(global).toMatch(/--font-sans: "Geist"/);
-    expect(global).toMatch(/--font-mono: "IBM Plex Mono"/);
+    expect(global).toMatch(/--font-mono: "Geist Mono"/);
+    expect(global).toContain('/canon/fonts/geist/GeistMono-Regular.woff2');
+    expect(global).not.toMatch(/Plex/);
     for (const f of ['src/styles/global.css', 'src/layouts/BaseLayout.astro', 'src/components/home/HomeStyles.astro']) {
       expect(read(f), f).not.toMatch(/fonts\.googleapis|fonts\.gstatic|cdn\./);
     }

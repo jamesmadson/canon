@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TINTS, tintOf } from '../../src/lib/thumbTints';
-import { thumbTint, type ThumbKey } from '../../src/lib/thumbs';
 
 const read = (p: string) => readFileSync(join(__dirname, '..', '..', p), 'utf8');
 const css = read('src/styles/tints.css');
@@ -41,18 +40,6 @@ describe('the prototype tints', () => {
     }
   });
 
-  it('give the nine drawn pages a tint each, with neighbours in the 3 by 3 hero grid differing', () => {
-    const grid: ThumbKey[][] = [['w2', 'w1', 'w3'], ['w4', 'd1', 'd2'], ['d3', 'w5', 'm1']];
-    for (const row of grid) for (const k of row) expect(TINTS).toContain(thumbTint(k));
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        if (c < 2) expect(thumbTint(grid[r][c]), `${r},${c} right`).not.toBe(thumbTint(grid[r][c + 1]));
-        if (r < 2) expect(thumbTint(grid[r][c]), `${r},${c} below`).not.toBe(thumbTint(grid[r + 1][c]));
-      }
-    }
-    expect(new Set(grid.flat().map(thumbTint)).size).toBeGreaterThanOrEqual(5);
-  });
-
   it('colour the app’s placeholder by id, the same way each time and not as one grey', () => {
     expect(tintOf('abc123')).toBe(tintOf('abc123'));
     const ids = Array.from({ length: 24 }, (_, i) => `frame-${i}-${i * 7919}`);
@@ -60,11 +47,5 @@ describe('the prototype tints', () => {
     const app = read('src/app/app.css');
     for (const t of TINTS) expect(app).toContain(`.th.tint-${t} { background: var(--tint-${t}); }`);
     expect(app).toContain('@import "../styles/tints.css"');
-  });
-
-  it('are read by the homepage thumbnails from the tokens, not their own colours', () => {
-    const styles = read('src/components/home/HomeStyles.astro');
-    for (const t of TINTS) expect(styles).toContain(`--tint: var(--tint-${t});`);
-    expect(read('src/styles/global.css')).toContain('@import "./tints.css"');
   });
 });

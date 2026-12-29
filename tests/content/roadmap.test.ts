@@ -26,7 +26,8 @@ describe('the hidden roadmap page', () => {
   it('shows three columns and ten items', () => {
     const html = page();
     for (const name of ['Now', 'Next', 'Later']) expect(html).toMatch(new RegExp(`class="rm-name"[^>]*>${name}<`));
-    expect((html.match(/<li>/g) ?? []).length).toBe(10);
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    expect((main.match(/<li>/g) ?? []).length).toBe(10);
     expect(html).toContain('Roadmap');
     expect(html).toContain('Join the waitlist');
     expect(html).toContain('https://github.com/jamesmadson/canon/issues/new');

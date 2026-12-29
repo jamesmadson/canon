@@ -23,7 +23,7 @@ const ratio = (a: string, b: string) => {
 
 const css = read('src/components/home/HeroText.astro');
 const script = read('src/scripts/mcp.ts');
-const hero = () => html.slice(html.indexOf('class="htext"'), html.indexOf('class="hpanel"'));
+const hero = () => html.slice(html.indexOf('class="htext"'), html.indexOf('class="shot"'));
 
 describe('the Try the MCP reveal markup', () => {
   it('has two buttons in a row: the solid Open the app, and a filled Try it with your agent', () => {
@@ -79,7 +79,7 @@ describe('the Try the MCP reveal markup', () => {
   it('says free and open source in the plans, beside the paid tier, not in the hero', () => {
     expect(hero()).not.toContain('Free and open source');
     const hosted = html.slice(html.indexOf('id="hosted"'));
-    expect(hosted.replace(/&nbsp;|\u00a0/g, ' ')).toContain('Free and open source under MIT. Nothing leaves your machine.');
+    expect(hosted.replace(/&nbsp;|\u00a0/g, ' ')).toContain('Open source under MIT. Nothing leaves your machine.');
   });
 
   it('is open without script: nothing hides it in the markup, and the button is hidden', () => {
@@ -90,8 +90,8 @@ describe('the Try the MCP reveal markup', () => {
     expect(css).toMatch(/html:not\(\.js\) \[data-mcp-toggle\] \{\s*display: none/);
   });
 
-  it('keeps the agent band beside its own copy field', () => {
-    const agents = html.slice(html.indexOf('id="agents"'), html.indexOf('id="find"'));
+  it('keeps the add section beside its own copy field', () => {
+    const agents = html.slice(html.indexOf('id="add"'), html.indexOf('id="find"'));
     expect(agents).toContain('data-copy="claude mcp add canon --scope user -- npx -y usecanon mcp"');
   });
 });

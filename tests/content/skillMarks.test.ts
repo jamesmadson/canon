@@ -33,7 +33,9 @@ describe('one orange mark, and no skill colours', () => {
 
   // Mutation: draw the logo as an svg again.
   it('draws the logo as one plain circle', () => {
-    expect(read('src/components/Wordmark.astro')).toContain(`<span aria-hidden="true" class:list={['wordmark-dot', className]}`);
+    const header = read('src/components/home/SiteHeader.astro');
+    expect(header).toContain('class="theme-dot"');
+    expect(header).not.toContain('<svg');
   });
 });
 
