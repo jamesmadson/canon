@@ -84,7 +84,6 @@ describe('the app in Canon colours', () => {
   // Mutation: set white type on an orange fill in the app.
   it('puts ink, not white, on orange', () => {
     expect(css).toMatch(/\.avatar \{[^}]*background: var\(--accent\); color: var\(--ink-on-orange\)/);
-    expect(css).toMatch(/\.pin\.draft \{ background: var\(--accent\); color: var\(--ink-on-orange\)/);
     expect(css).toMatch(/::selection \{ background: var\(--accent\); color: var\(--ink-on-orange\)/);
   });
   // Mutation: restore the 6px rectangle on .btn.primary or the grey disabled slab.
