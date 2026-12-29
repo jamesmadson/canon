@@ -62,10 +62,11 @@ const sources: Array<[string, string]> = [
 ];
 
 describe('fields', () => {
-  // Mutation: delete the coarse-pointer font-size rule for .field, or set it under 16px.
+  // Mutation: delete the coarse-pointer font-size rule for the waitlist field, or set it under 16px.
   it('show 16px or more under a coarse pointer', () => {
-    const r = rules(css).find((x) => x.sel === '.field' && x.ctx.includes('(pointer: coarse)'));
-    expect(r, 'a .field rule inside @media (pointer: coarse)').toBeTruthy();
+    const home = readFileSync(join(root, 'src/components/home/HomeStyles.astro'), 'utf8');
+    const r = rules(home).find((x) => x.sel === '.wl-field input' && x.ctx.includes('(pointer: coarse)'));
+    expect(r, 'a .wl-field input rule inside @media (pointer: coarse)').toBeTruthy();
     expect(Number(r!.body.match(/font-size:\s*(\d+)px/)?.[1])).toBeGreaterThanOrEqual(16);
   });
 });
@@ -139,24 +140,13 @@ describe('transitions', () => {
     expect(bad).toEqual([]);
   });
 
-  // Mutation: put width back into the .tick or ::after transition, or drop scaleX.
-  it('grows the tick rules by scaleX from the start edge', () => {
-    const all = rules(css);
-    const tick = all.find((x) => x.sel === '.tick-link .tick');
-    expect(tick?.body).toMatch(/transform-origin:\s*right/);
-    expect(tick?.body).not.toMatch(/width:\s*14px/);
-    const bar = all.find((x) => x.sel === '.tick-bar::after');
-    expect(bar?.body).toMatch(/transform-origin:\s*left/);
-    expect(bar?.body).toMatch(/transform:\s*scaleX\(0\)/);
-    const hover = all.find((x) => x.sel.includes('.tick-bar:hover::after'));
-    expect(hover?.body).toMatch(/scaleX\(1\)/);
-  });
 });
 
 describe('press', () => {
-  // Mutation: change .btn:active back to scale(0.96).
+  // Mutation: change .hbtn:active back to scale(0.96).
   it('scales to 0.97', () => {
-    const r = rules(css).find((x) => x.sel === '.btn:active');
+    const home = readFileSync(join(root, 'src/components/home/HomeStyles.astro'), 'utf8');
+    const r = rules(home).find((x) => x.sel === '.hbtn:active');
     expect(r?.body).toMatch(/scale\(0\.97\)/);
   });
 });
@@ -173,7 +163,7 @@ describe('rise', () => {
 describe('fonts', () => {
   // Mutation: remove a fallback face, one of its overrides, or the fallback from a font stack.
   it('carry metric-matched fallbacks so swapping does not shift layout', () => {
-    for (const family of ['Geist Fallback', 'IBM Plex Mono Fallback']) {
+    for (const family of ['Geist Fallback', 'Geist Mono Fallback']) {
       const face = blocks(css.replace(/\/\*[\s\S]*?\*\//g, '')).find(([p, b]) => p === '@font-face' && b.includes(`"${family}"`));
       expect(face, family).toBeTruthy();
       for (const d of ['size-adjust', 'ascent-override', 'descent-override', 'line-gap-override']) {

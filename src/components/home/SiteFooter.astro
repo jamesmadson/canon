@@ -1,18 +1,16 @@
 ---
 import { ISSUES_URL, REPO_URL } from '../../lib/site';
-import { tie } from '../../lib/words';
+import { withBase } from '../../lib/withBase';
 ---
 
 <div class="home">
   <footer class="wrap foot">
-    <div class="mark" role="img" aria-label="Canon">
-      <span class="word" aria-hidden="true">Canon</span>
-    </div>
-    <div class="links">
-      <span>MIT licence</span>
-      <a href={REPO_URL}>Source on GitHub</a>
-      <a href={ISSUES_URL}>Send feedback as an issue</a>
-      <span class="by">Made by James&nbsp;Madson</span>
-    </div>
+    <span>MIT licence</span>
+    <ul class="links">
+      <li><a href={withBase('/skills/')}>Skills</a></li>
+      <li><a href={REPO_URL}>Source on GitHub</a></li>
+      <li><a href={ISSUES_URL}>Send feedback</a></li>
+    </ul>
+    <span class="by">Made by James&nbsp;Madson</span>
   </footer>
 </div>

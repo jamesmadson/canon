@@ -1,0 +1,33 @@
+---
+import CopyField from './CopyField.astro';
+import { SETUP_COMMAND } from '../../lib/site';
+import { tie } from '../../lib/words';
+
+const WAYS = [
+  { title: 'Ask your agent', line: 'It adds what it just built, named and filed.', chips: ['Claude Code', 'Codex', 'Cursor'] },
+  { title: 'Paste a link', line: 'A share link from any tool becomes a card.', chips: ['Figma', 'v0', 'Lovable', 'Bolt', 'Replit'] },
+  { title: 'Drop a zip', line: 'Built pages on a project, and Canon keeps a copy.', chips: ['Zip file', 'Folder'] },
+];
+---
+
+<section class="sec" id="add" aria-labelledby="h-add">
+  <div class="sec-text">
+    <h2 id="h-add">{tie('Every prototype lands in a project.')}</h2>
+    <p class="lede">{tie('Ask your agent, paste a share link, or drop a zip. However it was made, it is filed beside its earlier versions.')}</p>
+    <CopyField command={SETUP_COMMAND} name="the setup command" />
+  </div>
+  <div>
+    <ul class="ways">
+      {WAYS.map((w) => (
+        <li class="way">
+          <h3>{tie(w.title)}</h3>
+          <p>{tie(w.line)}</p>
+          <ul class="chips" aria-label="Works with">
+            {w.chips.map((c) => <li>{c}</li>)}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    <p class="fine">{tie('v0 links work once the project is deployed. Claude artifacts and Webflow staging sites do not allow framing, so add those as a zip.')}</p>
+  </div>
+</section>

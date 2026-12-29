@@ -1,14 +1,10 @@
 ---
-import HeroScatter from './HeroScatter.astro';
-import ToolsBand from './ToolsBand.astro';
-import WaysIn from './WaysIn.astro';
-import AgentBand from './AgentBand.astro';
+import HeroText from './HeroText.astro';
+import Shot from './Shot.astro';
+import AddBand from './AddBand.astro';
 import FindBand from './FindBand.astro';
-import OpenBand from './OpenBand.astro';
-import LoopBand from './LoopBand.astro';
-import SkillsBand from './SkillsBand.astro';
+import NoteBand from './NoteBand.astro';
 import Plans from './Plans.astro';
-import AskBand from './AskBand.astro';
 
 interface Props {
   waitlistUrl?: string;
@@ -18,16 +14,14 @@ const { waitlistUrl = '' } = Astro.props;
 
 <div class="home">
   <div class="wrap">
-    <HeroScatter waitlistUrl={waitlistUrl} />
-    <ToolsBand />
-    <WaysIn />
-    <AgentBand />
+    <section class="hero" aria-labelledby="h-hero">
+      <HeroText />
+      <Shot name="home" alt="Canon's Home: recent prototypes as cards, with the projects listed in the sidebar." width={1280} height={800} eager />
+    </section>
+    <AddBand />
     <FindBand />
-    <OpenBand />
-    <LoopBand />
-    <SkillsBand />
+    <NoteBand />
     <Plans waitlistUrl={waitlistUrl} />
-    <AskBand />
   </div>
 </div>
 

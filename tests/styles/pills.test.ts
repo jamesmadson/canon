@@ -28,8 +28,7 @@ describe('every button is a pill', () => {
     expect(radius(rule(app, '.btn.primary'))).toBeUndefined();
   });
 
-  it('gives the site’s four shared button classes, and the home page’s, that token', () => {
-    for (const sel of ['.btn-primary', '.btn-secondary', '.btn-utility', '.btn-quiet']) expect(radius(rule(global, sel)), sel).toBe('var(--radius-btn)');
+  it('gives the site’s button classes that token', () => {
     for (const sel of ['.hbtn', '.util']) expect(radius(rule(home, sel)), sel).toBe('var(--radius-btn)');
   });
 
@@ -63,6 +62,5 @@ describe('every button is a pill', () => {
     expect(pad(home, '.hbtn', 38)).toBe(true);
     expect(pad(home, '.hbtn-small', 36)).toBe(true);
     expect(pad(home, '.util', 32)).toBe(true);
-    expect(pad(global, '.btn', 44)).toBe(true);
   });
 });

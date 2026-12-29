@@ -6,47 +6,6 @@ import { submitWaitlist, WAITLIST_FAILED, WAITLIST_THANKS } from '../../src/lib/
 const root = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
-const lum = (hex: string) => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-};
-const ratio = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-};
-
-describe('text on the ink panel', () => {
-  const css = read('src/components/home/HomeStyles.astro');
-  const tint = css.match(/\.tint \{[^}]*\}/)![0];
-  const ground = tint.match(/--pbg:\s*(#[0-9a-f]{6})/i)![1];
-  const colours = {
-    ink: tint.match(/--pink:\s*(#[0-9a-f]{6})/i)![1],
-    muted: tint.match(/--pmuted:\s*(#[0-9a-f]{6})/i)![1],
-  };
-
-  // The panel carries its own colours, so both themes see the same ones.
-  it('has ink and muted colours at 4.5:1 or more on the panel', () => {
-    expect(ratio(colours.ink, ground)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(colours.muted, ground)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  // Mutation: remove the .tint .pmeta override, so the source lines use the page's muted colour again.
-  it('gives every muted class used inside the panel the panel muted colour', () => {
-    const agent = read('src/components/home/AgentBand.astro');
-    const panel = agent.slice(agent.indexOf('class="tint"'), agent.indexOf('<div class="after">'));
-    const used = new Set([...panel.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(' ')));
-    const mutedClasses = ['muted', 'pmeta', 'say', 'dim'].filter((c) => used.has(c));
-    expect(mutedClasses).toEqual(expect.arrayContaining(['say']));
-    for (const sel of ['\\.mvhead span', '\\.mvrow span', '\\.mvempty']) {
-      expect(css.match(new RegExp(`${sel} \\{[^}]*color: var\\(--pmuted\\)`)), sel).toBeTruthy();
-    }
-    for (const cls of mutedClasses) {
-      const rule = css.match(new RegExp(`\\.tint \\.${cls} \\{[^}]*color: var\\(--pmuted\\)`)) ?? (cls === 'say' ? css.match(/\.say \{[^}]*color: var\(--pmuted\)/) : null);
-      expect(rule, `.${cls} inside .tint`).toBeTruthy();
-    }
-  });
-});
-
 describe('submitWaitlist', () => {
   const data = new FormData();
   data.set('email', 'a@example.test');

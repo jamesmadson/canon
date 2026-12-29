@@ -98,7 +98,9 @@ describe('a skill page is a run page', () => {
 
   // Mutation: restoring a "Depth" heading in [slug].astro fails this.
   it('the page template has the run sections in order and none of the gallery', () => {
-    const order = ['What to say', 'What it made', 'What to notice', 'What to do with it'];
+    // What to notice is the caption under the picture; the write-up below Install is gone.
+    const order = ['What to say', 'What it made', '{caption}', '<InstallBlock name'];
+    for (const gone of ['What to notice', 'What to do with it', '<Content']) expect(page, gone).not.toContain(gone);
     const at = order.map((h) => page.indexOf(h));
     expect(at.every((i) => i >= 0), order.join(', ')).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);

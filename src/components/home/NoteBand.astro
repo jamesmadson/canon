@@ -1,0 +1,12 @@
+---
+import Shot from './Shot.astro';
+import { tie } from '../../lib/words';
+---
+
+<section class="sec" id="notes" aria-labelledby="h-notes">
+  <div class="sec-text">
+    <h2 id="h-notes">{tie('Leave a note. Your agent does the rest.')}</h2>
+    <p class="lede">{tie('Pin a note to any element. Ask your agent to read the notes and fix them. The fix comes back as the next version, with your note still on the element.')}</p>
+  </div>
+  <Shot name="note" alt="The Today ring prototype open in Canon, with Maya’s note pinned to the number: make the number bigger." width={584} height={576} />
+</section>

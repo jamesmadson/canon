@@ -905,11 +905,11 @@ export async function createSampleProject() {
     await joinStack(ringRounds[i].id, made[0].id, false);
   }
   await makeCurrent(made[0].id);
-  // Maya's note on version 2, on the ring's number. It follows that element to version 3, so the loop shows from the first look.
+  // Maya's note on version 2, on the ring's number. Its pin sits at the number's top right corner, so it never covers the digits. It follows that element to version 3, so the loop shows from the first look.
   const v2 = ringRounds[1];
   const carried = await addNote({
     boardId: board.id, frameId: v2.id, page: v2.entry, kind: 'comment', author: 'Maya', fx: 0.5, py: 262,
-    anchor: { selector: '#ring-total', label: ringTotalLabel(ring.html), ox: 0.5, oy: 0.5 },
+    anchor: { selector: '#ring-total', label: ringTotalLabel(ring.html), ox: 1, oy: 0 },
     said: "Make the number bigger. It\u2019s the first thing people look for.",
   });
   // Not on any board yet: shows up in the library under "Not on a board".
