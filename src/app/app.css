@@ -352,7 +352,8 @@ input, textarea { caret-color: var(--accent); }
   border-radius: 13px 13px 13px 2px; background: var(--pin); color: #fff; border: 0;
   display: grid; place-items: center; font: 600 11px var(--sans); box-shadow: 0 2px 8px var(--shadow-lg);
 }
-.pin.draft { background: var(--accent); color: var(--ink-on-orange); }
+/* Every pin is the pin blue with white initials, so white type never sits on the brighter blue. */
+.pin.draft { background: var(--pin); color: #fff; }
 
 .toolbar {
   position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
@@ -595,7 +596,7 @@ input, textarea { caret-color: var(--accent); }
 }
 .page-links button:hover { background: var(--hover); }
 .page-links .mono { font-size: var(--fs-meta); letter-spacing: 0; }
-.pin.from-preview { background: var(--text); color: var(--ink-on-orange); }
+.pin.from-preview { background: var(--pin); color: #fff; }
 .links .link.nav { opacity: .22; stroke-dasharray: none; }
 .links .link.nav.hot { opacity: .9; }
 
@@ -604,9 +605,9 @@ input, textarea { caret-color: var(--accent); }
   display: inline-grid; place-items: center; flex: none; border-radius: 50%;
   background: var(--accent); color: var(--ink-on-orange); font-weight: 600; letter-spacing: .02em; line-height: 1;
 }
-.avatar.alt, .pin.comment.alt { background: var(--pin); color: #fff; }
+.avatar.alt { background: var(--pin); color: #fff; }
 .pin.comment {
-  border-radius: 50% 50% 50% 4px; background: var(--accent); color: var(--ink-on-orange); font: 600 10.5px var(--sans);
+  border-radius: 50% 50% 50% 4px; background: var(--pin); color: #fff; font: 600 10.5px var(--sans);
   box-shadow: 0 0 0 2px #fff, 0 3px 10px var(--shadow-lg);
 }
 .pin i {
