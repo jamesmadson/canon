@@ -104,8 +104,14 @@ export function usePageScroll(holder: () => Element | null, deps: unknown[]): Pa
       const next = doc ? { x: doc.defaultView?.scrollX ?? 0, y: doc.defaultView?.scrollY ?? 0, h: doc.documentElement.scrollHeight } : NO_SCROLL;
       setScroll((was) => (was.x === next.x && was.y === next.y && was.h === next.h ? was : next));
     };
+    // The window is read while the frame still shows Canon's own blank page. Once another site loads into it,
+    // that same window refuses every call, so letting go of it must not throw and stop the view from changing.
+    const release = () => {
+      try { view?.removeEventListener('scroll', read); } catch { /* another site's page now */ }
+      view = null;
+    };
     const attach = () => {
-      view?.removeEventListener('scroll', read);
+      release();
       view = readableDoc(frame)?.defaultView ?? null;
       view?.addEventListener('scroll', read, { passive: true });
       read();
@@ -114,7 +120,7 @@ export function usePageScroll(holder: () => Element | null, deps: unknown[]): Pa
       const next = box.querySelector('iframe');
       if (next === frame) return;
       frame?.removeEventListener('load', attach);
-      view?.removeEventListener('scroll', read);
+      release();
       frame = next;
       frame?.addEventListener('load', attach);
       attach();
@@ -122,7 +128,7 @@ export function usePageScroll(holder: () => Element | null, deps: unknown[]): Pa
     bind();
     const watch = new MutationObserver(bind);
     watch.observe(box, { childList: true, subtree: true });
-    return () => { watch.disconnect(); frame?.removeEventListener('load', attach); view?.removeEventListener('scroll', read); };
+    return () => { watch.disconnect(); frame?.removeEventListener('load', attach); release(); };
   }, deps);
   return scroll;
 }
