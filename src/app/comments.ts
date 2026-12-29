@@ -3,7 +3,7 @@ import { MoreMenu, type MenuItem } from './menu';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as store from './store';
 import type { Note } from './db';
-import { initials, personTone } from './lib/library';
+import { initials } from './lib/library';
 import { anchorAt, elementAtPage, pageRect, placeAnchor, readableDoc, type Anchor, type Spot } from './lib/anchor';
 import { placePopover } from './lib/place';
 import { isMulti } from './lib/pageview';
@@ -16,12 +16,12 @@ export const isComment = (n: Note) => n.kind === 'comment';
 const authorOf = (n: Note) => n.author || 'You';
 
 export const Avatar = ({ name, size = 22 }: { name: string; size?: number }) =>
-  html`<span class=${`avatar${personTone(name) === 'pin' ? ' alt' : ''}`} style=${{ width: size, height: size, fontSize: size * 0.42 }}>${initials(name)}</span>`;
+  html`<span class="avatar" style=${{ width: size, height: size, fontSize: size * 0.42 }}>${initials(name)}</span>`;
 
 /** Comments are round with the author's initials, Figma style; older notes without an author are numbered. */
 export function Pin({ n, note, left, top, active, lost, onOpen }: { n: number; note: Note; left: number; top: number; active?: boolean; lost?: boolean; onOpen: () => void }) {
   const comment = isComment(note);
-  const cls = `pin${comment ? ` comment${personTone(authorOf(note)) === 'pin' ? ' alt' : ''}` : ''}${note.source === 'preview' && !comment ? ' from-preview' : ''}${note.resolved ? ' resolved' : ''}${lost ? ' lost' : ''}${active ? ' active' : ''}`;
+  const cls = `pin${comment ? ' comment' : ''}${note.source === 'preview' && !comment ? ' from-preview' : ''}${note.resolved ? ' resolved' : ''}${lost ? ' lost' : ''}${active ? ' active' : ''}`;
   return html`<button class=${cls} style=${{ left, top }} title=${lost ? `${note.said} (element not found)` : note.said} data-note=${note.id} aria-label=${`${comment ? `${initials(authorOf(note))}, note` : 'Note'} ${n} by ${authorOf(note)}${note.resolved ? ', resolved' : ''}${lost ? ', element not found' : ''}`}
     onPointerDown=${(e: Event) => { e.stopPropagation(); onOpen(); }}>${comment ? initials(authorOf(note)) : n}${(note.replies?.length ?? 0) > 0 && html`<i>${note.replies!.length + 1}</i>`}</button>`;
 }

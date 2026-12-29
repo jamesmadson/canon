@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TRY_TARGETS, parseTry, tryDestination } from '../../src/app/lib/tryout';
-import { personTone } from '../../src/app/lib/library';
 import { SAMPLES, SAMPLE_SITE } from '../../src/app/samples';
 
 const root = join(__dirname, '..', '..');
@@ -83,7 +82,6 @@ describe('the app in Canon colours', () => {
   });
   // Mutation: set white type on an orange fill in the app.
   it('puts ink, not white, on orange', () => {
-    expect(css).toMatch(/\.avatar \{[^}]*background: var\(--accent\); color: var\(--ink-on-orange\)/);
     expect(css).toMatch(/::selection \{ background: var\(--accent\); color: var\(--ink-on-orange\)/);
   });
   // Mutation: restore the 6px rectangle on .btn.primary or the grey disabled slab.
@@ -91,12 +89,6 @@ describe('the app in Canon colours', () => {
     expect(css).toMatch(/--r-btn: 999px/);
     expect(css).toMatch(/\.btn \{[^}]*border-radius: var\(--r-btn\)/);
     expect(css).toMatch(/\.btn\.primary\[disabled\] \{[^}]*background: none/);
-  });
-  // Mutation: bring back a hue palette for people.
-  it('gives people only orange or pin discs', () => {
-    const tones = new Set(['James M.', 'Ana', 'Lee', 'Priya', 'Sam', 'Zed', 'Q'].map(personTone));
-    for (const t of tones) expect(['orange', 'pin']).toContain(t);
-    expect(read('src/app/comments.ts')).not.toMatch(/personColor/);
   });
   // Mutation: set theme-color back to the olive.
   it('sets the browser theme colour to the ground', () => {

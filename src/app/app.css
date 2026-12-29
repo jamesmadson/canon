@@ -603,9 +603,8 @@ input, textarea { caret-color: var(--accent); }
 /* ── Comments, Figma style ─────────────────────────────────────────────── */
 .avatar {
   display: inline-grid; place-items: center; flex: none; border-radius: 50%;
-  background: var(--accent); color: var(--ink-on-orange); font-weight: 600; letter-spacing: .02em; line-height: 1;
+  background: var(--pin); color: #fff; font-weight: 600; letter-spacing: .02em; line-height: 1;
 }
-.avatar.alt { background: var(--pin); color: #fff; }
 .pin.comment {
   border-radius: 50% 50% 50% 4px; background: var(--pin); color: #fff; font: 600 10.5px var(--sans);
   box-shadow: 0 0 0 2px #fff, 0 3px 10px var(--shadow-lg);
