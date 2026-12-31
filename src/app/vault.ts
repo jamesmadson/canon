@@ -17,6 +17,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import * as db from './db';
 import type { StoredFile } from './db';
 import * as store from './store';
+import { moveOwnerKeys } from './lib/reviewkeys';
 import {
   LIBRARY_FILE,
   PROTOTYPES_DIR,
@@ -104,6 +105,7 @@ async function apply(lib: Library, read: (key: string) => Promise<Uint8Array | u
     }
     if (files.length) await db.replaceFiles(frameId, files);
   }
+  await moveOwnerKeys();
   await store.load();
   return missing;
 }

@@ -7,6 +7,7 @@ import { load, watchOtherTabs, setInstallPrompt, toast, createSampleProject, get
 import { parseTry, tryDestination, TRY_TARGETS, type TryLink } from './lib/tryout';
 import { askPersistence, initVault } from './vault';
 import { record } from './lib/tester';
+import { moveOwnerKeys } from './lib/reviewkeys';
 import { countPrototypes } from './lib/home';
 import { type PairLink, parsePairLink, startBridgeClient } from './bridge/client';
 
@@ -62,6 +63,8 @@ async function boot() {
       console.warn('Canon: the prototype server did not start, so dropped files will not render.', err);
     }
   }
+  // Before the library is read, so no record in memory still holds a key.
+  await moveOwnerKeys();
   await load();
   record('app_open', { first: getState().frames.length === 0, projects: getState().projects.length, prototypes: countPrototypes(getState().frames) });
   // Ask the browser not to evict the library, then pick up the Canon folder if there is one.

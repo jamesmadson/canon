@@ -8,6 +8,7 @@ import * as store from '../store';
 import * as db from '../db';
 import type { Frame, Note, ReviewLink } from '../db';
 import type { MenuItem } from '../menu';
+import { keepOwnerKey } from './reviewkeys';
 
 /** The relay's address. One setting, so moving it to a domain later is a one-line change. */
 export const RELAY_URL: string = ((import.meta.env?.PUBLIC_RELAY_URL as string | undefined) || 'https://canon-review.9jsfwpy9wm-e39.workers.dev').replace(/\/+$/, '');
@@ -89,7 +90,9 @@ export async function shareForReview(frame: Frame): Promise<ReviewLink | null> {
   if (!res.ok || typeof body.id !== 'string' || typeof body.url !== 'string') {
     return fail(typeof body.error === 'string' ? body.error : 'The review server did not answer. Try again in a minute.');
   }
-  const link: ReviewLink = { id: body.id, ownerKey: body.ownerKey, url: body.url, sharedAt: Date.now() };
+  const link: ReviewLink = { id: body.id, url: body.url, sharedAt: Date.now() };
+  // Kept away from the record, so no backup or folder copy carries it.
+  if (typeof body.ownerKey === 'string') keepOwnerKey(body.id, body.ownerKey);
   await store.updateFrame(frame.id, { review: link }, true, false);
   await copyLink(link);
   return link;

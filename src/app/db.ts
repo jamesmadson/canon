@@ -46,15 +46,16 @@ export interface Frame {
   /** The commit this one version was built from, and its branch then. Never carried to another version. */
   commit?: string; commitBranch?: string;
   tags?: string[]; removedTags?: string[]; starred?: boolean; note?: string; archived?: boolean;
-  /** A review link made from this prototype: kept only here, the owner key included. */
+  /** A review link made from this prototype. Its owner key is kept apart (lib/reviewkeys.ts). */
   review?: ReviewLink;
   x: number; y: number; w: number; h: number; rev: number; createdAt: number; updatedAt: number;
 }
 /**
- * A review link, kept in this browser with the prototype. ownerKey is what ends the link on the relay.
+ * A review link, kept in this browser with the prototype. ownerKey, which ends the link on the relay, is only
+ * on records saved by earlier versions: it is moved out on load so backups never carry it.
  * seen is the newest comment pulled; taken holds the ids already turned into notes, so a deleted one stays deleted.
  */
-export interface ReviewLink { id: string; ownerKey: string; url: string; sharedAt: number; seen?: string; taken?: string[] }
+export interface ReviewLink { id: string; ownerKey?: string; url: string; sharedAt: number; seen?: string; taken?: string[] }
 export type FrameMeta = Pick<Frame, 'summary' | 'repo' | 'branch' | 'tool' | 'tags' | 'removedTags' | 'starred' | 'note' | 'archived'>;
 /**
  * A note sits on a page of a prototype (frameId, page, fx across, py down in

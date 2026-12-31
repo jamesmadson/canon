@@ -34,6 +34,13 @@ export interface LibraryData {
   notes: Note[];
 }
 
+/** A review link's owner key never leaves this browser, whatever an older record still holds. */
+function withoutOwnerKey(frame: Frame): Frame {
+  if (!frame.review?.ownerKey) return frame;
+  const { ownerKey: _, ...review } = frame.review;
+  return { ...frame, review };
+}
+
 export function toLibrary(data: LibraryData, files: FileMeta[], savedAt: number): Library {
   return {
     format: LIBRARY_FORMAT,
@@ -41,7 +48,7 @@ export function toLibrary(data: LibraryData, files: FileMeta[], savedAt: number)
     savedAt,
     projects: data.projects,
     boards: data.boards,
-    frames: data.frames,
+    frames: data.frames.map(withoutOwnerKey),
     placements: data.placements,
     notes: data.notes,
     // Only files whose prototype still exists; a half-deleted frame leaves nothing behind.
