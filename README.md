@@ -48,20 +48,23 @@ open. More in [cli/README.md](cli/README.md).
 
 ## Skills
 
-Canon also ships three Claude Code plugins of its own:
+Canon also ships four Claude Code plugins of its own:
 
 - **graft** maps a Claude Code session as a branch diagram: your turns as the
   trunk, subagents as forks, compactions as diamonds.
 - **strata** keeps a record of what users actually said, in dated layers,
   under pseudonyms, with verbatim kept apart from interpretation.
-- **deter** is a review that removes: every finding priced against the
+- **lath** sketches a screen from a brief as one HTML file, from twelve parts
+  plus twelve chat and app parts, with a states list beside it and numbered
+  notes.
+- **prune** is a review that removes: every finding priced against the
   surface's job, one thing kept, at most one thing missing.
 
 ```
 /plugin marketplace add jamesmadson/canon
 ```
 
-Then install `graft`, `strata` or `deter`. Sources are in `plugin/`.
+Then install `graft`, `strata`, `lath` or `prune`. Sources are in `plugin/`.
 
 ## Run it locally
 
