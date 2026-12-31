@@ -6,7 +6,8 @@ import type { Prepared } from './intake';
 import { walkHandle, prepare } from './intake';
 import type { LibraryItem } from './lib/library';
 import { inheritedMeta, metaOf } from './lib/meta';
-import { SAMPLES, SAMPLE_SITE, SAMPLE_ONBOARDING } from './samples';
+import { SAMPLES, SAMPLE_SITE, SAMPLE_SITE_FLOWS, SAMPLE_ONBOARDING } from './samples';
+import { FLOWS_FILE } from './lib/flows';
 import { nameFromUrl } from './lib/linkname';
 import { refusesFraming } from './lib/framing';
 import { carriedOnto as carryFrom } from './lib/carry';
@@ -887,7 +888,10 @@ export async function createSampleProject() {
   }
   const site = await prepare({
     name: SAMPLE_SITE.name,
-    files: Object.entries(SAMPLE_SITE.files).map(([path, html]) => ({ path, blob: new Blob([html], { type: 'text/html' }) })),
+    files: [
+      ...Object.entries(SAMPLE_SITE.files).map(([path, html]) => ({ path, blob: new Blob([html], { type: 'text/html' }) })),
+      { path: FLOWS_FILE, blob: new Blob([JSON.stringify(SAMPLE_SITE_FLOWS, null, 2)], { type: 'application/json' }) },
+    ],
   });
   if (site) {
     const f = await addPrepared(project.id, site, { boardId: board.id, at: { x: 0, y: 1000 } });

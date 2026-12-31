@@ -102,6 +102,53 @@ export const SAMPLE_SITE: { name: string; files: Record<string, string> } = {
   },
 };
 
+/**
+ * The site's canon-flows.json: two journeys over its own pages, and checkout
+ * as a sub-flow, so the map shows journeys from the first look.
+ */
+export const SAMPLE_SITE_FLOWS = {
+  flows: [
+    {
+      id: 'buy-plus',
+      name: 'Buy Plus',
+      summary: 'From the homepage to paying for Fernwell Plus.',
+      steps: [
+        { id: 'home', title: 'Homepage', caption: 'The promise in one line, and a way to get the app.', page: 'index.html' },
+        { id: 'about', title: 'Why Fernwell', caption: 'Why a ring for time outside, in two sentences.', page: 'about.html' },
+        { id: 'checkout', title: 'Upgrade to Plus', caption: 'Plans, payment and back home.', flow: 'checkout' },
+      ],
+      links: [
+        { from: 'home', to: 'about', label: 'About in the nav' },
+        { from: 'about', to: 'checkout', label: 'Pricing in the nav' },
+      ],
+    },
+    {
+      id: 'checkout',
+      name: 'Checkout',
+      summary: 'Choosing Plus and paying for it.',
+      steps: [
+        { id: 'plans', title: 'Compare plans', caption: 'Free and Plus, side by side.', page: 'pricing.html' },
+        { id: 'pay', title: 'Pay', caption: 'Three dollars a month, cancel any time.', page: 'checkout.html' },
+        { id: 'done', title: 'Back home', caption: 'Plus is on. The homepage is where they land.', page: 'index.html' },
+      ],
+      links: [
+        { from: 'plans', to: 'pay', label: 'Choose Plus' },
+        { from: 'pay', to: 'done', label: 'Pay and start' },
+      ],
+    },
+    {
+      id: 'get-app',
+      name: 'Get the app',
+      summary: 'The shortest way from the homepage to a download.',
+      steps: [
+        { id: 'home', title: 'Homepage', caption: 'One button above the fold.', page: 'index.html' },
+        { id: 'download', title: 'Download', caption: 'iPhone and Android, no account needed.', page: 'download.html' },
+      ],
+      links: [{ from: 'home', to: 'download', label: 'Get the app' }],
+    },
+  ],
+};
+
 /** A small welcome screen, kept off the board so it shows under "Not on a board". */
 export const SAMPLE_ONBOARDING = {
   name: 'Onboarding, short',
