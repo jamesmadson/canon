@@ -497,6 +497,47 @@ input, textarea { caret-color: var(--accent); }
   .versions-pop .vrow:active { transform: none; }
 }
 @keyframes pop-fade { from { opacity: 0; } }
+
+/* ── Share ───────────────────────────────────────────────────────────────
+   A popover under Share (under More on a narrow window), a sheet along the bottom on a phone. */
+.share-anchor { position: relative; display: flex; }
+.share-anchor:empty { display: none; }
+.focus .topbar .share-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; bottom: auto; left: auto; transform: none; transform-origin: top right;
+  width: 380px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 96px); overflow: auto; padding: 6px; gap: 0; z-index: 30;
+  animation: pop-in 200ms var(--ease);
+}
+.share-pop:focus { outline: none; }
+.focus .topbar .share-pop .btn[aria-disabled="true"] { opacity: .6; cursor: default; }
+.share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px; }
+.share-row + .share-row { border-top: 1px solid var(--line); }
+.share-text { flex: 1 1 160px; min-width: 0; display: grid; gap: 2px; }
+.share-name { font-size: var(--fs-base); letter-spacing: var(--ls-text); font-weight: 500; }
+.share-note { color: var(--soft); font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; text-wrap: pretty; }
+.share-note.mono { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-row.off .share-name { color: var(--soft); font-weight: 400; }
+.share-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.share-row .field, .share-error { flex: 1 0 100%; margin: 4px 0 0; }
+.share-row .field { font-family: var(--mono); font-size: var(--fs-meta); letter-spacing: 0; }
+.share-error { font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; text-wrap: pretty; }
+.focus .topbar .share-pop .btn { flex: none; justify-content: center; padding: 0 14px; background: var(--ctl-fill); font-size: var(--fs-meta); letter-spacing: 0; white-space: nowrap; }
+.focus .topbar .share-pop .btn:active { background: var(--ctl-press); }
+.focus .topbar .share-pop .btn.ghost { background: none; color: var(--soft); }
+@media (hover: hover) and (pointer: fine) {
+  .focus .topbar .share-pop .btn:hover { background: var(--ctl-hover); color: var(--text); }
+}
+/* Both words hold the same cell, so the button never changes width. */
+.copy-faces { display: inline-grid; }
+.copy-face { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.copy-face[aria-hidden="true"] { visibility: hidden; }
+@media (max-width: 760px) {
+  .share-anchor { display: contents; }
+  .focus .topbar .share-pop { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-width: none; max-height: 70dvh; z-index: 55; animation: sheet-in 200ms var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus .topbar .share-pop { animation-name: pop-fade; }
+}
+
 .live-wrap { position: relative; display: flex; }
 .live-btn[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 .live-wrap .tip {

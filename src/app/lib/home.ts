@@ -111,7 +111,7 @@ export function groupByProject(cards: Card[], projects: Project[], opts: { inclu
   return [...filled, ...groups.filter((g) => !g.cards.length).sort((a, b) => b.project.updatedAt - a.project.updatedAt)];
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dayStart = (t: number) => {
   const d = new Date(t);

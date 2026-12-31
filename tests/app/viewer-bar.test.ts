@@ -187,20 +187,14 @@ describe('the top bar of the prototype view', () => {
     expect(words(box)).not.toContain('Archive');
   });
 
-  it('copies the link from Share and says so', async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  it('opens the share popover from Share', async () => {
     const box = await open('a2');
     await click(trigger(box, /^Share$/));
     await settle();
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('#/f/a2/full'));
-    expect(store.getState().toast).toMatch(/Link copied/);
-    vi.unstubAllGlobals();
+    expect(box.querySelector('.share-pop[role="dialog"]')).toBeTruthy();
   });
 
   it('moves Share into More in a narrow window', async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }));
     const box = await open('a2');
     expect(trigger(box, /^Share$/)).toBeUndefined();
@@ -208,7 +202,7 @@ describe('the top bar of the prototype view', () => {
     expect(words(box)).toContain('Share');
     await click(items(box).find((i) => i.textContent!.trim() === 'Share')!);
     await settle();
-    expect(writeText).toHaveBeenCalled();
+    expect(box.querySelector('.share-pop[role="dialog"]')).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
