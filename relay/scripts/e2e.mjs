@@ -33,8 +33,10 @@ try {
   const app = await designer.newPage();
   app.on('console', (m) => m.type() === 'error' && log('app console:', m.text()));
   await app.goto(APP);
+  // The button draws before the app has loaded its library, so a click that early does nothing.
+  await app.waitForLoadState('networkidle');
   await app.getByRole('button', { name: 'Try the sample project' }).click();
-  await app.waitForURL(/#\/f\//);
+  await app.waitForFunction(() => /#\/f\//.test(location.hash));
   await app.waitForTimeout(1500);
   await app.keyboard.press('Escape');
   await app.getByRole('button', { name: /More actions for Today ring/ }).click();

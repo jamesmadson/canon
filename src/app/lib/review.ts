@@ -10,7 +10,7 @@ import type { Frame, Note, ReviewLink } from '../db';
 import type { MenuItem } from '../menu';
 
 /** The relay's address. One setting, so moving it to a domain later is a one-line change. */
-export const RELAY_URL: string = ((import.meta.env?.PUBLIC_RELAY_URL as string | undefined) || 'https://canon-review.jamesmadson.workers.dev').replace(/\/+$/, '');
+export const RELAY_URL: string = ((import.meta.env?.PUBLIC_RELAY_URL as string | undefined) || 'https://canon-review.9jsfwpy9wm-e39.workers.dev').replace(/\/+$/, '');
 
 /** The relay's own limits for one link. */
 const MAX_BYTES = 50 * 1024 * 1024;
