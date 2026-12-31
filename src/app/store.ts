@@ -321,7 +321,7 @@ export async function addPrepared(
   const size = opts.size ?? { w: 1280, h: 800 };
   const frame: Frame = {
     id, projectId, name: p.name, kind: p.handle ? 'linked' : 'files', entry: p.entry, fileCount: p.files.length,
-    pages: p.pages ?? [p.entry], links: p.links ?? [], handleId, x: 0, y: 0, w: size.w, h: size.h, rev: 0,
+    pages: p.pages ?? [p.entry], links: p.links ?? [], ...(p.flows ? { flows: true } : {}), handleId, x: 0, y: 0, w: size.w, h: size.h, rev: 0,
     createdAt: now(), updatedAt: now(), ...meta, ...(opts.liveUrl ? { liveUrl: opts.liveUrl } : {}),
   };
   await insertFrame(frame, opts.boardId, opts.at);
@@ -783,7 +783,7 @@ async function takeFolder(frame: Frame, handle: FileSystemDirectoryHandle, files
   await db.replaceFiles(frame.id, [...prepared.files, ...(cover ? [{ path: frame.cover!, blob: cover.blob, type: cover.type }] : [])]);
   await updateFrame(frame.id, {
     kind: 'linked', handleId, rev: frame.rev + 1, fileCount: prepared.files.length,
-    entry: prepared.entry, pages: prepared.pages, links: prepared.links,
+    entry: prepared.entry, pages: prepared.pages, links: prepared.links, flows: prepared.flows || undefined,
   });
   toast(`${said}: ${prepared.files.length} files.`);
 }
