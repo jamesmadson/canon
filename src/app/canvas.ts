@@ -349,6 +349,7 @@ export function BoardView({ id, show, note, query, sort, askUrl }: { id: string;
     { label: 'A folder…', icon: 'folder', onSelect: () => way('folder') },
     { label: 'A link…', icon: 'globe', onSelect: () => way('url') },
     { label: canLinkFolders() ? 'Link a folder on your machine…' : 'Link a folder on your machine… (Chromium only)', icon: 'link', onSelect: () => way('link'), disabled: !canLinkFolders() },
+    { label: 'From a git repository…', icon: 'branch', onSelect: () => way('git') },
   ];
   return html`<div class="board">
       <div

@@ -1460,6 +1460,10 @@ button.link:hover { color: var(--text); }
 .connect-code { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--panel); font-family: var(--mono, 'Geist Mono', monospace); font-size: var(--fs-meta); white-space: pre-wrap; word-break: break-all; user-select: all; }
 .connect-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--soft); }
 .connect-state { margin: 0; color: var(--text); font-weight: 500; }
+/* A sentence to paste, so it is set and broken as words, unlike a command. */
+.connect-code.line, .connect-code.line code { font-family: inherit; font-size: var(--fs-base); }
+.connect-code.line { word-break: normal; overflow-wrap: anywhere; text-wrap: pretty; }
+.repo-connect { align-items: center; justify-content: space-between; }
 
 /* ── Where a note will attach ──────────────────────────────────────────── */
 .pin-outline { position: absolute; z-index: 6; box-sizing: border-box; border: calc(1.5px * var(--inv, 1)) solid #0062CC; border-radius: calc(4px * var(--inv, 1)); pointer-events: none; }

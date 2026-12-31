@@ -11,6 +11,7 @@ import { takeLinkName } from './lib/linkname';
 import { inheritedMeta } from './lib/meta';
 import { currentOf, versionOf } from './lib/versions';
 import { askSameName, sameNameMatch, sameNameQuestion, type SameNameChoice } from './lib/samename';
+import { openRepoDialog } from './lib/repoline';
 
 export const html = htm.bind(h);
 export const BASE = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -57,6 +58,7 @@ const P: Record<string, string> = {
   note: 'M3 2.5h10v8l-3 3H3zM10 13.5v-3h3M5.5 6h5M5.5 8.5h3',
   edit: 'M3 13h2.5l7-7L10 3.5l-7 7zM8.8 4.7l2.5 2.5',
   copy: 'M5.5 5.5h7v8h-7zM3.5 10.5v-8h7',
+  branch: 'M5 5v6M5 5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM5 14a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM11 7a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM11 7c0 2.5-3 2.5-6 4',
   versions: 'M8 2.5l5.5 3L8 8.5 2.5 5.5zM2.5 8.5L8 11.5l5.5-3M2.5 11.5L8 14.5l5.5-3',
 };
 export const Icon = ({ name, size = 16, fill = false }: { name: string; size?: number; fill?: boolean }) =>
@@ -173,14 +175,18 @@ function pickFiles(opts: { folder?: boolean }): Promise<FileList | null> {
   });
 }
 
-export type Way = 'files' | 'folder' | 'link' | 'url';
+export type Way = 'files' | 'folder' | 'link' | 'url' | 'git';
 
-/** The four ways in, as menu buttons. A link and a linked folder are different things, so each says which. */
-export function WayButtons({ pick }: { pick: (w: Way) => void }) {
+/**
+ * The ways in, as menu buttons. A link and a linked folder are different things, so each says which.
+ * git is for adding a prototype only: a later version of one comes from the agent.
+ */
+export function WayButtons({ pick, git = false }: { pick: (w: Way) => void; git?: boolean }) {
   return html`<button type="button" role="menuitem" onClick=${() => pick('files')}><${Icon} name="file" />HTML or zip files…</button>
     <button type="button" role="menuitem" onClick=${() => pick('folder')}><${Icon} name="folder" />A folder…</button>
     <button type="button" role="menuitem" onClick=${() => pick('url')}><${Icon} name="globe" />A link…</button>
-    <button type="button" role="menuitem" onClick=${() => pick('link')} disabled=${!canLinkFolders()}><${Icon} name="link" />Link a folder on your machine…${!canLinkFolders() && html`<small>Chromium</small>`}</button>`;
+    <button type="button" role="menuitem" onClick=${() => pick('link')} disabled=${!canLinkFolders()}><${Icon} name="link" />Link a folder on your machine…${!canLinkFolders() && html`<small>Chromium</small>`}</button>
+    ${git && html`<button type="button" role="menuitem" onClick=${() => pick('git')}><${Icon} name="branch" />From a git repository…</button>`}`;
 }
 
 /**
@@ -218,6 +224,11 @@ export async function openWhatIsAdded(run: () => Promise<unknown>, open: (f: Fra
 
 /** Runs one way in. Returns how many prototypes were added. */
 export async function runWay(way: Way, projectId: ProjectRef, boardId: string | undefined, askUrl: () => Promise<string | null>, opts: Pick<AddOpts, 'askSameName'> = {}): Promise<number> {
+  // The agent does this one, so nothing is added here and no project is made for it.
+  if (way === 'git') {
+    openRepoDialog();
+    return 0;
+  }
   const kind = way === 'url' ? 'link' : way === 'files' ? 'file' : 'folder';
   const t0 = Date.now();
   record('add_start', { kind });

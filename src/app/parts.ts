@@ -159,7 +159,7 @@ export function BoardLinks({ boards, label, name, show, className = '', icon = f
   </div>`;
 }
 
-/* ── The Add menu: the four ways in ────────────────────────────────────── */
+/* ── The Add menu: the ways in ──────────────────────────────────────────── */
 /** The line that says paste and drop work from anywhere. */
 export function PasteHint({ className = '' }: { className?: string }) {
   return html`<p class=${`hint add-hint ${className}`.trim()}>Or paste a link with ${isMac ? '⌘' : 'Ctrl '}V, or drop a zip anywhere.</p>`;
@@ -173,13 +173,18 @@ export function AddMenu({ onWay, label = 'Add prototype', primary = false }: { o
   useDismiss(open, close, wrap, button);
   useMenuKeys(open, wrap);
   const opener = (e: KeyboardEvent) => { if (!open && e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } };
-  const pick = (w: Way) => { setOpen(false); onWay(w); };
+  const pick = (w: Way) => {
+    setOpen(false);
+    // The dialog this opens hands focus back to what had it, and the menu row is about to go.
+    if (w === 'git') button.current?.focus();
+    onWay(w);
+  };
   return html`<div class="addwrap" ref=${wrap} onKeyDown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && open) close(); }}>
     ${primary
       ? html`<button type="button" ref=${button} class="add" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)} onKeyDown=${opener}><${Icon} name="plus" size=${14} />${label}</button>`
       : html`<button type="button" ref=${button} class="ibtn" aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)} onKeyDown=${opener}><${Icon} name="plus" size=${14} /></button>`}
     ${open && html`<div class="add-pop">
-      <div class="menu" role="menu" aria-label=${label}><${WayButtons} pick=${pick} /></div>
+      <div class="menu" role="menu" aria-label=${label}><${WayButtons} pick=${pick} git /></div>
       <${PasteHint} />
     </div>`}
   </div>`;
