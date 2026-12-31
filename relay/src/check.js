@@ -12,6 +12,7 @@ export const LIMITS = {
   name: 60,
   title: 200,
   perMinute: 60,
+  networkPerMinute: 30,
   days: 30,
   linksPerHour: 10,
   linksPerDay: 30,

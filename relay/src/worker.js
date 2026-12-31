@@ -16,6 +16,7 @@ const LINKS_PER_NETWORK = [
   { ms: 3_600_000, max: LIMITS.linksPerHour, said: `made ${LIMITS.linksPerHour} review links in the last hour` },
   { ms: DAY, max: LIMITS.linksPerDay, said: `made ${LIMITS.linksPerDay} review links in the last day` },
 ];
+const COMMENTS_PER_NETWORK = [{ ms: 60_000, max: LIMITS.networkPerMinute, said: `posted ${LIMITS.networkPerMinute} comments in the last minute` }];
 const FULL = 'Review links are full: shared prototypes have reached 5 GB in all. Try again in a few days, when older links have ended.';
 const ID = /^[0-9a-f]{32}$/;
 
@@ -120,6 +121,7 @@ async function postComment(request, env, link) {
   const c = commentOf(body);
   const recent = await store.countSince(env.DB, link.id, iso(Date.now() - 60_000));
   if (recent >= LIMITS.perMinute) throw new Refusal('This link has had 60 comments in the last minute. Wait a minute and post again.', 429);
+  await take(request, env, 'comment', COMMENTS_PER_NETWORK);
   const made = await store.addComment(env.DB, { id: randomId(), linkId: link.id, ...c, created: iso() });
   return json(made, 201);
 }

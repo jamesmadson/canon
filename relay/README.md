@@ -36,7 +36,7 @@ name stays in their own browser's localStorage between visits.
 | New links from one network | 10 an hour and 30 a day, then 429 with `Retry-After` |
 | Comment text | 1 to 2000 characters |
 | Reviewer name | 1 to 60 characters |
-| Comments | 60 a minute on each link |
+| Comments | 60 a minute on each link, and 30 a minute from one network across links |
 | Link life | 30 days, then a daily sweep removes it with its files and comments |
 
 The API answers Canon's app origins only: `https://jamesmadson.github.io`

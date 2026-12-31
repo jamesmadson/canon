@@ -192,12 +192,35 @@ describe('comments', () => {
     vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
     const { body } = await share();
     const other = (await share()).body;
-    for (let i = 0; i < 60; i++) expect((await comment(body.id)).status).toBe(201);
+    for (let i = 0; i < 60; i++) expect((await comment(body.id, {}, { 'cf-connecting-ip': `198.51.100.${i % 3}` })).status).toBe(201);
     const res = await comment(body.id);
     expect(res.status).toBe(429);
     expect((await res.json()).error).toMatch(/minute/);
     expect((await comment(other.id)).status).toBe(201);
     vi.setSystemTime(new Date('2027-01-01T00:01:01Z'));
+    expect((await comment(body.id)).status).toBe(201);
+  });
+
+  // Mutation: drop the per-network limit, or count each link apart.
+  it('takes at most 30 comments a minute from one network, across links', async () => {
+    startClock();
+    const a = (await share()).body;
+    const b = (await share()).body;
+    const from = (link, ip = '203.0.113.7') => comment(link.id, {}, { 'cf-connecting-ip': ip });
+    for (let i = 0; i < 30; i++) expect((await from(i % 2 ? a : b)).status).toBe(201);
+    at('2027-01-01T00:00:20Z');
+    const res = await from(a);
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('40');
+    expect((await res.json()).error).toBe('Your network has posted 30 comments in the last minute, the most allowed. Try again in 40 seconds.');
+    expect((await from(a, '203.0.113.8')).status).toBe(201);
+    at('2027-01-01T00:01:01Z');
+    expect((await from(a)).status).toBe(201);
+  });
+
+  it('does not count a comment that was refused', async () => {
+    const { body } = await share();
+    for (let i = 0; i < 40; i++) expect((await comment(body.id, { text: '' })).status).toBe(400);
     expect((await comment(body.id)).status).toBe(201);
   });
 
