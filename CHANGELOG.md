@@ -2,6 +2,12 @@
 
 Notes for each release of the usecanon package, newest first.
 
+## Unreleased
+
+- New `canon_repo` tool: the agent looks up the git repository behind a localhost address or a folder, then builds the branch you pick without switching your checkout.
+- `canon_add` and `canon_update` take a `commit`. The version list shows the branch and short commit.
+- Canon’s Add menu has From a git repository, with the line to hand your agent.
+
 ## 0.2.0 · 2026-12-17
 
 - New `canon_notes` tool: the agent reads the open notes on a prototype, in people's own words. A note on an element names it with a CSS selector, so the agent can find it in the code, change it, and add the build as the next version.

@@ -25,15 +25,16 @@ const FIELD = '\u001f';
  * pins both halves. It is here so the top bar can name the repository and the
  * person, which are facts about this machine and never leave it.
  */
-export const ALLOWED_SUBCOMMANDS = ['config', 'for-each-ref', 'log', 'merge-base', 'rev-parse'];
+export const ALLOWED_SUBCOMMANDS = ['cat-file', 'config', 'for-each-ref', 'log', 'merge-base', 'rev-parse'];
 
-function git(args, cwd) {
+function git(args, cwd, env) {
   if (!ALLOWED_SUBCOMMANDS.includes(args[0])) {
     throw new Error(`Refusing to run git ${args[0]}: this tool only reads.`);
   }
   // execFile, never a shell, so a branch name can never be read as a command.
   return execFileSync('git', args, {
     cwd,
+    env,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 16 * 1024 * 1024,
@@ -45,6 +46,20 @@ function tryGit(args, cwd) {
     return git(args, cwd);
   } catch {
     return null;
+  }
+}
+
+/**
+ * One allowed read of the repository at cwd, as an exit code and the output, so
+ * a caller can tell a missing git ('ENOENT') from a command that found nothing.
+ */
+export function readGit(args, cwd) {
+  // Variables that point git somewhere else would make it describe the wrong repository.
+  const { GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, ...env } = process.env;
+  try {
+    return { code: 0, out: git(args, cwd, { ...env, GIT_OPTIONAL_LOCKS: '0' }) };
+  } catch (error) {
+    return { code: error.code ?? error.status ?? 1, out: '' };
   }
 }
 

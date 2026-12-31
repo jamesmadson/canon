@@ -125,6 +125,15 @@ function pageOf(v: unknown): { title?: string; headings: string[]; frameBlocked?
   };
 }
 
+function commitOf(v: unknown): string | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== 'string' || !/^[0-9a-f]{7,64}$/i.test(v)) throw new Refused('commit must be a commit hash, 7 to 64 characters of 0 to 9 and a to f.');
+  return v.toLowerCase();
+}
+
+/** What a version records about the commit it was built from. */
+const builtFrom = (commit: string, branch: string | undefined): Partial<Frame> => ({ commit, ...(branch ? { commitBranch: branch } : {}) });
+
 /** Text fields an agent may set, cut to their limits. A field not given is absent. */
 function textFields(args: Args) {
   const cut = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max).trim() : undefined);
@@ -143,6 +152,7 @@ function metaArgs(args: Args) {
     starred: flag(args.starred, 'starred'),
     archived: flag(args.archived, 'archived'),
     page: pageOf(args.page),
+    commit: commitOf(args.commit),
   };
 }
 
@@ -343,6 +353,7 @@ async function add(args: Args, deps: OpsDeps) {
     : await deps.addUrl(p.id, url!, { boardId: b?.id, ...(name ? { name } : {}), ...(size ? { size } : {}), stack: false, meta });
   // The page said, in its headers, that it cannot be shown inside another page. Only a link needs to know.
   if (!build && m.page?.frameBlocked) await deps.updateFrame(frame.id, { frameBlocked: true });
+  if (m.commit) await deps.updateFrame(frame.id, builtFrom(m.commit, m.branch));
   deps.toast(`${deps.agentName} added ${frame.name}`);
   const stored = build ? { storedFiles: build.length, ...(url ? { liveUrl: url } : {}) } : {};
   return { ...summary(deps, frame.id, b), ...(m.summary ? { summary: m.summary } : {}), tags, names, ...stored, link: frameLink(deps, frame.id) };
@@ -444,6 +455,9 @@ async function update(args: Args, deps: OpsDeps) {
     renamed = true;
   }
   if (metaChanged) await deps.updateMeta(current.id, patch);
+  // The commit belongs to one version: the new one, or the current one when no version was added.
+  const commitChanged = !!m.commit && m.commit !== current.commit;
+  if (commitChanged) await deps.updateFrame(current.id, builtFrom(m.commit!, m.branch ?? before.branch));
   let moved = false;
   let movedTo: string | null = null;
   if (toProject) {
@@ -469,7 +483,7 @@ async function update(args: Args, deps: OpsDeps) {
   const shown = target ?? linkBoard(after, deps, stackNow(after, current.id), movedTo ? null : board);
   const result = summary(deps, current.id, shown);
   // A move to another project says so itself, with Undo.
-  if (!movedTo && (newVersion || renamed || moved || metaChanged)) deps.toast(`${deps.agentName} updated ${result.frame}`);
+  if (!movedTo && (newVersion || renamed || moved || metaChanged || commitChanged)) deps.toast(`${deps.agentName} updated ${result.frame}`);
   return { ...result, newVersion, ...(movedTo ? { movedToProject: movedTo } : {}), tags: next.tags, ...(build ? { storedFiles: build.length } : {}), link: frameLink(deps, current.id) };
 }
 
@@ -521,6 +535,7 @@ function find(args: Args, deps: OpsDeps) {
         ...(meta.archived ? { archived: true } : {}),
         ...(meta.repo ? { repo: meta.repo } : {}),
         ...(meta.branch ? { branch: meta.branch } : {}),
+        ...(cur.commit ? { commit: cur.commit } : {}),
         created: new Date(st[0].createdAt).toISOString(),
         updated: new Date(Math.max(...st.map((f) => f.updatedAt))).toISOString(),
       });

@@ -23,6 +23,7 @@ import { CHROME_BLOCKED, type PairLink, pairNotice, parsePairLink, saveAgent, wa
 import { SearchHost } from './palette';
 import { RenameHost, askRenameBoard } from './rename';
 import { SameNameHost } from './samename';
+import { RepoHost } from './repo';
 import { Sidebar, useBridge } from './sidebar';
 import { type Card, type Scope, cardOf, cardsOf, countPrototypes, scopeCards, tagCounts } from './lib/home';
 import { Avatar } from './comments';
@@ -416,6 +417,7 @@ export function App({ pairAtLoad = null }: { pairAtLoad?: PairLink | null }) {
     ${url.view}
     <${RenameHost} />
     <${SameNameHost} />
+    <${RepoHost} />
     <${SearchHost} cards=${cards} projects=${s.projects} notes=${s.notes} frames=${s.frames} projectName=${projectName} onPick=${open} />
     ${pair && html`<${PairDialog} pair=${pair} onClose=${() => setPair(null)} />`}
     ${s.toast && html`<div class="toast" role="status"><span>${s.toast}</span>${s.toastAction && html`<button type="button" class="toast-act" onClick=${() => { const run = s.toastAction!.run; store.dismissToast(); run(); }}>${s.toastAction.label}</button>`}</div>`}

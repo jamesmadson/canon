@@ -1,6 +1,7 @@
 /**
- * The seven Canon tools. Each one forwards to the open Canon tab through the
- * bridge, except canon_pair, which only touches the local pairing file.
+ * The Canon tools. Each one forwards to the open Canon tab through the bridge,
+ * except canon_pair, which only touches the local pairing file, and
+ * canon_repo, which only reads a repository on this machine.
  */
 
 import { readPairings, rotatePairing, pairLink } from './pairing.js';
@@ -11,6 +12,7 @@ import { readBuildPage as realReadBuildPage } from './site.js';
 import { stageBuild } from './upload.js';
 import { extractPage } from './page.js';
 import { NAMING_RULE, nameWarning } from './naming.js';
+import { describeRepo as realDescribeRepo } from './repo.js';
 
 const BARE_HOST = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\]|[a-z0-9-]+(\.[a-z0-9-]+)+)(:\d+)?([/?#].*)?$/i;
 const REFUSAL = 'Only http and https URLs can go on a board.';
@@ -39,6 +41,7 @@ export function loopbackHost(url) {
 
 const str = (description) => ({ type: 'string', description });
 const schema = (properties, required = []) => ({ type: 'object', properties, required });
+const COMMIT = str('The full commit hash the build or address was made from. Shown with the branch in the version list.');
 const TAGS = (description) => ({ type: 'array', items: { type: 'string' }, description });
 const PROJECT = str('Project name or id. Add uses the project open in Canon when this is left out; other tools search every project.');
 const FOLDER = str(`Absolute path to a build folder: static files with an index.html at its top, such as dist, build or out. With page, the build root of a whole site, with no index.html needed at its top. Canon keeps a copy of at most ${BUILD_LIMITS.maxFiles} files and ${BUILD_LIMITS.maxBytes / (1024 * 1024)} MB. Folders named node_modules, folders starting with a dot and links that leave the folder are skipped.`);
@@ -57,8 +60,16 @@ export const TOOL_DEFS = [
   { name: 'canon_status', description: 'Say whether Canon is connected, and which project and board are open.', inputSchema: schema({}) },
   { name: 'canon_pair', description: 'Make a new pairing link to approve this agent in Canon.', inputSchema: schema({}) },
   {
+    name: 'canon_repo',
+    description: 'Look up the git repository behind a prototype, before adding it from that repository. Pass address, such as localhost:5173 (macOS and Linux), or path, a folder in the repository. Returns root, repo, the current branch and commit, the local branches (prototype- first) with their last commit and date, the build command and build folder, and for each branch that is not checked out, the exact commands that copy it to ~/.canon/exports and build it. Read only: it never switches, commits or builds. Then: 1. ask which branch, unless the person said. 2. Build it: for the current branch run build; for another run its commands, and never check it out. 3. canon_add with folder (that branch\'s buildFolder), url (the running address, only if that server shows this branch), repo, branch and commit (the full hash). For a later round of the same branch, call canon_repo again, build, and call canon_update with the prototype, folder, branch and commit.',
+    inputSchema: schema({
+      address: str('A localhost address the prototype is running at, such as localhost:5173.'),
+      path: str('Absolute path to a folder in the repository. Use it when nothing is running, or instead of address.'),
+    }),
+  },
+  {
     name: 'canon_add',
-    description: `Put a prototype on a board so it can be found again. ${NAMING_RULE} The reply lists the names already in the project: match their style. Add a one-sentence summary. Canon tags the prototype from its page, this agent, the repo and the branch; pass tags only to add your own. For a prototype made from code, build the project first and pass folder, the absolute path of the build output, so Canon keeps a copy that shows without a server. For a page inside a site (Astro, Eleventy, Next export), build the whole site, pass the build root as folder and the path of the page inside it as page, such as lab/home-d/. Canon keeps only that page and the files it needs, so a 120 MB site is fine. Pass the localhost address as url too, and it becomes the live address: Canon offers a Live switch while that server runs. To add a later round, call canon_update with the same prototype and a new folder; it becomes a new version and the older ones stay. Pass only a url for a page that is already hosted. A localhost address with no folder shows only while its server runs. To give the prototype a map of its journeys, write canon-flows.json at the top of the build before you pass the folder: flows, each with an id, a name, a summary, steps and links; a step has an id, a title, a caption and a page inside the build, or a flow to open as a sub-flow; a step's state is a query or hash added to its page, such as ?persona=sam or #walk, and the prototype must read it to show that state. Canon draws the map from it and keeps it with the copy.`,
+    description: `Put a prototype on a board so it can be found again. ${NAMING_RULE} The reply lists the names already in the project: match their style. Add a one-sentence summary. Canon tags the prototype from its page, this agent, the repo and the branch; pass tags only to add your own. To add from a git repository, call canon_repo first, and pass repo, branch and commit. For a prototype made from code, build the project first and pass folder, the absolute path of the build output, so Canon keeps a copy that shows without a server. For a page inside a site (Astro, Eleventy, Next export), build the whole site, pass the build root as folder and the path of the page inside it as page, such as lab/home-d/. Canon keeps only that page and the files it needs, so a 120 MB site is fine. Pass the localhost address as url too, and it becomes the live address: Canon offers a Live switch while that server runs. To add a later round, call canon_update with the same prototype and a new folder; it becomes a new version and the older ones stay. Pass only a url for a page that is already hosted. A localhost address with no folder shows only while its server runs. To give the prototype a map of its journeys, write canon-flows.json at the top of the build before you pass the folder: flows, each with an id, a name, a summary, steps and links; a step has an id, a title, a caption and a page inside the build, or a flow to open as a sub-flow; a step's state is a query or hash added to its page, such as ?persona=sam or #walk, and the prototype must read it to show that state. Canon draws the map from it and keeps it with the copy.`,
     inputSchema: schema(
       {
         url: str('An http or https URL. With folder, this is the live address, usually the localhost address of the dev server. Without folder it is the prototype itself.'),
@@ -69,6 +80,7 @@ export const TOOL_DEFS = [
         tags: TAGS('Extra tags. Canon adds its own.'),
         repo: str('Read from the working directory when left out.'),
         branch: str('Read from the working directory when left out.'),
+        commit: COMMIT,
         starred: { type: 'boolean', description: 'Star the prototype.' },
         note: str('A note to the person, kept with the prototype.'),
         project: PROJECT,
@@ -80,7 +92,7 @@ export const TOOL_DEFS = [
   },
   {
     name: 'canon_update',
-    description: 'Change a prototype: its URL, name, summary, tags, star, note, archive, board or project. Pass folder, the absolute path of a new build, to add it as the next version of the prototype; the older versions stay. For a page inside a built site, pass the build root as folder and the page path as page. A canon-flows.json at the top of the build comes with the new version and redraws its map; update it when screens or states change. For a prototype that is a link, pass url for the next version: a new address becomes the next version and the older ones stay. Pass newVersion: true with url to add that address as the next version even when it is the same as the current one, for example a dev server that now shows new work. A stack can mix link versions and stored copies. Pass moveToProject to move the whole prototype, every version, to another project: it leaves the old project\'s boards and lands on the first board of the new one, and the person can undo it for a few seconds. A project that does not exist yet is made. A moveTo board in another project moves it there too.',
+    description: 'Change a prototype: its URL, name, summary, tags, star, note, archive, board or project. Pass folder, the absolute path of a new build, to add it as the next version of the prototype; the older versions stay. For a page inside a built site, pass the build root as folder and the page path as page. For a new round of a branch in a git repository, call canon_repo, build it, and pass folder, branch and commit. A canon-flows.json at the top of the build comes with the new version and redraws its map; update it when screens or states change. For a prototype that is a link, pass url for the next version: a new address becomes the next version and the older ones stay. Pass newVersion: true with url to add that address as the next version even when it is the same as the current one, for example a dev server that now shows new work. A stack can mix link versions and stored copies. Pass moveToProject to move the whole prototype, every version, to another project: it leaves the old project\'s boards and lands on the first board of the new one, and the person can undo it for a few seconds. A project that does not exist yet is made. A moveTo board in another project moves it there too.',
     inputSchema: schema(
       {
         project: PROJECT,
@@ -94,6 +106,7 @@ export const TOOL_DEFS = [
         summary: str('One sentence on what this prototype shows.'),
         repo: str('The repo it came from.'),
         branch: str('The branch it came from.'),
+        commit: COMMIT,
         starred: { type: 'boolean', description: 'Star or unstar the prototype.' },
         note: str('A note to the person, kept with the prototype.'),
         archived: { type: 'boolean', description: 'Archive or restore the prototype.' },
@@ -166,6 +179,7 @@ function checkArgs(name, args) {
     } else if (typeof value !== 'string') return `${key} must be text.`;
     else if (value.length > MAX_STRING) return `${key} is too long.`;
   }
+  if (args.commit !== undefined && !/^[0-9a-f]{7,64}$/i.test(args.commit)) return 'commit must be a commit hash, 7 to 64 characters of 0 to 9 and a to f.';
   if (args.page !== undefined && args.folder === undefined) return 'page needs folder. Pass the build root as folder and the page path inside it as page.';
   return null;
 }
@@ -229,7 +243,7 @@ function doneText(op, res) {
   return line;
 }
 
-export function makeTools({ bridge, appBase, pairing, readPage = realReadPage, readSource = realReadSource, readBuildFolder = realReadBuildFolder, readBuildPage = realReadBuildPage }) {
+export function makeTools({ bridge, appBase, pairing, readPage = realReadPage, readSource = realReadSource, readBuildFolder = realReadBuildFolder, readBuildPage = realReadBuildPage, describeRepo = realDescribeRepo }) {
   const link = (secret) => pairLink(appBase, { agentId: pairing.agentId, name: pairing.name, port: bridge.port, secret });
 
   function notConnected() {
@@ -305,6 +319,10 @@ export function makeTools({ bridge, appBase, pairing, readPage = realReadPage, r
       if (name === 'canon_pair') {
         const { secret } = rotatePairing(pairing.file, pairing.agentId, pairing.name);
         return text(`Open this link in a new browser tab to approve this agent in Canon: ${link(secret)}`);
+      }
+      if (name === 'canon_repo') {
+        const found = await describeRepo(args);
+        return found.ok ? text(show(found.info)) : text(found.message, true);
       }
       if (name === 'canon_add' || name === 'canon_update') {
         if (args.url !== undefined) {

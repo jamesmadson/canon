@@ -36,7 +36,7 @@ describe('every control has a real label', () => {
   it('in the Add menu and the tag row when the menu is open', async () => {
     const box = await mount(HomeBody, props());
     await click(box.querySelector('button.add')!);
-    expect(box.querySelectorAll('[role="menuitem"]').length).toBe(4);
+    expect(box.querySelectorAll('[role="menuitem"]').length).toBe(5);
     expect(box.querySelectorAll('.tagbar .fchip').length).toBeGreaterThan(1);
     expect(unnamed(box)).toEqual([]);
   });

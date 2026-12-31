@@ -21,6 +21,7 @@ import * as store from '../../src/app/store';
 import { runOp, type OpsDeps } from '../../src/app/bridge/ops';
 import { createStaging } from '../../src/app/lib/stage';
 import { currentOf, stacks } from '../../src/app/lib/versions';
+import { versionRows } from '../../src/app/lib/viewer';
 import { makeTools } from '../../cli/src/mcp/tools.js';
 import { ensurePairing } from '../../cli/src/mcp/pairing.js';
 import { project } from './helpers/dom';
@@ -233,3 +234,58 @@ async function runOpDirect(args: Record<string, unknown>) {
   const deps = { state: store.getState, route: () => ({ name: 'home' }), staging: createStaging(), appBase: APP, agentName: 'Claude', toast: () => {} } as unknown as OpsDeps;
   return runOp('add', args, deps);
 }
+
+describe('the commit a version was built from', () => {
+  const one = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+  const two = 'ffeeddccbbaa99887766554433221100ffeeddcc';
+  const page = (body: string) => build({ 'index.html': `<title>Pricing</title><p>${body}</p>` });
+  const rows = () => {
+    const frames = store.getState().frames;
+    const st = stacks(frames)[0];
+    return versionRows(st, currentOf(st).id, currentOf(st).id).map((r) => r.source);
+  };
+
+  it('is kept on each version and shown with its branch', async () => {
+    const { tools } = agent();
+    await tools.call('canon_add', { folder: page('one'), repo: 'shop', branch: 'prototype-pricing', commit: one });
+    expect(store.getState().frames[0]).toMatchObject({ commit: one, commitBranch: 'prototype-pricing' });
+    expect(rows()).toEqual(['prototype-pricing · a1b2c3d']);
+    await tools.call('canon_update', { frame: 'Pricing', folder: page('two'), commit: two });
+    expect(rows()).toEqual(['prototype-pricing · ffeeddc', 'prototype-pricing · a1b2c3d']);
+    const found = await tools.call('canon_find', {});
+    expect(found.content[0].text).toContain(`"commit": "${two}"`);
+  });
+
+  it('keeps the branch each version came from when a later one comes from another', async () => {
+    const { tools } = agent();
+    await tools.call('canon_add', { folder: page('one'), branch: 'prototype-pricing', commit: one });
+    await tools.call('canon_update', { frame: 'Pricing', folder: page('two'), branch: 'prototype-plans', commit: two });
+    expect(rows()).toEqual(['prototype-plans · ffeeddc', 'prototype-pricing · a1b2c3d']);
+  });
+
+  it('is not carried to a version that names none, and can be set on the current one alone', async () => {
+    const { tools } = agent();
+    await tools.call('canon_add', { folder: page('one'), branch: 'prototype-pricing', commit: one });
+    await tools.call('canon_update', { frame: 'Pricing', folder: page('two') });
+    expect(rows()).toEqual([undefined, 'prototype-pricing · a1b2c3d']);
+    const r = await tools.call('canon_update', { frame: 'Pricing', commit: two.toUpperCase() });
+    expect(r.isError).toBeUndefined();
+    expect(rows()).toEqual(['prototype-pricing · ffeeddc', 'prototype-pricing · a1b2c3d']);
+    expect(store.getState().frames).toHaveLength(2);
+  });
+
+  it('goes on a link version too', async () => {
+    const { tools } = agent();
+    await tools.call('canon_add', { url: 'https://shop.test/', name: 'Pricing', commit: one });
+    await tools.call('canon_update', { frame: 'Pricing', url: 'https://shop.test/2', commit: two });
+    expect(rows()).toEqual(['ffeeddc', 'a1b2c3d']);
+  });
+
+  it('refuses anything that is not a commit hash, before writing', async () => {
+    const { tools, sent } = agent();
+    const r = await tools.call('canon_add', { url: 'https://shop.test/', commit: 'main' });
+    expect(r.content[0].text).toBe('commit must be a commit hash, 7 to 64 characters of 0 to 9 and a to f.');
+    expect(sent).toEqual([]);
+    expect(store.getState().frames).toHaveLength(0);
+  });
+});

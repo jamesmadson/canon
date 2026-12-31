@@ -135,7 +135,7 @@ export function VersionPill({ frame, stack, onShow, onAdd, now }: { frame: Frame
         <div role="separator" class="vsep"></div>`}
         <div role="group" aria-label="Versions, newest first">
           ${rows.map((r) => html`<button type="button" key=${r.id} role="menuitemradio" class="vrow" aria-checked=${r.shown} aria-label=${r.label} onClick=${() => pick(r.id)}>
-            <span class="vrow-text"><span class="vrow-title">${r.title}${r.current && html`<span class="vrow-cur">Current</span>`}</span><span class="vrow-meta">${r.meta}</span></span>
+            <span class="vrow-text"><span class="vrow-title">${r.title}${r.current && html`<span class="vrow-cur">Current</span>`}</span><span class="vrow-meta">${r.meta}</span>${r.source && html`<span class="vrow-meta mono">${r.source}</span>`}</span>
             <span class="vrow-ck" aria-hidden="true"><${Icon} name="check" size=${14} /></span>
           </button>`)}
         </div>

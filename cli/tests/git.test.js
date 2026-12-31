@@ -106,17 +106,19 @@ describe('the tool never writes to a repo it did not create', () => {
     }
   });
 
-  it('spawns from two modules only, and only one of them knows about git', () => {
+  it('spawns from three modules only, and only one of them knows about git', () => {
     const callers = files
       .filter((file) => readFileSync(file, 'utf8').includes('node:child_process'))
       .map((f) => f.replace(cliDir, ''))
       .sort();
-    expect(callers).toEqual([join('src', 'git.js'), join('src', 'opener.js')]);
+    expect(callers).toEqual([join('src', 'git.js'), join('src', 'mcp', 'port.js'), join('src', 'opener.js')]);
     expect(readFileSync(join(cliDir, 'src', 'opener.js'), 'utf8')).not.toContain('git');
+    // port.js runs lsof and nothing else.
+    expect(readFileSync(join(cliDir, 'src', 'mcp', 'port.js'), 'utf8')).not.toContain('git');
   });
 
   it('keeps the allowlist to commands that only read', () => {
-    expect(ALLOWED_SUBCOMMANDS).toEqual(['config', 'for-each-ref', 'log', 'merge-base', 'rev-parse']);
+    expect(ALLOWED_SUBCOMMANDS).toEqual(['cat-file', 'config', 'for-each-ref', 'log', 'merge-base', 'rev-parse']);
   });
 
   /**

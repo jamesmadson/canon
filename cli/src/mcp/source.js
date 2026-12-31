@@ -14,7 +14,8 @@ function read(path) {
   }
 }
 
-function findGit(dir) {
+/** The folder at or above dir that holds .git, or null. */
+export function findGit(dir) {
   let current = resolve(dir);
   for (;;) {
     const candidate = join(current, '.git');

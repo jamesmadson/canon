@@ -32,13 +32,13 @@ export function versionPill(n: number, total: number, createdAt: number, now = D
   return { title: `Version ${n} of ${Math.max(total, 1)}`, date: dayLabel(createdAt, now) };
 }
 
-export interface VersionRow { id: string; n: number; title: string; meta: string; shown: boolean; current: boolean; label: string }
+export interface VersionRow { id: string; n: number; title: string; meta: string; /** "branch · abc1234", when the version records its commit. */ source?: string; shown: boolean; current: boolean; label: string }
 
 /**
  * The rows of the version list, newest first. Shown is the version on screen and gets the check;
  * current is the one Home and the project show. Who filed it shows when an agent did.
  */
-export function versionRows<T extends Pick<Frame, 'id' | 'kind' | 'createdAt' | 'tool' | 'current'>>(stack: T[], shownId: string, currentId: string, now = Date.now()): VersionRow[] {
+export function versionRows<T extends Pick<Frame, 'id' | 'kind' | 'createdAt' | 'tool' | 'current' | 'commit' | 'commitBranch'>>(stack: T[], shownId: string, currentId: string, now = Date.now()): VersionRow[] {
   const oldest = [...stack].sort((a, b) => a.createdAt - b.createdAt);
   return oldest.map((f, i) => {
     const n = i + 1;
@@ -46,7 +46,9 @@ export function versionRows<T extends Pick<Frame, 'id' | 'kind' | 'createdAt' | 
     const date = dayLabel(f.createdAt, now);
     const meta = [date, who ? `filed by ${who}` : kindWord(f)].join(' · ');
     const current = f.id === currentId;
-    return { id: f.id, n, title: `Version ${n}`, meta, shown: f.id === shownId, current, label: `Version ${n}, ${meta}${current ? ', the current version' : ''}` };
+    const source = f.commit ? [f.commitBranch, f.commit.slice(0, 7)].filter(Boolean).join(' · ') : undefined;
+    const label = `Version ${n}, ${meta}${source ? `, ${source}` : ''}${current ? ', the current version' : ''}`;
+    return { id: f.id, n, title: `Version ${n}`, meta, ...(source ? { source } : {}), shown: f.id === shownId, current, label };
   }).reverse();
 }
 
