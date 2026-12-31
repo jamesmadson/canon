@@ -7,10 +7,10 @@
 import * as store from './store.js';
 import { LIMITS, Refusal, commentOf, manifestOf, safePath } from './check.js';
 import { endedPage, reviewPage } from './review.js';
+import { appOrigin, corsHeaders, typeOf, withBridge } from './http.js';
 
 const DAY = 86_400_000;
 const ID = /^[0-9a-f]{32}$/;
-const APP_ORIGINS = ['https://jamesmadson.github.io'];
 
 /* ── Small helpers ─────────────────────────────────────────────────────── */
 const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -25,42 +25,6 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 const refuse = (message, status = 400) => json({ error: message }, status);
 const ENDED = 'This link has ended. Ask whoever shared it for a new one.';
 const MISSING = 'There is no review link at this address. Check the link, or ask whoever shared it for a new one.';
-
-/** Canon's app on GitHub Pages, or one running on this machine for development. */
-export function appOrigin(origin) {
-  if (!origin) return false;
-  return APP_ORIGINS.includes(origin) || /^http:\/\/localhost(:\d{1,5})?$/.test(origin);
-}
-
-function corsHeaders(request) {
-  const origin = request.headers.get('origin');
-  if (!appOrigin(origin)) return { vary: 'Origin' };
-  return {
-    'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-    'access-control-allow-headers': 'Content-Type, Authorization',
-    'access-control-max-age': '600',
-    vary: 'Origin',
-  };
-}
-
-/* ── File types ────────────────────────────────────────────────────────── */
-const TYPES = {
-  html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
-  js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json; charset=utf-8',
-  map: 'application/json; charset=utf-8', txt: 'text/plain; charset=utf-8', xml: 'application/xml; charset=utf-8',
-  svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
-  avif: 'image/avif', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf',
-  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', wasm: 'application/wasm', pdf: 'application/pdf',
-};
-export const typeOf = (path) => TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
-
-/** The prototype's pages tell the review page where they are scrolled and where anchors sit. */
-export const BRIDGE_TAG = '<script src="/review/bridge.js"></script>';
-export function withBridge(html) {
-  const at = html.toLowerCase().lastIndexOf('</body>');
-  return at === -1 ? html + BRIDGE_TAG : html.slice(0, at) + BRIDGE_TAG + html.slice(at);
-}
 
 /* ── Links ─────────────────────────────────────────────────────────────── */
 const isEnded = (link) => Date.parse(link.expires) <= Date.now();

@@ -1,6 +1,6 @@
 name = "canon-review"
 main = "src/worker.js"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-11-01"
 
 # Fonts for the review page, served as they are.
 [assets]

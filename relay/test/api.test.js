@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker from '../src/worker.js';
+import worker, * as main from '../src/worker.js';
 import { makeEnv } from './fakes.js';
 
 const BASE = 'https://canon-review.example.workers.dev';
@@ -24,6 +24,14 @@ async function share(opts) {
 const comment = (id, body, headers = {}) => call(`/api/links/${id}/comments`, {
   method: 'POST', headers: { 'content-type': 'application/json', ...headers },
   body: JSON.stringify({ name: 'Ana', text: 'Bigger, please.', px: 0.5, py: 120, page: 'index.html', ...body }),
+});
+
+describe('the main module', () => {
+  // Workers refuse a main module that exports anything but handlers.
+  it('exports only its handlers', () => {
+    expect(Object.keys(main)).toEqual(['default']);
+    expect(Object.keys(worker).sort()).toEqual(['fetch', 'scheduled']);
+  });
 });
 
 describe('sharing a prototype', () => {
