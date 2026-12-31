@@ -324,6 +324,29 @@ export async function readBuildPage(folder, page, limits = BUILD_LIMITS, crawl =
   }
   if (!['html', 'htm'].includes(extOf(entry.path))) return refuse(`page ${page} is not an HTML page. Pass the path of the page, such as lab/home-d/.`);
 
+  /**
+   * A site built under a base path, such as /canon/, names its files from that
+   * path, while the build folder holds them at its top. When a root-absolute
+   * reference is not found, the first one or two folders of it are tried as the
+   * base, and a base that works is tried first after that.
+   */
+  let base = null;
+  async function underBase(target) {
+    const parts = target.split('/');
+    const tries = [1, 2].filter((n) => parts.length > n).map((n) => parts.slice(0, n).join('/'));
+    if (base) tries.unshift(base);
+    for (const prefix of new Set(tries)) {
+      if (!target.startsWith(`${prefix}/`)) continue;
+      const rest = target.slice(prefix.length + 1);
+      const hit = await keep(rest);
+      if (hit.path) {
+        base = prefix;
+        return { hit, target: rest };
+      }
+    }
+    return null;
+  }
+
   /** Handles each reference found in one file. Returns a refusal when the crawl must stop. */
   async function visit(file, refs) {
     for (const ref of refs) {
@@ -340,7 +363,14 @@ export async function readBuildPage(folder, page, limits = BUILD_LIMITS, crawl =
         missing.add(clip(r.outside));
         continue;
       }
-      const hit = await keep(r.target);
+      let hit = await keep(r.target);
+      if (!hit.path && r.rootAbsolute) {
+        const based = await underBase(r.target);
+        if (based) {
+          hit = based.hit;
+          r.target = based.target;
+        }
+      }
       if (!hit.path) {
         if (hit.why !== 'skipped') missing.add(clip(r.target || '/'));
         continue;
