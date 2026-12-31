@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseFlows } from '../../src/app/lib/flows';
-import { placeCanvas, stackKeys, labelShown, textHeight, dotStep, glideEase, glideCamera } from '../../src/app/lib/flowplace';
+import { placeCanvas, stackKeys, labelShown, downGeometry, dotStep, glideEase, glideCamera } from '../../src/app/lib/flowplace';
 
 const FILE = {
   flows: [
@@ -91,15 +91,15 @@ describe('arrow labels', () => {
     expect(labelShown({ ...side, label: undefined }, 1)).toBe(false);
   });
 
-  it('show on a downward arrow only when there is room under the parent card text', () => {
-    expect(labelShown({ kind: 'down', gap: 400, label: 'Checkout', textPx: 80 }, 1)).toBe(true);
-    expect(labelShown({ kind: 'down', gap: 400, label: 'Checkout', textPx: 80 }, 0.2)).toBe(false);
+  it('never show on the arrow into a spread sub-flow, which the chip already names', () => {
+    expect(labelShown({ kind: 'down', gap: 4000, label: 'Checkout' }, 1)).toBe(false);
   });
 
-  it('estimate how tall a card’s wrapped text is', () => {
-    const short = textHeight({ title: 'Pay', caption: 'Short.' }, 300, false);
-    const long = textHeight({ title: 'Pay', caption: 'A much longer caption that will wrap over several lines at this width.' }, 160, true);
-    expect(long).toBeGreaterThan(short);
+  it('route the arrow into a spread sub-flow beside the stack, clear of its text', () => {
+    const g = downGeometry({ x: 0, y: 0 }, { x: 0, y: 700 }, 400, 300, 1, 280, 400);
+    const xs = g.d.match(/M(\S+) /)![1];
+    expect(Number(xs)).toBe(400);
+    expect(g.d.endsWith('L320 700')).toBe(true);
   });
 });
 

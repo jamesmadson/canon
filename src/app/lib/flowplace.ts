@@ -33,7 +33,11 @@ export interface PlacedArrow {
   parent?: string;
 }
 
-export interface Gaps { colGap: number; rowGap: number; journeyGap: number }
+export interface Gaps {
+  colGap: number; rowGap: number; journeyGap: number;
+  /** Room between a stack and the sub-flow spread below it, for the stack's title and chip. Defaults to rowGap. */
+  bandGap?: number;
+}
 
 /** Every card and arrow on the canvas for this path, with these stacks spread out. */
 export function placeCanvas(file: FlowFile, path: string[], expanded: Set<string>, size: { w: number; h: number }, gaps: Gaps) {
@@ -64,10 +68,11 @@ export function placeCanvas(file: FlowFile, path: string[], expanded: Set<string
       if (!c.step.flow || !expanded.has(c.key)) continue;
       const sub = flowById(file, c.step.flow);
       if (!sub) continue;
-      const top = bottom + gaps.rowGap;
+      const band = gaps.bandGap ?? gaps.rowGap;
+      const top = bottom + band;
       const subPrefix = `${c.key}>`;
       const end = place(sub, c.x, top, subPrefix, [...trail, sub.id], c.key, depth + 1);
-      arrows.push({ key: `${c.key}>down`, kind: 'down', from: c.key, to: `${subPrefix}${sub.id}/${sub.steps[0].id}`, label: sub.name, gap: gaps.rowGap, parent: c.key });
+      arrows.push({ key: `${c.key}>down`, kind: 'down', from: c.key, to: `${subPrefix}${sub.id}/${sub.steps[0].id}`, label: sub.name, gap: band, parent: c.key });
       bottom = end;
     }
     return bottom;
@@ -92,33 +97,31 @@ export function stackKeys(file: FlowFile, path: string[], expanded: Set<string>)
 /* ── Labels ────────────────────────────────────────────────────────────── */
 
 /** About how wide an arrow label is on screen: 13px Geist, plus its padding. */
-export const labelWidth = (label: string) => label.length * 6.9 + 20;
-
-const lines = (text: string, perChar: number, widthPx: number) => Math.max(1, Math.ceil((text.length * perChar) / Math.max(40, widthPx)));
-
-/** About how tall the text under a card is on screen, wrapped at widthPx. */
-export function textHeight(step: { title: string; caption?: string }, widthPx: number, chip: boolean): number {
-  return 12 + 22 * lines(step.title, 8.4, widthPx) + (step.caption ? 2 + 18 * lines(step.caption, 6.9, widthPx) : 0) + (chip ? 30 : 0);
-}
+export const labelWidth = (label: string) => label.length * 6.4 + 18;
 
 /**
  * Whether an arrow's label fits in the room it has at this zoom. A label that
  * does not fit is left off the canvas and stays the arrow's name.
  */
-export function labelShown(a: { kind: PlacedArrow['kind']; gap: number; label?: string; textPx?: number }, zoom: number): boolean {
+export function labelShown(a: { kind: PlacedArrow['kind']; gap: number; label?: string }, zoom: number): boolean {
   if (!a.label) return false;
   const room = a.gap * zoom;
-  if (a.kind === 'side') return room >= labelWidth(a.label) + 24;
+  if (a.kind === 'side') return room >= labelWidth(a.label) + 16;
   if (a.kind === 'back') return room * 0.75 >= 32;
-  return room - (a.textPx ?? 0) >= 40;
+  // The arrow into a spread sub-flow is named for it, as the chip on the stack already says: it needs no label on the canvas.
+  return false;
 }
 
-/** The line of a downward arrow: from the parent card's bottom, near its right edge, clear of the text, into the first screen below. */
-export function downGeometry(a: Point, b: Point, w: number, h: number, zoom: number, textPx: number): { d: string; mid: Point } {
-  const x = a.x + w - Math.min(w / 2, 16 / zoom);
-  const y1 = a.y + h, y2 = b.y;
-  const below = y1 + textPx / zoom;
-  return { d: `M${x} ${y1} L${x} ${y2}`, mid: { x, y: below + (y2 - below) / 2 } };
+/**
+ * The line from a stack to the first screen of its sub-flow below: out of the
+ * stack's right side, down the gap beside its title, and into the top of the
+ * first screen, so it never crosses the text under the stack.
+ */
+export function downGeometry(a: Point, b: Point, w: number, h: number, zoom: number, colGap: number, band: number): { d: string; mid: Point } {
+  const out = Math.min(28 / zoom, colGap * 0.4);
+  const drop = Math.min(28 / zoom, band * 0.25);
+  const x0 = a.x + w, y0 = a.y + h / 2, xr = x0 + out, yb = b.y - drop, xb = b.x + w * 0.8;
+  return { d: `M${x0} ${y0} L${xr} ${y0} L${xr} ${yb} L${xb} ${yb} L${xb} ${b.y}`, mid: { x: xr, y: (y0 + yb) / 2 } };
 }
 
 /* ── Dots ──────────────────────────────────────────────────────────────── */
