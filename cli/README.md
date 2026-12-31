@@ -43,7 +43,7 @@ Canon has to be open in a tab. If it isn't, the tool says so and gives you the l
 
 ## What it reads and what it never does
 
-When the agent names a build folder, the server reads that folder: static files with an `index.html` at its top, up to 2000 files and 25 MB. It skips `node_modules`, folders that start with a dot, and links that leave the folder. With `page`, it keeps one page of a built site and only the files that page uses. It hands the files to the Canon tab in your own browser, over a port on your machine (47800 to 47809, on 127.0.0.1). Canon keeps the copy in your browser.
+When the agent names a build folder, the server reads that folder: static files with an `index.html` at its top, up to 2000 files and 50 MB. It skips `node_modules`, folders that start with a dot, and links that leave the folder. With `page`, it keeps one page of a built site and only the files that page uses. It hands the files to the Canon tab in your own browser, over a port on your machine (47800 to 47809, on 127.0.0.1). Canon keeps the copy in your browser.
 
 When the agent gives a link, the server fetches that page once, without cookies, to read its title and headings and to see whether it allows itself to be shown inside other pages. It also reads the agent's working directory for the repo and branch.
 
