@@ -128,6 +128,11 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const view: PageView = mapped ? viewOf(here) : 'page';
   const flows = useFlows(here);
   const flowView = view === 'map' && flows.status === 'ok' && !pagesMap;
+  // Page and Map cross-fade when the person switches. The first paint shows at once.
+  const firstView = useRef(view);
+  const viewMoved = useRef(false);
+  if (view !== firstView.current) viewMoved.current = true;
+  const fadeIn = viewMoved.current ? ' view-fade' : '';
   const choose = (v: PageView) => { chooseView(here, v); fromMap.current = false; bump((n) => n + 1); };
   if (mapped && view === 'map' && startPage.current === undefined) startPage.current = takeStartPage(here.id) ?? '';
   // A page picked in the map opens in the page view, and Back from it returns to the map.
@@ -337,12 +342,12 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     </div>
     <div class="focus-main">
     ${view === 'map'
-      ? html`<div class="focus-stage map-stage">${flowView && flows.status === 'ok'
+      ? html`<div class=${`focus-stage map-stage${fadeIn}`}>${flowView && flows.status === 'ok'
         ? html`<${FlowMap} key=${here.id} frame=${here} file=${flows.file} cam=${cam} setCam=${(fn: (c: Camera) => Camera) => setCam(fn)} api=${map} fromPage=${startPage.current || pg || here.entry} fromState=${startPage.current ? undefined : pgState} onOpen=${pickPage} onPages=${() => setPagesMap(true)} />`
         : flows.status === 'loading'
           ? null
           : html`<${PageMap} key=${here.id} frame=${here} cam=${cam} setCam=${(fn: (c: Camera) => Camera) => setCam(fn)} api=${map} startPage=${startPage.current || undefined} onPage=${(p: string) => pickPage(p)} onFlows=${flows.status === 'ok' ? () => setPagesMap(false) : undefined} />`}</div>`
-      : html`${wayOut && html`<${LinkBar} />`}<div class="focus-stage" ref=${stage}>
+      : html`${wayOut && html`<${LinkBar} />`}<div class=${`focus-stage${fadeIn}`} ref=${stage}>
       ${shown.show === 'off'
         ? html`<${ServerOff} url=${shown.url} />`
         : known

@@ -10,9 +10,9 @@ import * as db from './db';
 import type { Frame } from './db';
 import { type Camera, fitCamera, zoomAt } from './lib/layout';
 import {
-  FLOWS_FILE, childFlows, edgeGeometry, findHere, flowById, flowLayout, holdersOf, journeys, parseFlows, pathTo, screenOf, withState,
-  type Flow, type FlowFile, type FlowStep,
+  FLOWS_FILE, childFlows, edgeGeometry, findHere, flowById, holdersOf, journeys, parseFlows, pathTo, screenOf, withState, type FlowFile,
 } from './lib/flows';
+import { GLIDE_MS, dotStep, downGeometry, glideCamera, labelShown, placeCanvas, stackKeys, textHeight, type Placed } from './lib/flowplace';
 import { PHONE, matches } from './lib/phone';
 import { useWheel, type MapApi } from './map';
 import { html, Icon, frameSrc, SANDBOX } from './shared';
@@ -83,7 +83,14 @@ interface Props {
 const TOP = 150;
 const TOP_PHONE = 130;
 
-interface Placed { flow: Flow; step: FlowStep; x: number; y: number }
+/** Motion is off when the person asks for less of it, and where there is no screen to watch (tests). */
+const still = () => typeof matchMedia !== 'function' || !!matchMedia('(prefers-reduced-motion: reduce)')?.matches;
+const FADE_MS = 200;
+const FOLD_MS = 280;
+const SPREAD_MS = 360;
+
+type Aim = { kind: 'fit' } | { kind: 'here' } | { kind: 'from'; flow: string };
+type Rect = { x: number; y: number; w: number; h: number };
 
 export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, onOpen, onPages }: Props) {
   const here = useMemo(() => findHere(file, fromPage, fromState), [file, fromPage, fromState]);
@@ -92,30 +99,27 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
   const [path, setPath] = useState<string[]>(() => pathTo(file, file.flows[0].id));
   const [sheet, setSheet] = useState(false);
   const [panning, setPanning] = useState(false);
+  // Stacks spread out in place, by card key, and the ones moving out of or back into their stack.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [spreading, setSpreading] = useState<string[]>([]);
+  const [folding, setFolding] = useState<string[]>([]);
+  const [leaving, setLeaving] = useState(false);
+  const entered = useRef(false);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const camRef = useRef(cam);
+  camRef.current = cam;
   const { w, h } = frame;
   // Wide enough for an arrow's label between two cards at the zoom that fits a flow.
-  const colGap = Math.max(260, w * 0.6);
-  // Room under each card for its title and caption, and above the next row for its name.
-  const rowGap = Math.max(300, h * 0.9);
-  const journeyGap = Math.max(420, h * 1.3);
+  const gaps = { colGap: Math.max(260, w * 0.6), rowGap: Math.max(300, h * 0.9), journeyGap: Math.max(420, h * 1.3) };
   const open = path.length ? flowById(file, path[path.length - 1]) ?? null : null;
+  const pathKey = path.join('/');
 
-  // Every card on the canvas: the open flow, or each journey on a row of its own.
-  const { cards, rows } = useMemo(() => {
-    const shown = open ? [open] : journeys(file);
-    const cards: Placed[] = [];
-    const rows: { flow: Flow; y: number }[] = [];
-    let y = 0;
-    for (const flow of shown) {
-      const at = flowLayout(flow, { w, h }, { colGap, rowGap });
-      rows.push({ flow, y });
-      for (const step of flow.steps) cards.push({ flow, step, x: at[step.id].x, y: at[step.id].y + y });
-      const bottom = Math.max(...flow.steps.map((s) => at[s.id].y)) + h;
-      y += bottom + journeyGap;
-    }
-    return { cards, rows };
-  }, [file, path.join('/'), w, h]);
+  // Folding stacks keep their place until they are back in the stack.
+  const laidOut = useMemo(() => new Set([...expanded, ...folding]), [expanded, folding]);
+  const { cards, arrows, rows } = useMemo(() => placeCanvas(file, path, laidOut, { w, h }, gaps), [file, pathKey, laidOut, w, h]);
+  const byKey = useMemo(() => new Map(cards.map((c) => [c.key, c])), [cards]);
+  const stacks = useMemo(() => stackKeys(file, path, expanded), [file, pathKey, expanded]);
+  const allOpen = stacks.length > 0 && stacks.every((k) => expanded.has(k));
 
   const phone = matches(PHONE);
   // On a phone the tools sit along the bottom, so the cards keep clear of them.
@@ -123,43 +127,148 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
     const el = canvasRef.current;
     return el ? { w: el.clientWidth, h: el.clientHeight - (phone ? 64 : 0) } : null;
   };
-  const fitTo = (rects: { x: number; y: number; w: number; h: number }[], margin?: number) => {
+  const rectOf = (c: Placed): Rect => ({ x: c.x, y: c.y, w, h: h + 80 });
+  const camFor = (rects: Rect[], margin?: number): Camera | null => {
     const v = view();
-    if (!v || !rects.length) return;
-    setCam(() => fitCamera(rects, v, margin ?? (phone ? 16 : 80), phone ? TOP_PHONE : TOP));
+    if (!v || !rects.length) return null;
+    return fitCamera(rects, v, margin ?? (phone ? 16 : 80), phone ? TOP_PHONE : TOP);
   };
-  const fit = () => fitTo(cards.map((c) => ({ x: c.x, y: c.y, w, h: h + 80 })));
-  const zoomBy = (k: number) => { const v = view(); if (v) setCam((c) => zoomAt(c, { x: v.w / 2, y: v.h / 2 }, c.zoom * k)); };
-  const zoomTo = (z: number) => { const v = view(); if (v) setCam((c) => zoomAt(c, { x: v.w / 2, y: v.h / 2 }, z)); };
+
+  // The camera glides on the one spring, unless motion is off. A new glide, a drag or a wheel stops the last one.
+  const frameId = useRef(0);
+  const stopGlide = () => cancelAnimationFrame?.(frameId.current);
+  useEffect(() => stopGlide, []);
+  const glide = (to: Camera | null, done?: () => void, from?: Camera) => {
+    stopGlide();
+    const v = view();
+    if (!to) { done?.(); return; }
+    if (still() || !v) { setCam(() => to); done?.(); return; }
+    const start = from ?? camRef.current;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / GLIDE_MS);
+      setCam(() => glideCamera(start, to, t, v));
+      if (t < 1) frameId.current = requestAnimationFrame(step);
+      else done?.();
+    };
+    frameId.current = requestAnimationFrame(step);
+  };
+  const fitAll = () => camFor(cards.map(rectOf));
+  const fit = () => glide(fitAll());
+  const zoomBy = (k: number) => { stopGlide(); const v = view(); if (v) setCam((c) => zoomAt(c, { x: v.w / 2, y: v.h / 2 }, c.zoom * k)); };
+  const zoomTo = (z: number) => { stopGlide(); const v = view(); if (v) setCam((c) => zoomAt(c, { x: v.w / 2, y: v.h / 2 }, z)); };
   api.current = { fit, zoomBy, zoomTo };
   useEffect(() => () => { api.current = null; }, []);
 
-  // A new flow on the canvas is fitted, or, when Where am I asked for it, centred on your step.
-  const aim = useRef<'fit' | 'here'>('fit');
-  useLayoutEffect(() => {
-    const mine = aim.current === 'here' && here ? cards.find((c) => c.flow.id === here.flow && c.step.id === here.step) : null;
-    aim.current = 'fit';
-    if (mine) {
-      const v = view();
-      fitTo([{ x: mine.x, y: mine.y, w, h: h + 80 }], v ? Math.max(phone ? 16 : 80, v.w * 0.2) : undefined);
-    } else if (phone && cards.length > 1) {
-      // A whole flow on a phone is too small to read: start on the first screen, with the next one in view at the edge.
-      const first = cards.find((c) => here && c.flow.id === here.flow && c.step.id === here.step) ?? cards[0];
-      fitTo([{ x: first.x, y: first.y, w, h: h + 80 }], 40);
-    } else fit();
-  }, [path.join('/')]);
-  useWheel(canvasRef, setCam, null);
+  const hereCard = here ? cards.find((c) => c.flow.id === here.flow && c.step.id === here.step) : undefined;
+  const nearHere = () => {
+    const v = view();
+    return hereCard ? camFor([rectOf(hereCard)], v ? Math.max(phone ? 16 : 80, v.w * 0.2) : undefined) : null;
+  };
 
-  const go = (next: string[]) => { setSheet(false); setPath(next); };
+  // A new canvas: fitted at once on first paint; after that it arrives as its aim says.
+  const aim = useRef<Aim>({ kind: 'fit' });
+  useLayoutEffect(() => {
+    const a = aim.current;
+    aim.current = { kind: 'fit' };
+    if (a.kind === 'here' && hereCard) { setCam(() => nearHere() ?? camRef.current); return; }
+    if (a.kind === 'from') {
+      // Back out of a sub-flow: start close on its stack, then pull out to the whole flow.
+      const stack = cards.find((c) => !c.parent && c.step.flow === a.flow);
+      const close = stack ? camFor([rectOf(stack)], 24) : null;
+      if (close && !still()) {
+        setCam(() => close);
+        glide(fitAll(), undefined, close);
+        return;
+      }
+    }
+    if (phone && cards.length > 1) {
+      // A whole flow on a phone is too small to read: start on the first screen, with the next one in view at the edge.
+      const first = (hereCard && !hereCard.parent ? hereCard : null) ?? cards[0];
+      const c = camFor([rectOf(first)], 40);
+      if (c) setCam(() => c);
+      return;
+    }
+    const c = fitAll();
+    if (c) setCam(() => c);
+  }, [pathKey]);
+  useWheel(canvasRef, (fn) => { stopGlide(); setCam(fn); }, null);
+
+  // Spreading or folding a stack ends with everything in view.
+  const refit = useRef(false);
+  useEffect(() => {
+    if (!refit.current) return;
+    refit.current = false;
+    fit();
+  }, [laidOut]);
+
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (ms: number, fn: () => void) => { timers.current.push(setTimeout(fn, ms)); };
+
+  const spread = (keys: string[]) => {
+    const next = new Set([...expanded, ...keys]);
+    refit.current = true;
+    setExpanded(next);
+    if (!still()) {
+      setSpreading(keys);
+      later(SPREAD_MS + 40, () => setSpreading([]));
+    }
+  };
+  const fold = (keys: string[]) => {
+    // A stack folds with every stack spread inside it.
+    const gone = [...expanded].filter((k) => keys.some((f) => k === f || k.startsWith(`${f}>`)));
+    const next = new Set([...expanded].filter((k) => !gone.includes(k)));
+    if (still()) {
+      refit.current = true;
+      setExpanded(next);
+      return;
+    }
+    setFolding(gone);
+    setExpanded(next);
+    later(FOLD_MS, () => { refit.current = true; setFolding([]); });
+  };
+  const toggle = (key: string) => (expanded.has(key) ? fold([key]) : spread([key]));
+  const toggleAll = () => {
+    if (allOpen) { fold([...expanded]); return; }
+    // Every stack, nested ones too: spreading one can show more.
+    let keys = new Set(expanded);
+    for (let n = 0; n < 12; n++) {
+      const more = stackKeys(file, path, keys).filter((k) => !keys.has(k));
+      if (!more.length) break;
+      keys = new Set([...keys, ...more]);
+    }
+    spread([...keys].filter((k) => !expanded.has(k)));
+  };
+
+  /**
+   * Moving to another canvas. Into a sub-flow, the camera flies into its stack
+   * while the flow fades; back out, it starts on that stack and pulls out.
+   * Anything else fades across.
+   */
+  const go = (next: string[], into?: Placed) => {
+    setSheet(false);
+    if (next.join('/') === pathKey) return;
+    const up = next.length > 0 && next.length < path.length && next.every((id, i) => path[i] === id);
+    const commit = () => {
+      entered.current = true;
+      if (up) aim.current = { kind: 'from', flow: path[next.length] };
+      setLeaving(false);
+      setPath(next);
+    };
+    if (still()) { commit(); return; }
+    stopGlide();
+    setLeaving(true);
+    if (into) glide(camFor([rectOf(into)], 24), commit);
+    else later(FADE_MS, commit);
+  };
   const whereAmI = () => {
     if (!here) return;
-    aim.current = 'here';
-    const next = pathTo(file, here.flow);
-    if (next.join('/') === path.join('/')) {
-      const mine = cards.find((c) => c.flow.id === here.flow && c.step.id === here.step);
-      if (mine) fitTo([{ x: mine.x, y: mine.y, w, h: h + 80 }], Math.max(phone ? 16 : 80, (view()?.w ?? 0) * 0.2));
-      aim.current = 'fit';
-    } else go(next);
+    if (hereCard) { glide(nearHere()); return; }
+    aim.current = { kind: 'here' };
+    entered.current = true;
+    setSheet(false);
+    setPath(pathTo(file, here.flow));
   };
 
   // Escape closes the flow list, then steps up out of a sub-flow, before the view takes it to leave.
@@ -167,19 +276,20 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       if (sheet) setSheet(false);
-      else if (path.length > 1) setPath(path.slice(0, -1));
+      else if (path.length > 1) go(path.slice(0, -1));
       else return;
       e.preventDefault();
     };
     addEventListener('keydown', onKey, true);
     return () => removeEventListener('keydown', onKey, true);
-  }, [sheet, path.join('/')]);
+  });
 
   // Drag anywhere to pan. A press that barely moves is a click, so the cards stay real buttons.
   const drag = useRef<null | { sx: number; sy: number; ox: number; oy: number; moved: boolean; id: number }>(null);
   const dragged = useRef(false);
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('.flow-head, .flow-tools, .flow-side')) return;
+    stopGlide();
     drag.current = { sx: e.clientX, sy: e.clientY, ox: cam.x, oy: cam.y, moved: false, id: e.pointerId };
     dragged.current = false;
   };
@@ -207,29 +317,52 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
   };
 
   const pick = (c: Placed) => {
-    if (c.step.flow) go([...(open ? path : pathTo(file, c.flow.id)), c.step.flow]);
+    if (c.step.flow) go([...c.trail, c.step.flow], c);
     else onOpen(c.step.page!, c.step.state);
   };
 
-  const pct = Math.round(cam.zoom * 100);
-  const isHere = (c: Placed) => !!here && c.flow.id === here.flow && c.step.id === here.step;
+  const zoom = cam.zoom;
+  const pct = Math.round(zoom * 100);
+  const small = w * zoom < 150;
   const crumbs = path.map((id) => flowById(file, id)!).filter(Boolean);
+  const dots = dotStep(zoom);
+
+  // A card moving out of its stack, or back in, starts or ends on the outermost stack that is moving.
+  const moving = (key: string, keys: string[]) => keys.filter((k) => key.startsWith(`${k}>`)).sort((a, b) => a.length - b.length)[0];
+  const motionOf = (c: Placed) => {
+    const out = moving(c.key, spreading);
+    const back = out ? undefined : moving(c.key, folding);
+    const from = byKey.get(out ?? back ?? '');
+    if (!from) return null;
+    return { cls: out ? 'unstack' : 'restack', style: { '--fx': `${from.x - c.x}px`, '--fy': `${from.y - c.y}px` } };
+  };
+  const bandClass = (key: string) => (moving(key, spreading) ? ' band-in' : moving(key, folding) ? ' band-out' : '');
+
+  const textW = Math.max(40, w * zoom - 32);
+  const drawn = arrows.flatMap((a) => {
+    const A = byKey.get(a.from), B = byKey.get(a.to);
+    if (!A || !B) return [];
+    const textPx = a.kind === 'down' ? textHeight(A.step, textW, true) : 0;
+    const g = a.kind === 'down' ? downGeometry(A, B, w, h, zoom, textPx) : edgeGeometry(A, B, w, h, a.kind === 'side');
+    return [{ ...a, ...g, name: a.label ?? `${A.step.title} to ${B.step.title}`, show: !small && labelShown({ ...a, textPx }, zoom), cls: bandClass(a.key) }];
+  });
 
   return html`<div class="board flow-board">
-    <${FlowTree} file=${file} path=${path} holders=${holders} open=${sheet} onGo=${go} onPages=${onPages} onClose=${() => setSheet(false)} />
+    <${FlowTree} file=${file} path=${path} holders=${holders} open=${sheet} onGo=${(p: string[]) => go(p)} onPages=${onPages} onClose=${() => setSheet(false)} />
     <div ref=${canvasRef}
       class=${`canvas flow-canvas${panning ? ' panning' : ''}`}
-      style=${{ backgroundSize: `${24 * cam.zoom}px ${24 * cam.zoom}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }}
+      style=${{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }}
       onPointerDown=${onPointerDown} onPointerMove=${onPointerMove} onPointerUp=${onPointerUp} onPointerCancel=${onPointerUp} onClickCapture=${onClickCapture}>
-      <div class="world" style=${{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, '--inv': 1 / cam.zoom }}>
-        <div class=${`flow-in${w * cam.zoom < 150 ? ' small' : ''}`} key=${path.join('/') || 'all'}>
-          <svg class="links flow-arrows" style=${{ overflow: 'visible', position: 'absolute', left: 0, top: 0, width: 1, height: 1 }} aria-hidden="true">
+      <div class="world" style=${{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${zoom})`, '--inv': 1 / zoom }}>
+        <div class=${`flow-in${small ? ' small' : ''}${entered.current ? ' enter' : ''}${leaving ? ' leaving' : ''}`} key=${pathKey || 'all'}>
+          <svg class="links flow-arrows" style=${{ overflow: 'visible', position: 'absolute', left: 0, top: 0, width: 1, height: 1 }}>
             <defs><marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" /></marker></defs>
-            ${arrows(cards, w, h).map((a) => html`<path key=${a.key} d=${a.d} class=${`link${a.forward ? '' : ' back'}`} marker-end="url(#flow-arrow)" />`)}
+            ${drawn.map((a) => html`<path key=${a.key} d=${a.d} class=${`link${a.kind === 'back' ? ' back' : ''}${a.kind === 'down' ? ' down' : ''}${a.cls}`} marker-end="url(#flow-arrow)" role="img" aria-label=${a.name}><title>${a.label ?? `${byKey.get(a.from)!.step.title} to ${byKey.get(a.to)!.step.title}`}</title></path>`)}
           </svg>
           ${!open && rows.map((r) => html`<button type="button" key=${`r${r.flow.id}`} class="row-label" style=${{ left: 0, top: r.y }} onClick=${() => go(pathTo(file, r.flow.id))}>${r.flow.name}</button>`)}
-          ${cards.map((c) => html`<${Card} key=${`${c.flow.id}/${c.step.id}`} frame=${frame} file=${file} c=${c} here=${isHere(c)} holds=${!!c.step.flow && holders.has(c.step.flow)} zoom=${cam.zoom} onPick=${() => pick(c)} />`)}
-          ${arrows(cards, w, h).filter((a) => a.label).map((a) => html`<span key=${`l${a.key}`} class="arrow-label" style=${{ left: a.mid.x, top: a.mid.y }}>${a.label}</span>`)}
+          ${cards.map((c) => html`<${Card} key=${c.key} frame=${frame} file=${file} c=${c} here=${c === hereCard} holds=${!!c.step.flow && holders.has(c.step.flow)}
+            zoom=${zoom} spread=${expanded.has(c.key)} motion=${motionOf(c)} onPick=${() => pick(c)} onToggle=${() => toggle(c.key)} />`)}
+          ${drawn.filter((a) => a.show).map((a) => html`<span key=${`l${a.key}`} class=${`arrow-label${a.cls}`} aria-hidden="true" style=${{ left: a.mid.x, top: a.mid.y }}>${a.label}</span>`)}
         </div>
       </div>
 
@@ -247,6 +380,7 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
 
       <div class="flow-tools" role="toolbar" aria-label="Map view">
         <button type="button" class="btn util where" disabled=${!here} onClick=${whereAmI} title=${here ? 'Show the step you came from' : 'The page you came from is not in a flow'}><${Icon} name="pin" />Where am I</button>
+        ${stacks.length > 0 && html`<button type="button" class="btn util all" onClick=${toggleAll} title=${allOpen ? 'Fold every sub-flow back into its stack' : 'Spread every sub-flow out in place'}><${Icon} name=${allOpen ? 'minus' : 'plus'} />${allOpen ? 'Collapse all' : 'Expand all'}</button>`}
         <span class="sep" aria-hidden="true"></span>
         <button type="button" class="btn icon util" aria-label="Zoom out" onClick=${() => zoomBy(0.8)}><${Icon} name="minus" /></button>
         <button type="button" class="btn util pct" aria-label=${`Zoom to 100%, now ${pct}%`} onClick=${() => zoomTo(1)}>${pct}%</button>
@@ -257,31 +391,19 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
   </div>`;
 }
 
-interface Arrow { key: string; d: string; mid: { x: number; y: number }; label?: string; forward: boolean }
-
-function arrows(cards: Placed[], w: number, h: number): Arrow[] {
-  const at = new Map(cards.map((c) => [`${c.flow.id}/${c.step.id}`, c]));
-  const out: Arrow[] = [];
-  for (const c of cards) {
-    if (c.flow.steps[0].id !== c.step.id) continue;
-    for (const [i, l] of c.flow.links.entries()) {
-      const a = at.get(`${c.flow.id}/${l.from}`);
-      const b = at.get(`${c.flow.id}/${l.to}`);
-      if (!a || !b || a === b) continue;
-      const forward = b.x > a.x;
-      const g = edgeGeometry(a, b, w, h, forward);
-      out.push({ key: `${c.flow.id}/${i}`, d: g.d, mid: g.mid, label: l.label, forward });
-    }
-  }
-  return out;
+interface CardProps {
+  frame: Frame; file: FlowFile; c: Placed; here: boolean; holds: boolean; zoom: number; spread: boolean;
+  motion: { cls: string; style: Record<string, string> } | null;
+  onPick: () => void; onToggle: () => void;
 }
 
-function Card({ frame, file, c, here, holds, zoom, onPick }: { frame: Frame; file: FlowFile; c: Placed; here: boolean; holds: boolean; zoom: number; onPick: () => void }) {
+function Card({ frame, file, c, here, holds, zoom, spread, motion, onPick, onToggle }: CardProps) {
   const { w, h } = frame;
   const screen = screenOf(file, c.step);
   const sub = c.step.flow ? flowById(file, c.step.flow) : null;
   const label = sub ? `Open the sub-flow ${sub.name}` : `Open ${c.step.title}`;
-  return html`<div data-step=${c.step.id} class=${`frame flow-card${here ? ' here selected' : ''}${sub ? ' stack' : ''}`} style=${{ left: c.x, top: c.y, width: w, height: h }}>
+  const count = sub ? (sub.steps.length === 1 ? '1 screen' : `${sub.steps.length} screens`) : '';
+  return html`<div data-step=${c.step.id} class=${`frame flow-card${here ? ' here selected' : ''}${sub ? ' stack' : ''}${spread ? ' spread' : ''}${motion ? ` ${motion.cls}` : ''}`} style=${{ left: c.x, top: c.y, width: w, height: h, ...(motion?.style ?? {}) }}>
     ${here && html`<span class="here-tab">You are here</span>`}
     <div class="frame-body">
       <iframe src=${withState(frameSrc(frame, screen.page), screen.state)} title=${c.step.title} loading="lazy" sandbox=${SANDBOX} tabindex="-1"></iframe>
@@ -290,7 +412,8 @@ function Card({ frame, file, c, here, holds, zoom, onPick }: { frame: Frame; fil
     <div class="step-text" style=${{ width: w * zoom }}>
       <span class="step-title">${c.step.title}</span>
       ${c.step.caption && html`<span class="step-caption">${c.step.caption}</span>`}
-      ${sub && html`<span class="sub-chip">${holds && html`<span class="here-dot" role="img" aria-label="Holds the step you came from"></span>`}Sub-flow, ${sub.steps.length === 1 ? '1 screen' : `${sub.steps.length} screens`}</span>`}
+      ${sub && html`<button type="button" class="sub-chip" aria-expanded=${spread ? 'true' : 'false'} onClick=${onToggle}
+        title=${spread ? `Fold the ${count} back into the stack` : `Spread the ${count} out below`}>${holds && html`<span class="here-dot" role="img" aria-label="Holds the step you came from"></span>`}Sub-flow, ${count}</button>`}
     </div>
   </div>`;
 }

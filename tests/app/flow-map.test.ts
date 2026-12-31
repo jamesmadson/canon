@@ -113,10 +113,76 @@ describe('the flow map', () => {
     expect(srcs[2]).toMatch(/app\/p\/app1\/goal\.html\?v=0$/);
   });
 
-  it('labels the arrows', async () => {
+  it('labels the arrows when the gap holds the label, and always names them', async () => {
     const box = await open('app1');
-    expect(box.querySelectorAll('.flow-arrows path.link').length).toBe(2);
+    const paths = Array.from(box.querySelectorAll('.flow-arrows path.link'));
+    expect(paths.length).toBe(2);
+    expect(paths.map((p) => p.querySelector('title')!.textContent)).toEqual(['Start a walk', 'No goal yet']);
+    await click(btn(box, /^Zoom to 100%/)!);
     expect(Array.from(box.querySelectorAll('.arrow-label')).map((e) => e.textContent)).toEqual(['Start a walk', 'No goal yet']);
+    for (let i = 0; i < 12; i++) await click(btn(box, /^Zoom out$/)!);
+    expect(box.querySelectorAll('.arrow-label').length).toBe(0);
+  });
+
+  it('spreads a stack in place from its chip, and folds it back', async () => {
+    const box = await open('app1');
+    const chip = box.querySelector<HTMLButtonElement>('.flow-card.stack button.sub-chip')!;
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    await click(chip);
+    await flush();
+    expect(box.querySelector('.flow-card.stack button.sub-chip')!.getAttribute('aria-expanded')).toBe('true');
+    expect(titles(box)).toEqual(['Today ring', 'Start a walk', 'Set a goal', 'Pick minutes', 'Pick a time', 'Done']);
+    expect(box.querySelector('.flow-head h2')!.textContent).toBe('Today');
+    // An arrow from the stack into its first screen, named for the sub-flow, and the sub-flow's own arrows.
+    expect(Array.from(box.querySelectorAll('.flow-arrows path.link title')).map((t) => t.textContent)).toEqual(['Start a walk', 'No goal yet', 'Pick minutes to Pick a time', 'Pick a time to Done', 'Goal setup']);
+    await click(box.querySelector('.flow-card.stack button.sub-chip')!);
+    await flush();
+    expect(titles(box)).toEqual(['Today ring', 'Start a walk', 'Set a goal']);
+  });
+
+  it('still opens the sub-flow when the stacked card itself is pressed', async () => {
+    const box = await open('app1');
+    await click(box.querySelector('.flow-card.stack button.sub-chip')!);
+    await flush();
+    await click(box.querySelector('.flow-card.stack button.card-hit')!);
+    await flush();
+    expect(box.querySelector('.flow-head h2')!.textContent).toBe('Goal setup');
+  });
+
+  it('expands every stack and collapses them again from the toolbar', async () => {
+    const box = await open('app1');
+    const all = () => btn(box.querySelector('.flow-tools') as HTMLElement, /^(Expand|Collapse) all$/)!;
+    expect(all().textContent).toBe('Expand all');
+    await click(all());
+    await flush();
+    expect(all().textContent).toBe('Collapse all');
+    expect(titles(box)).toContain('Pick minutes');
+    await click(all());
+    await flush();
+    expect(all().textContent).toBe('Expand all');
+    expect(titles(box)).not.toContain('Pick minutes');
+  });
+
+  it('draws dots that follow the camera at a readable spacing', async () => {
+    const box = await open('app1');
+    const canvas = box.querySelector<HTMLElement>('.flow-canvas')!;
+    const size = parseFloat(canvas.style.backgroundSize);
+    expect(size).toBeGreaterThanOrEqual(18);
+    expect(size).toBeLessThanOrEqual(48);
+    await click(btn(box, /^Zoom to 100%/)!);
+    expect(canvas.style.backgroundSize).toBe('24px 24px');
+  });
+
+  it('animates nothing on first paint, and fades in a flow picked after', async () => {
+    const box = await open('app1');
+    expect(box.querySelector('.flow-in')!.classList.contains('enter')).toBe(false);
+    expect(box.querySelector('.focus-stage')!.classList.contains('view-fade')).toBe(false);
+    await click(btn(box.querySelector('.flow-side') as HTMLElement, /^Streak/)!);
+    await flush();
+    expect(box.querySelector('.flow-in')!.classList.contains('enter')).toBe(true);
+    await click(btn(box, /^Page$/)!);
+    await flush();
+    expect(box.querySelector('.focus-stage')!.classList.contains('view-fade')).toBe(true);
   });
 
   it('lists journeys in a tree, sub-flows beneath, and marks the flows that hold your step', async () => {
@@ -186,12 +252,12 @@ describe('the flow map', () => {
     expect(box.querySelector('.flow-card.here')).toBeTruthy();
   });
 
-  it('has zoom out, the zoom, zoom in and fit at the top right', async () => {
+  it('has where am I, expand all, zoom out, the zoom, zoom in and fit at the top right', async () => {
     const box = await open('app1');
     const tools = box.querySelector<HTMLElement>('.flow-tools')!;
     const names = Array.from(tools.querySelectorAll('button')).map(nameOf);
-    expect(names[0]).toBe('Where am I');
-    expect(names.slice(1)).toEqual(['Zoom out', expect.stringMatching(/^Zoom to 100%, now \d+%$/), 'Zoom in', 'Fit']);
+    expect(names.slice(0, 2)).toEqual(['Where am I', 'Expand all']);
+    expect(names.slice(2)).toEqual(['Zoom out', expect.stringMatching(/^Zoom to 100%, now \d+%$/), 'Zoom in', 'Fit']);
     expect(box.querySelector('.zoom-float')).toBeNull();
     expect(unnamed(box)).toEqual([]);
   });
@@ -240,5 +306,21 @@ describe('without a flow file', () => {
     expect(box.querySelector('.map-board')).toBeTruthy();
     expect(box.querySelector('.flow-board')).toBeNull();
     expect(btn(box, /^Flows$/)).toBeUndefined();
+  });
+});
+
+describe('the flow map styles', () => {
+  it('let captions wrap in full, and keep dots and motion on the rules', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/app/app.css', 'utf8');
+    const caption = /^\.step-caption \{([^}]*)\}/m.exec(css)![1];
+    expect(caption).not.toMatch(/line-clamp|ellipsis|overflow: hidden/);
+    expect(css).toMatch(/\.flow-canvas \{[^}]*radial-gradient\(circle, var\(--flow-dot\) 1px, transparent 1\.4px\)/);
+    const flow = css.slice(css.indexOf('/* ── Flow map'), css.indexOf('/* ── Home screen'));
+    for (const m of flow.matchAll(/(\d+)ms/g)) {
+      expect(Number(m[1])).toBeGreaterThanOrEqual(120);
+      expect(Number(m[1])).toBeLessThanOrEqual(400);
+    }
+    expect(flow).toMatch(/prefers-reduced-motion: reduce/);
   });
 });
