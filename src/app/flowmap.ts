@@ -81,7 +81,7 @@ interface Props {
 
 /** Room above the cards for the heading, and beside them on a phone. */
 const TOP = 150;
-const TOP_PHONE = 156;
+const TOP_PHONE = 130;
 
 interface Placed { flow: Flow; step: FlowStep; x: number; y: number }
 
@@ -94,8 +94,11 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
   const [panning, setPanning] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const { w, h } = frame;
-  const colGap = Math.max(220, w * 0.3);
-  const rowGap = Math.max(260, h * 0.45);
+  // Wide enough for an arrow's label between two cards at the zoom that fits a flow.
+  const colGap = Math.max(260, w * 0.6);
+  // Room under each card for its title and caption, and above the next row for its name.
+  const rowGap = Math.max(300, h * 0.9);
+  const journeyGap = Math.max(420, h * 1.3);
   const open = path.length ? flowById(file, path[path.length - 1]) ?? null : null;
 
   // Every card on the canvas: the open flow, or each journey on a row of its own.
@@ -109,7 +112,7 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
       rows.push({ flow, y });
       for (const step of flow.steps) cards.push({ flow, step, x: at[step.id].x, y: at[step.id].y + y });
       const bottom = Math.max(...flow.steps.map((s) => at[s.id].y)) + h;
-      y += bottom + rowGap;
+      y += bottom + journeyGap;
     }
     return { cards, rows };
   }, [file, path.join('/'), w, h]);
@@ -139,6 +142,10 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
     if (mine) {
       const v = view();
       fitTo([{ x: mine.x, y: mine.y, w, h: h + 80 }], v ? Math.max(phone ? 16 : 80, v.w * 0.2) : undefined);
+    } else if (phone && cards.length > 1) {
+      // A whole flow on a phone is too small to read: start on the first screen, with the next one in view at the edge.
+      const first = cards.find((c) => here && c.flow.id === here.flow && c.step.id === here.step) ?? cards[0];
+      fitTo([{ x: first.x, y: first.y, w, h: h + 80 }], 40);
     } else fit();
   }, [path.join('/')]);
   useWheel(canvasRef, setCam, null);
@@ -215,14 +222,14 @@ export function FlowMap({ frame, file, cam, setCam, api, fromPage, fromState, on
       style=${{ backgroundSize: `${24 * cam.zoom}px ${24 * cam.zoom}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }}
       onPointerDown=${onPointerDown} onPointerMove=${onPointerMove} onPointerUp=${onPointerUp} onPointerCancel=${onPointerUp} onClickCapture=${onClickCapture}>
       <div class="world" style=${{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, '--inv': 1 / cam.zoom }}>
-        <div class="flow-in" key=${path.join('/') || 'all'}>
+        <div class=${`flow-in${w * cam.zoom < 150 ? ' small' : ''}`} key=${path.join('/') || 'all'}>
           <svg class="links flow-arrows" style=${{ overflow: 'visible', position: 'absolute', left: 0, top: 0, width: 1, height: 1 }} aria-hidden="true">
             <defs><marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" /></marker></defs>
             ${arrows(cards, w, h).map((a) => html`<path key=${a.key} d=${a.d} class=${`link${a.forward ? '' : ' back'}`} marker-end="url(#flow-arrow)" />`)}
           </svg>
-          ${arrows(cards, w, h).filter((a) => a.label).map((a) => html`<span key=${`l${a.key}`} class="arrow-label" style=${{ left: a.mid.x, top: a.mid.y }}>${a.label}</span>`)}
           ${!open && rows.map((r) => html`<button type="button" key=${`r${r.flow.id}`} class="row-label" style=${{ left: 0, top: r.y }} onClick=${() => go(pathTo(file, r.flow.id))}>${r.flow.name}</button>`)}
           ${cards.map((c) => html`<${Card} key=${`${c.flow.id}/${c.step.id}`} frame=${frame} file=${file} c=${c} here=${isHere(c)} holds=${!!c.step.flow && holders.has(c.step.flow)} zoom=${cam.zoom} onPick=${() => pick(c)} />`)}
+          ${arrows(cards, w, h).filter((a) => a.label).map((a) => html`<span key=${`l${a.key}`} class="arrow-label" style=${{ left: a.mid.x, top: a.mid.y }}>${a.label}</span>`)}
         </div>
       </div>
 

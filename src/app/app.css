@@ -1418,7 +1418,7 @@ button.link:hover { color: var(--text); }
 
 .flow-card { isolation: isolate; }
 .flow-card .card-hit {
-  position: absolute; inset: 0; z-index: 2; padding: 0; border: 0; background: none; cursor: pointer;
+  position: absolute; inset: 0; z-index: 6; padding: 0; border: 0; background: none; cursor: pointer;
   border-radius: calc(10px * var(--inv));
 }
 .flow-card .card-hit:focus-visible { outline: calc(2px * var(--inv)) solid var(--focus); outline-offset: calc(4px * var(--inv)); }
@@ -1429,8 +1429,9 @@ button.link:hover { color: var(--text); }
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: calc(10px * var(--inv)); background: var(--pop);
   box-shadow: 0 0 0 calc(1px * var(--inv)) var(--line-strong), 0 calc(6px * var(--inv)) calc(20px * var(--inv)) var(--shadow);
 }
-.flow-card.stack::before { transform: translate(calc(20px * var(--inv)), calc(20px * var(--inv))); }
-.flow-card.stack::after { transform: translate(calc(10px * var(--inv)), calc(10px * var(--inv))); }
+/* The sheets behind fan up and to the right, clear of the title under the card. */
+.flow-card.stack::before { transform: translate(calc(16px * var(--inv)), calc(-16px * var(--inv))); }
+.flow-card.stack::after { transform: translate(calc(8px * var(--inv)), calc(-8px * var(--inv))); }
 .here-tab {
   position: absolute; left: 0; bottom: 100%; transform-origin: 0 100%; transform: translateY(calc(-8px * var(--inv))) scale(var(--inv));
   display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-md) var(--r-md) var(--r-md) 2px;
@@ -1450,7 +1451,7 @@ button.link:hover { color: var(--text); }
   background: var(--raised); color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; white-space: nowrap;
 }
 .arrow-label {
-  position: absolute; transform: translate(-50%, -50%) scale(var(--inv)); padding: 2px 9px; border-radius: var(--r-md);
+  position: absolute; z-index: 3; max-width: 240px; overflow: hidden; text-overflow: ellipsis; transform: translate(-50%, -50%) scale(var(--inv)); padding: 2px 9px; border-radius: var(--r-md);
   background: var(--ground); color: var(--soft); box-shadow: 0 0 0 1px var(--line-strong);
   font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; white-space: nowrap; pointer-events: none;
 }
@@ -1460,20 +1461,25 @@ button.link:hover { color: var(--text); }
   font: inherit; font-size: var(--fs-name); font-weight: 500; letter-spacing: var(--ls-text); white-space: nowrap; cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) { .row-label:hover { background: var(--hover); } }
+/* Cards too small to read keep only their titles. */
+.flow-in.small .step-caption, .flow-in.small .sub-chip, .flow-in.small .arrow-label { display: none; }
+.flow-in.small .step-title { font-size: var(--fs-meta); line-height: var(--lh-meta); }
 
 @media (max-width: 760px) {
   .flow-side {
-    position: absolute; left: 8px; top: 8px; bottom: 8px; z-index: 20; width: min(300px, calc(100% - 16px));
+    position: absolute; left: 8px; right: 8px; top: 8px; bottom: 8px; z-index: 20; width: auto;
     display: none; border: 0; border-radius: var(--r-lg); background: var(--pop);
     box-shadow: 0 0 0 1px var(--line-strong), 0 16px 40px var(--shadow-lg);
   }
   .flow-side.open { display: flex; animation: pop-fade 200ms var(--ease); }
   .flow-side .side-close { display: inline-flex; }
-  .flow-head { left: 12px; right: 12px; top: 10px; max-width: none; }
-  .flow-head .flow-menu { display: inline-flex; margin-bottom: 8px; height: 36px; padding: 0 14px; font-size: var(--fs-meta); letter-spacing: 0; }
+  .flow-head { left: 12px; right: 12px; top: 10px; max-width: none; padding-right: 104px; min-height: 44px; }
+  .flow-head .flow-menu { display: inline-flex; position: absolute; right: 0; top: 0; padding: 0 14px; font-size: var(--fs-meta); letter-spacing: 0; }
   .flow-head h2 { font-size: var(--fs-name); line-height: var(--lh-base); }
   .flow-head p { font-size: var(--fs-meta); line-height: var(--lh-meta); }
   .flow-crumbs { margin-bottom: 2px; }
+  /* The heading already names the open flow. */
+  .flow-crumbs .crumb-now, .flow-crumbs .crumb-sep:has(+ .crumb-now) { display: none; }
   .flow-tools { top: auto; bottom: 12px; right: 50%; transform: translateX(50%); }
 }
 
