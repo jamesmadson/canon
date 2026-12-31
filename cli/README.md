@@ -35,6 +35,16 @@ Cursor, in `.cursor/mcp.json`:
 2. Ask your agent to read the notes and fix them, for example “Read the notes on the pricing page and fix them.” It calls `canon_notes`, which names each element with a CSS selector.
 3. The fix comes back as the next version. Your note stays on the element it was about, marked as from the earlier version.
 
+## Add from a git repository
+
+If you prototype on branches, ask your agent: “Add my prototype at localhost:5173 to Canon from its git repository.” Canon’s Add menu gives you this line, under From a git repository.
+
+The agent calls `canon_repo` with the address (or a folder `path`), asks which branch you want, builds it and adds it with its repository, branch and commit. A later round of the same branch comes in as a new version, and the version list shows the branch and short commit.
+
+`canon_repo` reads the repository and never changes it. A branch that isn’t checked out is copied with `git archive` to `~/.canon/exports/<repo>/<branch>/<commit>/` and built there, so your checkout is never switched. Installing that copy’s dependencies runs the project’s own install scripts, the same as in your checkout. You can delete `~/.canon/exports/` at any time.
+
+Looking up an address uses `lsof`, so it works on macOS and Linux. Elsewhere, give your agent the folder instead. Only local branches are listed, so check out or fetch a teammate’s branch first.
+
 ## Flow maps
 
 A prototype can carry a map of its journeys. Write `canon-flows.json` at the top of the build (beside `index.html`, or at the build root for one page of a site) before passing the folder to `canon_add` or `canon_update`. Canon keeps the file with the copy and draws the prototype’s Map from it: each step a live preview of its screen, with its title and caption, and arrows with their labels.
@@ -82,13 +92,16 @@ When the agent names a build folder, the server reads that folder: static files 
 
 When the agent gives a link, the server fetches that page once, without cookies, to read its title and headings and to see whether it allows itself to be shown inside other pages. It also reads the agent's working directory for the repo and branch.
 
+For `canon_repo`, the server asks `lsof` which folder the dev server on your port runs from, reads that repository’s files and `package.json`, and runs `git` commands that only read.
+
 It never deletes anything, never changes a note, never sends anything to a server of ours, and has no telemetry. It listens only on 127.0.0.1 and only answers requests that come from Canon's own address, signed with the key from your pairing.
 
 ## The tools
 
 - `canon_status`: says whether Canon is connected and which project and board are open.
 - `canon_pair`: makes a new pairing link for this agent.
-- `canon_add`: puts a prototype in a project. Give it a `url`, a `folder` (a build), or a `folder` with a `page` (one page of a built site). It also takes a name, a summary, tags, a star and a note. It tags the prototype from its page, the agent, the repo and the branch, and warns when the name reads like a web address, a file name or a placeholder. With a folder and a `url`, the address becomes the live address while that server runs.
+- `canon_repo`: describes the git repository behind a localhost address or a folder: its branches, commits and how to build each one.
+- `canon_add`: puts a prototype in a project. Give it a `url`, a `folder` (a build), or a `folder` with a `page` (one page of a built site). It also takes a name, a summary, tags, a star and a note, and the commit it was built from. It tags the prototype from its page, the agent, the repo and the branch, and warns when the name reads like a web address, a file name or a placeholder. With a folder and a `url`, the address becomes the live address while that server runs.
 - `canon_update`: changes a prototype's name, summary, tags, star, note, archive flag, board or project. `moveToProject` moves the whole prototype, every version, to another project, and the person can undo it for a few seconds. A new `url`, or a new `folder` (with `page` for a site), adds the next version and keeps the older ones. `newVersion: true` with a `url` adds a version even when the address is the same.
 - `canon_find`: lists projects, boards and prototypes, or searches them by name, summary and tag.
 - `canon_notes`: reads the open notes on a prototype, in people's own words. A note on an element names it with a CSS selector, so the agent can find it in the code. Notes left on earlier versions carry onto later ones. Read only: the agent can't reply to, change or resolve a note.

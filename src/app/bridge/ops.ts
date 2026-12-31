@@ -127,7 +127,7 @@ function pageOf(v: unknown): { title?: string; headings: string[]; frameBlocked?
 
 function commitOf(v: unknown): string | undefined {
   if (v === undefined) return undefined;
-  if (typeof v !== 'string' || !/^[0-9a-f]{7,64}$/i.test(v)) throw new Refused('commit must be a git commit hash, 7 to 64 characters of 0 to 9 and a to f.');
+  if (typeof v !== 'string' || !/^[0-9a-f]{7,64}$/i.test(v)) throw new Refused('commit must be a commit hash, 7 to 64 characters of 0 to 9 and a to f.');
   return v.toLowerCase();
 }
 

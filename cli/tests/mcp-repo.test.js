@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describeRepo, portFolders } from '../src/mcp/repo.js';
+import { describeRepo } from '../src/mcp/repo.js';
+import { portFolders } from '../src/mcp/port.js';
+import { makeTools, TOOL_DEFS } from '../src/mcp/tools.js';
 
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', ...args], { cwd, env, encoding: 'utf8' }).trim();
@@ -195,5 +197,34 @@ describe('portFolders', () => {
     const missing = await portFolders(5173, { platform: 'linux', run: async () => ({ code: 'ENOENT', out: '' }) });
     expect(missing.message).toContain('lsof');
     expect(missing.message).toContain('path');
+  });
+});
+
+describe('the canon_repo tool', () => {
+  const tools = (describeRepo) => makeTools({
+    bridge: { port: 47800, send: async () => { throw new Error('canon_repo must not need the Canon tab.'); } },
+    appBase: 'https://app/',
+    pairing: { file: '/nonexistent', agentId: 'agent', name: 'Agent' },
+    ...(describeRepo ? { describeRepo } : {}),
+  });
+
+  it('answers from the repository alone, as JSON or as a plain error', { timeout: 60_000 }, async () => {
+    const root = fixture();
+    const ok = await tools().call('canon_repo', { path: root });
+    expect(ok.isError).toBeUndefined();
+    expect(JSON.parse(ok.content[0].text).repo).toBe('shop');
+    const no = await tools(async () => ({ ok: false, message: 'Nothing is listening on port 9.' })).call('canon_repo', { address: 'localhost:9' });
+    expect(no).toEqual({ content: [{ type: 'text', text: 'Nothing is listening on port 9.' }], isError: true });
+    expect((await tools().call('canon_repo', { branch: 'x' })).content[0].text).toBe('branch is not an option for canon_repo.');
+  });
+
+  it('tells the agent the whole sequence', () => {
+    const said = TOOL_DEFS.find((t) => t.name === 'canon_repo').description;
+    for (const word of ['canon_add', 'folder', 'url', 'repo', 'branch', 'commit', 'canon_update']) expect(said).toContain(word);
+    for (const name of ['canon_add', 'canon_update']) {
+      const tool = TOOL_DEFS.find((t) => t.name === name);
+      expect(tool.description).toContain('canon_repo');
+      expect(tool.inputSchema.properties).toHaveProperty('commit');
+    }
   });
 });

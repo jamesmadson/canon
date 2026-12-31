@@ -41,7 +41,7 @@ export function loopbackHost(url) {
 
 const str = (description) => ({ type: 'string', description });
 const schema = (properties, required = []) => ({ type: 'object', properties, required });
-const COMMIT = str('The full git commit hash the build or address was made from. Shown with the branch in the version list.');
+const COMMIT = str('The full commit hash the build or address was made from. Shown with the branch in the version list.');
 const TAGS = (description) => ({ type: 'array', items: { type: 'string' }, description });
 const PROJECT = str('Project name or id. Add uses the project open in Canon when this is left out; other tools search every project.');
 const FOLDER = str(`Absolute path to a build folder: static files with an index.html at its top, such as dist, build or out. With page, the build root of a whole site, with no index.html needed at its top. Canon keeps a copy of at most ${BUILD_LIMITS.maxFiles} files and ${BUILD_LIMITS.maxBytes / (1024 * 1024)} MB. Folders named node_modules, folders starting with a dot and links that leave the folder are skipped.`);
@@ -179,7 +179,7 @@ function checkArgs(name, args) {
     } else if (typeof value !== 'string') return `${key} must be text.`;
     else if (value.length > MAX_STRING) return `${key} is too long.`;
   }
-  if (args.commit !== undefined && !/^[0-9a-f]{7,64}$/i.test(args.commit)) return 'commit must be a git commit hash, 7 to 64 characters of 0 to 9 and a to f.';
+  if (args.commit !== undefined && !/^[0-9a-f]{7,64}$/i.test(args.commit)) return 'commit must be a commit hash, 7 to 64 characters of 0 to 9 and a to f.';
   if (args.page !== undefined && args.folder === undefined) return 'page needs folder. Pass the build root as folder and the page path inside it as page.';
   return null;
 }

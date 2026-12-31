@@ -284,7 +284,7 @@ describe('the commit a version was built from', () => {
   it('refuses anything that is not a commit hash, before writing', async () => {
     const { tools, sent } = agent();
     const r = await tools.call('canon_add', { url: 'https://shop.test/', commit: 'main' });
-    expect(r.content[0].text).toBe('commit must be a git commit hash, 7 to 64 characters of 0 to 9 and a to f.');
+    expect(r.content[0].text).toBe('commit must be a commit hash, 7 to 64 characters of 0 to 9 and a to f.');
     expect(sent).toEqual([]);
     expect(store.getState().frames).toHaveLength(0);
   });

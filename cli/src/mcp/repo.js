@@ -1,16 +1,17 @@
 /**
  * The git repository behind a localhost address or a folder, described for an
- * agent. Read only: it reads files and runs git commands that only read
- * (rev-parse, for-each-ref, ls-tree, cat-file). Another branch is built from a
- * copy the agent makes with git archive, so the checkout is never switched.
+ * agent. Read only: it reads files, and git goes through git.js, which only
+ * reads. Another branch is built from a copy the agent makes with git archive,
+ * so the checkout is never switched.
  */
 
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
+import { readGit } from '../git.js';
+import { portFolders } from './port.js';
 import { findGit, readSource } from './source.js';
 
 const MAX_BRANCHES = 50;
@@ -22,34 +23,6 @@ const LOCKFILES = [
   ['bun.lockb', 'bun', 'bun install'],
   ['package-lock.json', 'npm', 'npm ci'],
 ];
-
-function exec(command, args) {
-  // Variables that point git somewhere else would make it describe the wrong repository.
-  const { GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, ...env } = process.env;
-  return new Promise((resolve) => {
-    execFile(command, args, { env: { ...env, GIT_OPTIONAL_LOCKS: '0' }, maxBuffer: 8 * 1024 * 1024, timeout: 15_000 }, (error, out) => {
-      resolve({ code: error ? (error.code ?? 1) : 0, out: String(out ?? '') });
-    });
-  });
-}
-
-/** The working folders of the processes listening on a port, on macOS and Linux. */
-export async function portFolders(port, { platform = process.platform, run = exec } = {}) {
-  if (platform !== 'darwin' && platform !== 'linux') {
-    return { ok: false, message: 'Canon can only look up a port on macOS and Linux. Pass path, the folder the dev server runs from, instead of address.' };
-  }
-  const listening = await run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp']);
-  if (listening.code === 'ENOENT') {
-    return { ok: false, message: 'lsof is not installed, so Canon cannot look up the port. Install lsof, or pass path, the folder the dev server runs from.' };
-  }
-  const folders = [];
-  for (const [, pid] of listening.out.matchAll(/^p(\d+)$/gm)) {
-    const cwd = await run('lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn']);
-    const found = /^n(\/.*)$/m.exec(cwd.out);
-    if (found && !folders.includes(found[1])) folders.push(found[1]);
-  }
-  return { ok: true, folders };
-}
 
 const refuse = (message) => ({ ok: false, message });
 
@@ -166,16 +139,16 @@ function segment(name) {
  * Describes the repository behind an address or a path. Returns { ok, info } or
  * { ok: false, message } with what happened and what to do.
  */
-export async function describeRepo(input, { lookup = portFolders, run = exec, home = homedir() } = {}) {
+export async function describeRepo(input, { lookup = portFolders, home = homedir() } = {}) {
   const where = await locate(input, lookup);
   if (!where.ok) return where;
   const { folder, root } = where;
-  const git = (...args) => run('git', ['-C', root, ...args]);
+  const git = (...args) => readGit(args, root);
 
-  const listed = await git('for-each-ref', '--sort=-committerdate', '--format=%(refname)%00%(objectname)%00%(committerdate:iso-strict)%00%(subject)', 'refs/heads');
+  const listed = git('for-each-ref', '--sort=-committerdate', '--format=%(refname)%00%(objectname)%00%(committerdate:iso-strict)%00%(subject)', 'refs/heads');
   if (listed.code === 'ENOENT') return refuse('git is not installed, so Canon cannot read the repository.');
   if (listed.code !== 0) return refuse(`git could not read ${root}. Run git status there to see why.`);
-  const head = await git('rev-parse', '--verify', '--quiet', 'HEAD');
+  const head = git('rev-parse', '--verify', '--quiet', 'HEAD');
   const source = readSource(root);
   const current = { branch: source.branch ?? null, commit: head.code === 0 ? head.out.trim() : null };
 
@@ -201,9 +174,9 @@ export async function describeRepo(input, { lookup = portFolders, run = exec, ho
     if (row.name === current.branch) return { ...row, current: true };
     // The branch's own package.json and lockfile, which can differ from the checkout's.
     const file = (dir, name) => `${row.commit}:${dir ? `${dir}/` : ''}${name}`;
-    const shown = await git('cat-file', 'blob', file(app, 'package.json'));
+    const shown = git('cat-file', 'blob', file(app, 'package.json'));
     const theirs = shown.code === 0 ? json(shown.out) : null;
-    const built = await buildOf(app, theirs, async (dir, name) => (await git('cat-file', '-e', file(dir, name))).code === 0);
+    const built = await buildOf(app, theirs, async (dir, name) => git('rev-parse', '--verify', '--quiet', file(dir, name)).code === 0);
     const out = join(home, '.canon', 'exports', segment(repo), ...row.name.split('/').map(segment), row.commit.slice(0, 7));
     const cd = (dir) => `cd ${quote(dir ? join(out, ...dir.split('/')) : out)} && `;
     return {
