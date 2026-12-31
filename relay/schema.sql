@@ -24,3 +24,17 @@ CREATE TABLE IF NOT EXISTS comments (
   created TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS comments_by_link ON comments (link_id, created);
+-- One row for each link made or comment posted, under a salted hash of the
+-- network's address. Never the address itself. Dropped after a day.
+CREATE TABLE IF NOT EXISTS hits (
+  id TEXT PRIMARY KEY,
+  who TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hits_by_who ON hits (who, kind, created);
+-- The salt for those hashes, when the IP_SALT secret is not set.
+CREATE TABLE IF NOT EXISTS settings (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

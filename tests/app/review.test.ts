@@ -21,15 +21,23 @@ vi.mock('../../src/app/db', async (orig) => ({
 import * as store from '../../src/app/store';
 import type { MenuItem } from '../../src/app/menu';
 import { RELAY_URL, pullReviewComments, reviewItems, shareForReview, watchReview } from '../../src/app/lib/review';
+import { moveOwnerKeys } from '../../src/app/lib/reviewkeys';
+import { downloadBackup, restoreFromFile } from '../../src/app/vault';
+import { toLibrary } from '../../src/app/lib/backup';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 const LINK = { id: 'a'.repeat(32), ownerKey: 'b'.repeat(32), url: `${RELAY_URL}/r/${'a'.repeat(32)}/` };
 let fetchMock: ReturnType<typeof vi.fn>;
 let copied: string[];
+let local: Map<string, string>;
+const keyOf = () => local.get(`canon-review-key:${LINK.id}`);
 
 beforeEach(async () => {
   db.tables = {};
   await store.load();
   copied = [];
+  local = new Map();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => local.get(k) ?? null, setItem: (k: string, v: string) => { local.set(k, v); } });
   fetchMock = vi.fn(async () => new Response(JSON.stringify(LINK), { status: 201 }));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('navigator', { clipboard: { writeText: async (t: string) => { copied.push(t); } } });
@@ -97,8 +105,11 @@ describe('sharing', () => {
     expect(manifest.notes.find((n: any) => n.text === 'Open one')).toEqual({ name: 'Sam', text: 'Open one', px: 0.4, py: 80, page: 'index.html', anchor: { selector: '#ring-total', ox: 0, oy: 0 } });
     expect(await (form.get('file:index.html') as Blob).text()).toContain('ring-total');
 
-    expect(frameOf(ring.id).review).toMatchObject({ id: LINK.id, ownerKey: LINK.ownerKey, url: LINK.url });
-    expect(db.tables.frames.find((f) => f.id === ring.id).review.ownerKey).toBe(LINK.ownerKey);
+    expect(frameOf(ring.id).review).toMatchObject({ id: LINK.id, url: LINK.url });
+    // The owner key is kept apart: the prototype's record never holds it.
+    expect(keyOf()).toBe(LINK.ownerKey);
+    expect(JSON.stringify(db.tables.frames)).not.toContain(LINK.ownerKey);
+    expect(JSON.stringify(store.getState().frames)).not.toContain(LINK.ownerKey);
     expect(copied).toEqual([LINK.url]);
     expect(store.getState().toast).toBe(`Review link copied: ${LINK.url}`);
   });
@@ -213,5 +224,71 @@ describe('comments coming back', () => {
     stop();
     vi.advanceTimersByTime(60_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the owner key stays out of backups', () => {
+  async function backup(): Promise<Record<string, Uint8Array>> {
+    let zip: Blob | undefined;
+    vi.stubGlobal('document', { createElement: () => ({ click() {} }) });
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { zip = b as Blob; return 'blob:x'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    await downloadBackup();
+    return unzipSync(new Uint8Array(await zip!.arrayBuffer()));
+  }
+  const textOf = (entries: Record<string, Uint8Array>) => Object.values(entries).map((b) => strFromU8(b)).join('\n');
+  /** A record as Canon saved it before the key moved out. */
+  async function oldRecord() {
+    const { ring } = await sample();
+    await store.updateFrame(ring.id, { review: { ...LINK, sharedAt: 1, seen: '2027-01-01T00:00:01.000Z', taken: ['c1'] } });
+    return ring.id;
+  }
+
+  // Mutation: put the key back on the record.
+  it('is not in a backup of a shared prototype', async () => {
+    const { ring } = await sample();
+    await shareForReview(frameOf(ring.id));
+    const entries = await backup();
+    expect(textOf(entries)).toContain(LINK.url);
+    expect(textOf(entries)).not.toContain(LINK.ownerKey);
+  });
+
+  // Mutation: write frames into the library as they are.
+  it('is not in a backup or folder copy even while an old record still holds it', async () => {
+    await oldRecord();
+    expect(textOf(await backup())).not.toContain(LINK.ownerKey);
+    const s = store.getState();
+    expect(JSON.stringify(toLibrary(s, [], 1))).not.toContain(LINK.ownerKey);
+    expect(s.frames.find((f) => f.review)?.review?.ownerKey).toBe(LINK.ownerKey);
+  });
+
+  it('moves out of an old record on load, keeping the rest', async () => {
+    const id = await oldRecord();
+    await moveOwnerKeys();
+    await store.load();
+    expect(keyOf()).toBe(LINK.ownerKey);
+    expect(db.tables.frames.find((f) => f.id === id).review).toEqual({ id: LINK.id, url: LINK.url, sharedAt: 1, seen: '2027-01-01T00:00:01.000Z', taken: ['c1'] });
+  });
+
+  // Mutation: delete from the record without checking the key was kept.
+  it('stays on the record when it can’t be kept anywhere else', async () => {
+    const id = await oldRecord();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('full'); } });
+    await moveOwnerKeys();
+    expect(db.tables.frames.find((f) => f.id === id).review.ownerKey).toBe(LINK.ownerKey);
+  });
+
+  it('moves out when an old backup is restored', async () => {
+    const { ring } = await sample();
+    const lib = { ...toLibrary(store.getState(), [], 1) };
+    lib.frames = lib.frames.map((f) => (f.id === ring.id ? { ...f, review: { ...LINK, sharedAt: 1 } } : f));
+    await restoreFromFile(new File([zipSync({ 'canon.json': strToU8(JSON.stringify(lib)) }) as BlobPart], 'old.canon'));
+    expect(keyOf()).toBe(LINK.ownerKey);
+    expect(JSON.stringify(db.tables.frames)).not.toContain(LINK.ownerKey);
+    expect(frameOf(ring.id).review).toMatchObject({ id: LINK.id, url: LINK.url });
+  });
+
+  it('is moved before the app first loads its library', () => {
+    expect(readFileSync('src/app/main.ts', 'utf8')).toMatch(/await moveOwnerKeys\(\)[^\n]*\n\s*await load\(\)/);
   });
 });
