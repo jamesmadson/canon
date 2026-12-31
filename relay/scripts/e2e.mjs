@@ -39,14 +39,14 @@ try {
   await app.waitForFunction(() => /#\/f\//.test(location.hash));
   await app.waitForTimeout(1500);
   await app.keyboard.press('Escape');
-  await app.getByRole('button', { name: /More actions for Today ring/ }).click();
-  await shoot(app, '1-app-more-menu');
-  await app.getByRole('menuitem', { name: 'Share for review' }).click();
-  const toast = app.getByText(/Review link copied: /);
-  await toast.waitFor({ timeout: 15000 });
-  const url = (await toast.textContent()).match(/https?:\/\/\S+/)[0];
-  log('shared', url, 'clipboard:', await app.evaluate(() => navigator.clipboard.readText()));
-  await shoot(app, '2-app-shared-toast');
+  await app.getByRole('button', { name: 'Share', exact: true }).click();
+  await shoot(app, '1-app-share');
+  await app.getByRole('button', { name: 'Create review link' }).click();
+  await app.getByRole('button', { name: 'Copy review link' }).click({ timeout: 15000 });
+  const url = await app.evaluate(() => navigator.clipboard.readText());
+  log('shared', url);
+  await shoot(app, '2-app-shared');
+  await app.keyboard.press('Escape');
 
   // A reviewer on a laptop.
   const ana = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();

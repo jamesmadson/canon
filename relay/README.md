@@ -102,7 +102,7 @@ npm test        # vitest: the API on in-memory R2 and D1 (sql.js), the review pa
 
 To try it end to end, build the site with
 `PUBLIC_RELAY_URL=http://localhost:8787 npx astro build`, open the app,
-choose Try the sample project, and use Share for review in the More menu.
+choose Try the sample project, then Share and Create review link.
 `scripts/e2e.mjs` does that run in Chrome and saves screenshots. It needs
 a playwright-core folder in `PLAYWRIGHT_CORE`, and before each picture it
 waits for animations to end and fails if any pin is faint or small.

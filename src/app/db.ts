@@ -53,9 +53,10 @@ export interface Frame {
 /**
  * A review link, kept in this browser with the prototype. ownerKey, which ends the link on the relay, is only
  * on records saved by earlier versions: it is moved out on load so backups never carry it.
+ * expires is when the relay removes it; older records leave it out and it is 30 days after sharedAt.
  * seen is the newest comment pulled; taken holds the ids already turned into notes, so a deleted one stays deleted.
  */
-export interface ReviewLink { id: string; ownerKey?: string; url: string; sharedAt: number; seen?: string; taken?: string[] }
+export interface ReviewLink { id: string; ownerKey?: string; url: string; sharedAt: number; expires?: number; seen?: string; taken?: string[] }
 export type FrameMeta = Pick<Frame, 'summary' | 'repo' | 'branch' | 'tool' | 'tags' | 'removedTags' | 'starred' | 'note' | 'archived'>;
 /**
  * A note sits on a page of a prototype (frameId, page, fx across, py down in

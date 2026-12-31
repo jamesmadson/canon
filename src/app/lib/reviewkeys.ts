@@ -17,6 +17,22 @@ export function keepOwnerKey(linkId: string, ownerKey: string): boolean {
   }
 }
 
+export function ownerKeyOf(linkId: string): string | null {
+  try {
+    return localStorage.getItem(PREFIX + linkId);
+  } catch {
+    return null;
+  }
+}
+
+export function dropOwnerKey(linkId: string): void {
+  try {
+    localStorage.removeItem(PREFIX + linkId);
+  } catch {
+    // A key for an ended link opens nothing.
+  }
+}
+
 /** Moves keys saved on prototype records by earlier versions. A key that can't be kept stays where it is. */
 export async function moveOwnerKeys(): Promise<void> {
   try {

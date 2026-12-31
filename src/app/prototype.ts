@@ -15,7 +15,8 @@ import { FRAME_BLOCKED, clampZoom, fitZoom, neighbour, typingIn, versionTitle } 
 import { BriefButton, VersionPill } from './bar';
 import { MoreMenu, ZoomMenu, type MenuItem } from './menu';
 import { prototypeItems } from './protomenu';
-import { reviewItems, watchReview } from './lib/review';
+import { watchReview } from './lib/review';
+import { SharePopover } from './share';
 import { askRename } from './rename';
 import { PageMap, START_CAMERA, type MapApi } from './map';
 import { chooseView, hasMap, isMulti, takeStartPage, viewOf, type PageView } from './lib/pageview';
@@ -224,15 +225,6 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     return () => removeEventListener('keydown', k);
   }, []);
 
-  const copy = async () => {
-    if (!address) return;
-    try {
-      await navigator.clipboard.writeText(location.origin + location.pathname + buildAddress(address));
-      store.toast('Link copied.');
-    } catch {
-      store.toast('Could not copy the link. Copy it from the address bar.');
-    }
-  };
   const zoomBy = (f: number) => setManual(clampZoom(z * f));
   const fit = () => setManual(null);
   const inner = width ? `${width}px` : `${100 / z}%`;
@@ -294,6 +286,11 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
 
   // Share moves into More on a narrow window.
   const narrow = useMedia('(max-width: 1000px)');
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareWrap = useRef<HTMLDivElement>(null);
+  const moreWrap = useRef<HTMLDivElement>(null);
+  const shareButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => setShareOpen(false), [here.id]);
   // With no C key to press, a button turns the note tool on.
   const touch = useMedia(TOUCH);
   const projectName = store.getState().projects.find((p) => p.id === here.projectId)?.name ?? 'Projects';
@@ -302,14 +299,15 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
       ? boardsHere.map((b): MenuItem => ({ kind: 'link', icon: 'board', label: boardsHere.length > 1 ? `Show in board view: ${b.name}` : 'Show in board view', href: buildAddress({ name: 'project', project: b.projectId, tab: 'prototypes', view: 'board', board: b.id, show: here.id }) }))
       : []),
     ...(known ? [] : [{ kind: 'link', icon: 'open', label: 'Open in new tab', href: newTab, newTab: true, onSelect: () => record('open_new_tab') } as MenuItem]),
-    ...(narrow && address ? [{ label: 'Share', icon: 'link', onSelect: () => void copy() } as MenuItem] : []),
-    ...reviewItems(here),
+    ...(narrow && address ? [{ label: 'Share', icon: 'link', onSelect: () => setShareOpen(true) } as MenuItem] : []),
     ...prototypeItems(here, { rename: true }),
   ];
   const zoomMenu = html`<${ZoomMenu} className="zoom-float" ...${view === 'map'
     ? { zoom: cam.zoom, onOut: () => map.current?.zoomBy(0.8), onIn: () => map.current?.zoomBy(1.25), onReset: () => map.current?.zoomTo(1), onFit: () => map.current?.fit() }
     : { zoom: z, onOut: () => zoomBy(0.8), onIn: () => zoomBy(1.25), onReset: () => setManual(1), onFit: fit }} />`;
   const pageName_ = view === 'page' && pg && pg !== here.entry ? pageName(pg) : '';
+  const sharePop = shareOpen && address && html`<${SharePopover} key=${here.id} frame=${here} viewLink=${location.origin + location.pathname + buildAddress(address)}
+    wrap=${narrow ? null : shareWrap} back=${() => (narrow ? moreWrap.current?.querySelector<HTMLElement>('.menu-trigger') : shareButton.current)} onClose=${() => setShareOpen(false)} />`;
   return html`<div class="focus" role="region" aria-label=${here.name}>
     <div class="focus-panel">
     <div class="topbar">
@@ -335,8 +333,14 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
       </div>
       <div class="tb-right">
         <${LiveToggle} frame=${here} />
-        ${address && !narrow && html`<button type="button" class="btn" title="Copy link" onClick=${copy}><${Icon} name="link" />Share</button>`}
-        <${MoreMenu} label=${`More actions for ${here.name}`} text="More" items=${moreItems} />
+        <div class="share-anchor" ref=${shareWrap}>
+          ${address && !narrow && html`<button type="button" ref=${shareButton} class="btn" aria-haspopup="dialog" aria-expanded=${shareOpen} onClick=${() => { setShareOpen(!shareOpen); if (shareOpen) shareButton.current?.focus(); }}><${Icon} name="link" />Share</button>`}
+          ${!narrow && sharePop}
+        </div>
+        <div class="share-anchor" ref=${moreWrap}>
+          <${MoreMenu} label=${`More actions for ${here.name}`} text="More" items=${moreItems} />
+          ${narrow && sharePop}
+        </div>
         <${BriefButton} frame=${here} primary />
       </div>
     </div>

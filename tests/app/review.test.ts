@@ -19,8 +19,7 @@ vi.mock('../../src/app/db', async (orig) => ({
 }));
 
 import * as store from '../../src/app/store';
-import type { MenuItem } from '../../src/app/menu';
-import { RELAY_URL, pullReviewComments, reviewItems, shareForReview, watchReview } from '../../src/app/lib/review';
+import { RELAY_URL, pullReviewComments, shareForReview, watchReview } from '../../src/app/lib/review';
 import { moveOwnerKeys } from '../../src/app/lib/reviewkeys';
 import { downloadBackup, restoreFromFile } from '../../src/app/vault';
 import { toLibrary } from '../../src/app/lib/backup';
@@ -48,7 +47,6 @@ async function sample() {
   const made = await store.createSampleProject();
   return { ...made, ring: store.getState().frames.find((f) => f.id === made.ring.id)! };
 }
-const labelOf = (i: MenuItem) => ('label' in i ? i.label : '');
 const frameOf = (id: string) => store.getState().frames.find((f) => f.id === id)!;
 const comment = (n: number, extra: object = {}) => ({
   id: String(n).padStart(32, '0'), name: 'Ana Ruiz', text: `Comment ${n}`, px: 0.25, py: 140, page: 'index.html',
@@ -57,18 +55,12 @@ const comment = (n: number, extra: object = {}) => ({
 const answer = (comments: object[]) => fetchMock.mockImplementation(async () => new Response(JSON.stringify({ comments }), { status: 200 }));
 
 describe('who can share for review', () => {
-  // Mutation: show the item on every project, or on none.
-  it('offers Share for review on the sample project only', async () => {
-    const { ring } = await sample();
-    expect(reviewItems(ring).map(labelOf)).toEqual(['Share for review']);
+  // Mutation: send a project of the person's own.
+  it('refuses a prototype outside the sample project without sending it', async () => {
     const mine = await store.createProject('Fernwell');
     const other = await store.addPrepared(mine.id, { name: 'Mine', entry: 'index.html', files: [{ path: 'index.html', blob: new Blob(['<p>x</p>']), type: 'text/html' }] });
-    expect(reviewItems(other)).toEqual([]);
-  });
-
-  it('puts the item in the prototype view’s More menu', () => {
-    const src = readFileSync('src/app/prototype.ts', 'utf8');
-    expect(src).toMatch(/\.\.\.reviewItems\(here\)/);
+    expect(await shareForReview(other)).toEqual({ error: 'Only the sample project can be shared for now.' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   // Mutation: pull for a prototype that was never shared.
@@ -83,7 +75,7 @@ describe('who can share for review', () => {
 
 describe('sharing', () => {
   // Mutation: leave out the files, the notes or the width.
-  it('uploads the stored copy and its open notes, keeps the link, copies it and says so', async () => {
+  it('uploads the stored copy and its open notes, keeps the link and when it ends', async () => {
     const { ring } = await sample();
     await store.addNote({ boardId: '', frameId: ring.id, page: ring.entry, kind: 'comment', author: 'Sam', fx: 0.4, py: 80, said: 'Open one', anchor: { selector: '#ring-total', ox: 0, oy: 0 } });
     const done = await store.addNote({ boardId: '', frameId: ring.id, page: ring.entry, kind: 'comment', author: 'Sam', fx: 0.4, py: 90, said: 'Done one' });
@@ -110,42 +102,49 @@ describe('sharing', () => {
     expect(keyOf()).toBe(LINK.ownerKey);
     expect(JSON.stringify(db.tables.frames)).not.toContain(LINK.ownerKey);
     expect(JSON.stringify(store.getState().frames)).not.toContain(LINK.ownerKey);
-    expect(copied).toEqual([LINK.url]);
-    expect(store.getState().toast).toBe(`Review link copied: ${LINK.url}`);
+    // Copying is the person's next step, in the popover.
+    expect(copied).toEqual([]);
   });
 
-  it('copies the link it already has instead of sharing again', async () => {
+  // Mutation: ignore what the relay says, or count 30 days from nothing.
+  it('keeps the relay’s end date when it gives one, else 30 days from sharing', async () => {
     const { ring } = await sample();
     await shareForReview(frameOf(ring.id));
-    expect(reviewItems(frameOf(ring.id)).map(labelOf)).toEqual(['Copy review link']);
-    reviewItems(frameOf(ring.id))[0].kind !== 'separator' && (reviewItems(frameOf(ring.id))[0] as any).onSelect();
-    await new Promise((r) => setTimeout(r, 0));
+    const link = frameOf(ring.id).review!;
+    expect(link.expires).toBe(link.sharedAt + 30 * 86_400_000);
+    await store.updateFrame(ring.id, { review: undefined });
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ...LINK, expires: '2027-03-01T00:00:00.000Z' }), { status: 201 }));
+    await shareForReview(frameOf(ring.id));
+    expect(frameOf(ring.id).review!.expires).toBe(Date.parse('2027-03-01T00:00:00.000Z'));
+  });
+
+  it('makes one link when asked twice at once', async () => {
+    const { ring } = await sample();
+    await Promise.all([shareForReview(frameOf(ring.id)), shareForReview(frameOf(ring.id))]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(copied).toEqual([LINK.url, LINK.url]);
   });
 
   // Mutation: send a copy over the limit.
   it('refuses a copy over 50 MB without sending it', async () => {
     const { ring } = await sample();
     db.tables.files.push({ frameId: ring.id, path: 'big.bin', blob: new Blob([new Uint8Array(50 * 1024 * 1024)]), type: 'application/octet-stream' });
-    await shareForReview(frameOf(ring.id));
+    const made = await shareForReview(frameOf(ring.id));
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(store.getState().toast).toMatch(/50 MB/);
+    expect(made).toEqual({ error: 'The prototype is larger than 50 MB.' });
   });
 
   it('says what went wrong when the relay refuses', async () => {
     const { ring } = await sample();
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'The prototype has more than 2000 files. Share a smaller copy.' }), { status: 413 }));
-    await shareForReview(frameOf(ring.id));
+    const made = await shareForReview(frameOf(ring.id));
     expect(frameOf(ring.id).review).toBeUndefined();
-    expect(store.getState().toast).toBe('Could not share for review. The prototype has more than 2000 files. Share a smaller copy.');
+    expect(made).toEqual({ error: 'The prototype has more than 2000 files. Share a smaller copy.' });
   });
 
   it('says how to fix it when the relay cannot be reached', async () => {
     const { ring } = await sample();
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    await shareForReview(frameOf(ring.id));
-    expect(store.getState().toast).toBe('Could not share for review. Check your connection and try again.');
+    expect(await shareForReview(frameOf(ring.id))).toEqual({ error: 'Check your connection and try again.' });
   });
 });
 
@@ -206,6 +205,18 @@ describe('comments coming back', () => {
     await pullReviewComments(frame);
     expect(frameOf(frame.id).review).toBeUndefined();
     expect(store.getState().toast).toBe('The review link for Today ring has ended. Share it again for a new one.');
+  });
+
+  // Mutation: act on an answer for a link the person has since ended.
+  it('say nothing about a link that was ended while they were on the way', async () => {
+    const frame = await shared();
+    fetchMock.mockImplementationOnce(async () => {
+      await store.updateFrame(frame.id, { review: undefined });
+      return new Response('{}', { status: 404 });
+    });
+    store.dismissToast();
+    await pullReviewComments(frame);
+    expect(store.getState().toast).toBeNull();
   });
 
   // Mutation: change the interval, or keep pulling after the view closes.
