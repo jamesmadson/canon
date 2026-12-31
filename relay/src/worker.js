@@ -68,17 +68,20 @@ async function storeLink(request, env) {
   let form;
   try { form = await request.formData(); } catch { throw new Refusal('Send the prototype as multipart form data with a manifest and its files.'); }
   const files = [];
+  const paths = new Set();
   let bytes = 0;
   for (const [key, value] of form) {
     if (!key.startsWith('file:') || typeof value === 'string') continue;
     const path = key.slice(5);
-    if (!safePath(path)) throw new Refusal(`"${path.slice(0, 80)}" is not a path inside the prototype.`);
+    if (!safePath(path)) throw new Refusal(`"${path.slice(0, 80)}" is not a path inside the prototype. Rename the file and share again.`);
+    if (paths.has(path)) throw new Refusal(`"${path.slice(0, 80)}" was sent twice. Share the prototype again.`);
+    paths.add(path);
     files.push({ path, file: value });
     bytes += value.size;
     if (files.length > LIMITS.maxFiles) throw new Refusal(`The prototype has more than ${LIMITS.maxFiles} files. Share a smaller copy.`, 413);
     if (bytes > LIMITS.maxBytes) throw new Refusal('The prototype is larger than 50 MB. Share a smaller copy.', 413);
   }
-  const manifest = manifestOf(String(form.get('manifest') ?? ''), new Set(files.map((f) => f.path)));
+  const manifest = manifestOf(String(form.get('manifest') ?? ''), paths);
   if ((await store.liveBytes(env.DB, iso())) + bytes > LIMITS.maxTotalBytes) throw new Refusal(FULL, 507);
   const id = randomId();
   const ownerKey = randomId();
@@ -127,15 +130,24 @@ async function postComment(request, env, link) {
 }
 
 /* ── Files ─────────────────────────────────────────────────────────────── */
-// The prototype runs on an opaque origin wherever it is opened, so its scripts can't read the review page or its storage.
-const FILE_HEADERS = {
-  'content-security-policy': 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads',
-  'x-content-type-options': 'nosniff',
-  'access-control-allow-origin': '*',
-  'cache-control': 'private, max-age=60',
-};
+// The prototype runs on an opaque origin wherever it is opened, so its scripts can't read the review page or
+// its storage. It may load and send only within its own folder, plus the review bridge. There is no
+// frame-ancestors here: a prototype framing its own pages has an opaque ancestor, which 'self' would refuse.
+function filePolicy(origin, id) {
+  const own = `${origin}/r/${id}/files/`;
+  return [
+    'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads',
+    `default-src ${own} data: blob:`,
+    `script-src ${own} ${origin}/review/bridge.js 'unsafe-inline' 'unsafe-eval' blob:`,
+    `style-src ${own} 'unsafe-inline'`,
+    `connect-src ${own} data: blob:`,
+    `form-action ${own}`,
+    `base-uri ${own}`,
+    "object-src 'none'",
+  ].join('; ');
+}
 
-async function serveFile(env, link, rawPath) {
+async function serveFile(env, link, rawPath, origin) {
   let path;
   try { path = decodeURIComponent(rawPath); } catch { return new Response('Not found', { status: 404 }); }
   if (path === '' || path.endsWith('/')) path += 'index.html';
@@ -143,7 +155,12 @@ async function serveFile(env, link, rawPath) {
   const obj = await env.FILES.get(`${link.id}/${path}`);
   if (!obj) return new Response('That file is not in this prototype.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const type = typeOf(path);
-  const headers = { ...FILE_HEADERS, 'content-type': type };
+  const headers = {
+    'content-security-policy': filePolicy(origin, link.id),
+    'access-control-allow-origin': '*',
+    'cache-control': 'private, max-age=60',
+    'content-type': type,
+  };
   if (type.startsWith('text/html')) return new Response(withBridge(await obj.text()), { headers });
   return new Response(obj.body, { headers });
 }
@@ -182,7 +199,7 @@ async function route(request, env) {
     const ended = !found || isEnded(found);
     if (parts[3] === 'files') {
       if (ended) return new Response(ENDED, { status: found ? 410 : 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-      return serveFile(env, found, parts.slice(4).join('/'));
+      return serveFile(env, found, parts.slice(4).join('/'), url.origin);
     }
     if (parts.length === 4 && parts[3] === '') {
       const page = ended ? endedPage() : reviewPage(found);
@@ -195,9 +212,8 @@ async function route(request, env) {
 const PAGE_HEADERS = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
-  'content-security-policy': "default-src 'self'; frame-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'content-security-policy': "default-src 'self'; frame-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
 };
 
 export default {
@@ -209,12 +225,12 @@ export default {
       res = err instanceof Refusal ? refuse(err.message, err.status, err.headers) : refuse('Something went wrong on the relay. Try again in a minute.', 500);
       if (!(err instanceof Refusal)) console.error(err);
     }
+    const headers = new Headers(res.headers);
+    headers.set('x-content-type-options', 'nosniff');
     if (new URL(request.url).pathname.startsWith('/api/')) {
-      const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(corsHeaders(request))) headers.set(k, v);
-      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
-    return res;
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
   },
 
   /** Once a day: remove links past their 30 days, with their files and comments. */

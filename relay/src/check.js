@@ -26,10 +26,13 @@ export class Refusal extends Error {
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
+// Control characters, NUL among them: no file a person means to share has one in its name.
+const CONTROL = /[\u0000-\u001f\u007f]/;
+
 /** A path inside the prototype: relative, forward slashes, no empty, dot or dot-dot parts. */
 export function safePath(path) {
   if (typeof path !== 'string' || !path || path.length > LIMITS.maxPath) return false;
-  if (path.includes('\\') || path.includes('\0') || path.startsWith('/')) return false;
+  if (path.includes('\\') || CONTROL.test(path) || path.startsWith('/')) return false;
   return path.split('/').every((seg) => seg !== '' && seg !== '.' && seg !== '..');
 }
 

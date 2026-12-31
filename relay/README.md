@@ -42,7 +42,12 @@ name stays in their own browser's localStorage between visits.
 The API answers Canon's app origins only: `https://jamesmadson.github.io`
 and `http://localhost` on any port. The review page posts from its own
 origin. Shared files are served with a sandbox policy, so a prototype's
-own scripts run on an opaque origin and can't read the review page.
+own scripts run on an opaque origin and can't read the review page. The
+policy also keeps them to their own folder: a shared page loads and sends
+nothing outside `/r/<id>/files/`, so fonts or scripts from another site
+do not load. It can still follow a link away. Every answer says
+`nosniff`, and a file path with `..`, a leading slash, a backslash or a
+control character is refused.
 
 ## API
 

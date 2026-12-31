@@ -80,6 +80,30 @@ describe('sharing a prototype', () => {
     expect(res.status).toBe(400);
   });
 
+  // Mutation: loosen any one check in safePath.
+  it.each([
+    ['a dot-dot part', 'css/../../escape.css'],
+    ['an absolute path', '/etc/passwd'],
+    ['a backslash', 'css\\site.css'],
+    ['a NUL', 'site\u0000.css'],
+    ['a line break', 'site\u0001.css'],
+    ['a delete character', 'site\u007f.css'],
+  ])('refuses %s in a file path and stores nothing', async (_what, path) => {
+    const { res, body } = await share({ files: { 'index.html': 'x', [path]: 'y' } });
+    expect(res.status).toBe(400);
+    expect(body.error).toMatch(/is not a path inside the prototype\. Rename the file and share again\./);
+    expect(env.FILES.objects.size).toBe(0);
+  });
+
+  it('refuses the same path sent twice', async () => {
+    const form = shareForm();
+    form.append('file:index.html', new Blob(['again']));
+    const res = await call('/api/links', { method: 'POST', body: form });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('"index.html" was sent twice. Share the prototype again.');
+    expect(env.FILES.objects.size).toBe(0);
+  });
+
   // Mutation: raise or drop the file count limit.
   it('refuses more than 2000 files', async () => {
     const files = { 'index.html': 'x' };
@@ -291,6 +315,32 @@ describe('files', () => {
     expect(csp).toMatch(/sandbox allow-scripts/);
     expect(csp).not.toMatch(/allow-same-origin/);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  // Mutation: widen any source to '*', 'self' or https:.
+  it('keeps a shared page to its own folder on the relay', async () => {
+    const { body } = await share();
+    const csp = (await call(`/r/${body.id}/files/index.html`)).headers.get('content-security-policy');
+    const own = `${BASE}/r/${body.id}/files/`;
+    const directives = Object.fromEntries(csp.split(';').map((d) => d.trim().split(' ')).map(([name, ...v]) => [name, v.join(' ')]));
+    expect(directives).toEqual({
+      sandbox: 'allow-scripts allow-forms allow-popups allow-modals allow-downloads',
+      'default-src': `${own} data: blob:`,
+      'script-src': `${own} ${BASE}/review/bridge.js 'unsafe-inline' 'unsafe-eval' blob:`,
+      'style-src': `${own} 'unsafe-inline'`,
+      'connect-src': `${own} data: blob:`,
+      'form-action': own,
+      'base-uri': own,
+      'object-src': "'none'",
+    });
+  });
+
+  // Mutation: set nosniff only on files that were found.
+  it('says nosniff on every answer about a shared file', async () => {
+    const { body } = await share();
+    for (const path of [`/r/${body.id}/files/index.html`, `/r/${body.id}/files/nope.css`, `/r/${body.id}/files/%E0%A4%A`, `/r/${'0'.repeat(32)}/files/index.html`, `/r/${body.id}/`, `/r/${body.id}`, `/api/links/${body.id}`]) {
+      expect((await call(path, { redirect: 'manual' })).headers.get('x-content-type-options'), path).toBe('nosniff');
+    }
   });
 
   // Mutation: stop adding the bridge.
