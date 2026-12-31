@@ -29,6 +29,7 @@ const RESET = '\u001b[0m';
 export const TOOL_HELP = {
   canon_status: ['Checks that Canon is connected and which project is open.', 'Is Canon connected?'],
   canon_pair: ['Makes a new link to connect this agent to Canon.', 'Give me a new link to connect to Canon.'],
+  canon_repo: ['Reads the git repository behind a prototype, so your agent can add a branch.', 'Add my prototype at localhost:5173 from its git repository.'],
   canon_add: ['Puts a prototype in a project, as a link or a stored build.', 'Put what you just built into Canon.'],
   canon_update: ['Renames, tags, stars, moves or adds a new version of a prototype.', 'Add this round as a new version of the pricing page.'],
   canon_find: ['Lists or searches your projects and prototypes.', 'What prototypes do I have in the onboarding project?'],
