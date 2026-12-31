@@ -31,3 +31,12 @@ describe('the phone styles', () => {
     expect(readFileSync('src/pages/app/index.astro', 'utf8')).toContain('interactive-widget=resizes-content');
   });
 });
+
+describe('card menu button', () => {
+  // Mutation: put the 1px ring back on the card's ••• button.
+  it('is a fill with no outline ring', () => {
+    const rule = css.match(/\n\.scard \.more, \.lib-card \.more \{([^}]*)\}/)?.[1];
+    expect(rule).toMatch(/background: var\(--ground\)/);
+    expect(rule).not.toMatch(/box-shadow/);
+  });
+});

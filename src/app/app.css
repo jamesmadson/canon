@@ -1151,7 +1151,7 @@ button.link:hover { color: var(--text); }
 .rowmenu-pop button { white-space: nowrap; }
 .scard .rowmenu { position: absolute; top: 6px; right: 44px; }
 .lib-card .rowmenu { position: absolute; top: 10px; right: 10px; z-index: 2; }
-.scard .more, .lib-card .more { background: var(--ground); box-shadow: 0 0 0 1px var(--line-strong); color: var(--soft); opacity: 0; }
+.scard .more, .lib-card .more { background: var(--ground); color: var(--soft); opacity: 0; }
 .scard .more[aria-expanded="true"], .scard .more:focus-visible, .scard:focus-within .more,
 .lib-card .more[aria-expanded="true"], .lib-card .more:focus-visible, .lib-card:focus-within .more { opacity: 1; }
 .ni.drop { background: var(--raised); box-shadow: inset 0 0 0 2px var(--text); }
