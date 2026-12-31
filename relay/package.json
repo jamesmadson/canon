@@ -1,0 +1,18 @@
+{
+  "name": "canon-review-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Review links for Canon's demo: shared prototypes in R2, comments in D1.",
+  "scripts": {
+    "dev": "wrangler d1 execute canon-review --local --file=schema.sql && wrangler dev --local",
+    "deploy": "node scripts/deploy.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "sql.js": "^1.17.0",
+    "vitest": "^2.1.9",
+    "wrangler": "^4.158.0"
+  }
+}

@@ -1,0 +1,24 @@
+name = "canon-review"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Fonts for the review page, served as they are.
+[assets]
+directory = "./public"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]
+
+# Wrangler creates both on the first deploy when they don't exist yet.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "canon-review-files"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "canon-review"
+
+# Removes links past their 30 days, with their files and comments.
+[triggers]
+crons = ["17 4 * * *"]
