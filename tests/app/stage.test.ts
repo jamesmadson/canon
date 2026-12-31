@@ -93,7 +93,7 @@ describe('what the tab refuses', () => {
     s.part({ upload: UP, parts: many.slice(0, 1000) });
     s.part({ upload: UP, parts: many.slice(1000, 2000) });
     expect(() => s.part({ upload: UP, parts: many.slice(2000) })).toThrow(`more than ${BUILD_LIMITS.maxFiles} files`);
-    expect(bad([{ path: 'a', at: 0, size: BUILD_LIMITS.maxBytes + 1, data: '' }])).toThrow('larger than 25 MB');
+    expect(bad([{ path: 'a', at: 0, size: BUILD_LIMITS.maxBytes + 1, data: '' }])).toThrow('larger than 50 MB');
   });
   it('a file declared with two different sizes', () => {
     const s = createStaging();

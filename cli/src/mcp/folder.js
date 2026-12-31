@@ -8,7 +8,7 @@ import { readdir, lstat, stat, realpath, open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isAbsolute, join, sep } from 'node:path';
 
-export const BUILD_LIMITS = { maxBytes: 25 * 1024 * 1024, maxFiles: 2000, maxPath: 500 };
+export const BUILD_LIMITS = { maxBytes: 50 * 1024 * 1024, maxFiles: 2000, maxPath: 500 };
 
 const SKIPPED_NAMES = new Set(['node_modules', '.DS_Store']);
 const refuse = (message) => ({ ok: false, message });

@@ -7,7 +7,7 @@
  */
 
 /** Mirror of BUILD_LIMITS in cli/src/mcp/folder.js. A test keeps the two equal. */
-export const BUILD_LIMITS = { maxBytes: 25 * 1024 * 1024, maxFiles: 2000, maxPath: 500 };
+export const BUILD_LIMITS = { maxBytes: 50 * 1024 * 1024, maxFiles: 2000, maxPath: 500 };
 
 const MAX_PARTS = 1000;
 /** Pieces the MCP process cuts are at most about 36 KB; counting 30 KB makes the caps below roomy for a real build and tight for a flood. */
@@ -84,7 +84,7 @@ export function createStaging(now: () => number = Date.now): Staging {
         if (!isObject(p)) throw new Error('Each part must be an object.');
         if (!safe(p.path)) throw new Error(`"${String(p.path).slice(0, 80)}" is not a path inside the build.`);
         if (!whole(p.at) || !whole(p.size)) throw new Error('at and size must be whole numbers.');
-        if (p.size > BUILD_LIMITS.maxBytes) throw new Error('The build is larger than 25 MB.');
+        if (p.size > BUILD_LIMITS.maxBytes) throw new Error('The build is larger than 50 MB.');
         const bytes = decode(p.data);
         if (bytes.length === 0 && p.size !== 0) throw new Error('A part with no bytes is only allowed for an empty file.');
         if (p.at + bytes.length > p.size) throw new Error(`A part of ${p.path} runs past the end of the file.`);
@@ -97,7 +97,7 @@ export function createStaging(now: () => number = Date.now): Staging {
           throw new Error(`${p.path} was sent with two different sizes.`);
         }
         const before = file.chunks.get(p.at)?.length ?? 0;
-        if (u.held - before + bytes.length > BUILD_LIMITS.maxBytes) throw new Error('The build is larger than 25 MB.');
+        if (u.held - before + bytes.length > BUILD_LIMITS.maxBytes) throw new Error('The build is larger than 50 MB.');
         u.held += bytes.length - before;
         file.chunks.set(p.at, bytes);
       }

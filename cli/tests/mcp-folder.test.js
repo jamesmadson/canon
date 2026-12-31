@@ -61,7 +61,7 @@ describe('readBuildFolder refusals', () => {
     expect(m).toBe('The build has a file path longer than 4 characters (a/b/c.txt...). Shorten the folder names in the build.');
   });
   it('states real limits in bytes and files', () => {
-    expect(BUILD_LIMITS).toEqual({ maxBytes: 25 * 1024 * 1024, maxFiles: 2000, maxPath: 500 });
+    expect(BUILD_LIMITS).toEqual({ maxBytes: 50 * 1024 * 1024, maxFiles: 2000, maxPath: 500 });
   });
 });
 
