@@ -280,6 +280,124 @@ describe('files', () => {
   });
 });
 
+const HOUR = 3_600_000;
+const GB = 1024 ** 3;
+const shareFrom = (ip, opts) => call('/api/links', { method: 'POST', body: shareForm(opts), headers: { origin: APP, 'cf-connecting-ip': ip } });
+const at = (time) => vi.setSystemTime(new Date(time));
+const startClock = () => { vi.useFakeTimers({ toFake: ['Date'] }); at('2027-01-01T00:00:00Z'); };
+const rows = async (sql) => (await env.DB.prepare(sql).all()).results;
+
+describe('how many links one network can make', () => {
+  // Mutation: raise or drop the hourly limit, or count every network together.
+  it('takes 10 links an hour from one address and says when to try again', async () => {
+    startClock();
+    for (let i = 0; i < 10; i++) expect((await shareFrom('203.0.113.7')).status).toBe(201);
+    at('2027-01-01T00:18:00Z');
+    const res = await shareFrom('203.0.113.7');
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe(String(42 * 60));
+    expect((await res.json()).error).toBe('Your network has made 10 review links in the last hour, the most allowed. Try again in 42 minutes.');
+    expect((await shareFrom('203.0.113.8')).status).toBe(201);
+    at('2027-01-01T01:00:01Z');
+    expect((await shareFrom('203.0.113.7')).status).toBe(201);
+  });
+
+  // Mutation: drop the daily limit.
+  it('takes 30 links a day from one address', async () => {
+    startClock();
+    for (const hour of [0, 2, 4]) {
+      at(Date.parse('2027-01-01T00:00:00Z') + hour * HOUR);
+      for (let i = 0; i < 10; i++) expect((await shareFrom('203.0.113.7')).status).toBe(201);
+    }
+    at('2027-01-01T06:00:00Z');
+    const res = await shareFrom('203.0.113.7');
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe(String(18 * 3600));
+    expect((await res.json()).error).toBe('Your network has made 30 review links in the last day, the most allowed. Try again in 18 hours.');
+    at('2027-01-02T00:00:01Z');
+    expect((await shareFrom('203.0.113.7')).status).toBe(201);
+  });
+
+  // Mutation: count first and record after, so a burst slips past.
+  it('holds the limit when the requests arrive at once', async () => {
+    const all = await Promise.all(Array.from({ length: 15 }, () => shareFrom('203.0.113.7')));
+    expect(all.filter((r) => r.status === 201)).toHaveLength(10);
+    expect(all.filter((r) => r.status === 429)).toHaveLength(5);
+  });
+
+  // Mutation: keep the count when no link was made.
+  it('does not count an upload that was refused', async () => {
+    for (let i = 0; i < 12; i++) expect((await shareFrom('203.0.113.7', { manifest: { entry: 'missing.html' } })).status).toBe(400);
+    expect((await shareFrom('203.0.113.7')).status).toBe(201);
+  });
+
+  // A home network holds a whole /64 of IPv6 addresses.
+  it('counts an IPv6 network as one', async () => {
+    for (let i = 1; i <= 10; i++) expect((await shareFrom(`2001:db8:1:2::${i}`)).status).toBe(201);
+    expect((await shareFrom('2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd')).status).toBe(429);
+    expect((await shareFrom('2001:db8:1:3::1')).status).toBe(201);
+  });
+
+  // Mutation: store the address, or hash it without the salt.
+  it('keeps only a salted hash of the address', async () => {
+    env.IP_SALT = 'pepper';
+    await shareFrom('203.0.113.7');
+    const [hit] = await rows('SELECT * FROM hits');
+    expect(JSON.stringify(hit)).not.toContain('203.0.113.7');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pepper:203.0.113.7'));
+    expect(hit.who).toBe(Buffer.from(digest).toString('hex'));
+  });
+
+  it('makes its own salt when none is set, and keeps using it', async () => {
+    await shareFrom('203.0.113.7');
+    await shareFrom('203.0.113.7');
+    const hits = await rows('SELECT who FROM hits');
+    expect(hits[0].who).toMatch(/^[0-9a-f]{64}$/);
+    expect(hits[0].who).toBe(hits[1].who);
+    expect(await rows('SELECT value FROM settings')).toEqual([{ value: expect.stringMatching(/^[0-9a-f]{32}$/) }]);
+  });
+
+  // Mutation: never prune.
+  it('forgets addresses after a day on the daily sweep', async () => {
+    startClock();
+    await shareFrom('203.0.113.7');
+    at('2027-01-01T23:00:00Z');
+    await shareFrom('203.0.113.8');
+    at('2027-01-02T00:00:01Z');
+    await worker.scheduled({}, env, { waitUntil() {} });
+    expect(await rows('SELECT * FROM hits')).toHaveLength(1);
+  });
+});
+
+describe('how much all links can hold', () => {
+  const filled = async (bytes, expires = '2999-01-01T00:00:00Z') => {
+    await call(`/api/links/${'0'.repeat(32)}`); // makes the tables
+    await env.DB.prepare('INSERT INTO links (id, owner_hash, name, entry, notes, files, bytes, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(`${bytes}`, 'x', 'x', 'index.html', '[]', 1, bytes, '2026-01-01T00:00:00Z', expires).run();
+  };
+
+  // Mutation: drop the total limit, or leave the files of a refused link behind.
+  it('refuses a link that would pass 5 GB and keeps none of it', async () => {
+    await filled(5 * GB - 10);
+    const res = await shareFrom('203.0.113.7');
+    expect(res.status).toBe(507);
+    expect((await res.json()).error).toBe('Review links are full: shared prototypes have reached 5 GB in all. Try again in a few days, when older links have ended.');
+    expect(env.FILES.objects.size).toBe(0);
+    expect(await rows('SELECT * FROM hits')).toHaveLength(0);
+  });
+
+  it('takes a link that fits exactly', async () => {
+    await filled(5 * GB - 3);
+    expect((await shareFrom('203.0.113.7', { files: { 'index.html': 'abc' } })).status).toBe(201);
+  });
+
+  // Mutation: count ended links too.
+  it('does not count links that have ended', async () => {
+    await filled(5 * GB, '2026-01-31T00:00:00Z');
+    expect((await shareFrom('203.0.113.7')).status).toBe(201);
+  });
+});
+
 describe('cors', () => {
   it.each([APP, 'http://localhost:4400', 'http://localhost'])('allows %s', async (origin) => {
     const res = await call('/api/links', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'POST' } });

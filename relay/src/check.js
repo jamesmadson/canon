@@ -13,10 +13,13 @@ export const LIMITS = {
   title: 200,
   perMinute: 60,
   days: 30,
+  linksPerHour: 10,
+  linksPerDay: 30,
+  maxTotalBytes: 5 * 1024 * 1024 * 1024,
 };
 
 export class Refusal extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
+  constructor(message, status = 400, headers = {}) { super(message); this.status = status; this.headers = headers; }
 }
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

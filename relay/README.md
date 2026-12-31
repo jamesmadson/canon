@@ -19,6 +19,10 @@ It is one Cloudflare Worker with no runtime dependencies.
   sits (`px` from 0 to 1 across, `py` in pixels down, and the anchor
   element when there is one), the page, and when.
 
+- **Rate counts** in D1: one row for each link made or comment posted,
+  under a SHA-256 of the caller's address and a secret salt. The address
+  itself is never stored, and the daily sweep drops rows after a day.
+
 Nothing else: no accounts, cookies or analytics. A reviewer's
 name stays in their own browser's localStorage between visits.
 
@@ -28,6 +32,8 @@ name stays in their own browser's localStorage between visits.
 | --- | --- |
 | Link id, owner key | 128 random bits each |
 | One link | 50 MB and 2000 files |
+| All live links together | 5 GB, then new links get 507 |
+| New links from one network | 10 an hour and 30 a day, then 429 with `Retry-After` |
 | Comment text | 1 to 2000 characters |
 | Reviewer name | 1 to 60 characters |
 | Comments | 60 a minute on each link |
@@ -65,6 +71,15 @@ Then, from this folder:
 ```sh
 npm run deploy
 ```
+
+Set the salt for address hashes once, with any long random value:
+
+```sh
+openssl rand -hex 32 | npx wrangler secret put IP_SALT
+```
+
+Without it, as in local development, the Worker makes a salt and keeps it
+in D1. A network is one IPv4 address or one IPv6 /64.
 
 Wrangler creates the R2 bucket and the D1 database on the first deploy,
 and the Worker creates its tables on its first request. The address is

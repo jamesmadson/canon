@@ -8,21 +8,24 @@ import * as store from './store.js';
 import { LIMITS, Refusal, commentOf, manifestOf, safePath } from './check.js';
 import { endedPage, reviewPage } from './review.js';
 import { appOrigin, corsHeaders, typeOf, withBridge } from './http.js';
+import { randomId, sha256 } from './ids.js';
+import { take } from './rate.js';
 
 const DAY = 86_400_000;
+const LINKS_PER_NETWORK = [
+  { ms: 3_600_000, max: LIMITS.linksPerHour, said: `made ${LIMITS.linksPerHour} review links in the last hour` },
+  { ms: DAY, max: LIMITS.linksPerDay, said: `made ${LIMITS.linksPerDay} review links in the last day` },
+];
+const FULL = 'Review links are full: shared prototypes have reached 5 GB in all. Try again in a few days, when older links have ended.';
 const ID = /^[0-9a-f]{32}$/;
 
 /* ── Small helpers ─────────────────────────────────────────────────────── */
-const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-/** 128 random bits as 32 hex digits. */
-const randomId = () => hex(crypto.getRandomValues(new Uint8Array(16)));
-const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
 });
-const refuse = (message, status = 400) => json({ error: message }, status);
+const refuse = (message, status = 400, headers = {}) => json({ error: message }, status, headers);
 const ENDED = 'This link has ended. Ask whoever shared it for a new one.';
 const MISSING = 'There is no review link at this address. Check the link, or ask whoever shared it for a new one.';
 
@@ -48,6 +51,17 @@ async function removeFiles(env, id) {
 }
 
 async function createLink(request, env) {
+  // Counted before the upload is read, so a burst can't slip past; given back when no link is made.
+  const giveBack = await take(request, env, 'link', LINKS_PER_NETWORK);
+  try {
+    return await storeLink(request, env);
+  } catch (err) {
+    await giveBack().catch(() => {});
+    throw err;
+  }
+}
+
+async function storeLink(request, env) {
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > LIMITS.maxBytes + 1024 * 1024) throw new Refusal('The prototype is larger than 50 MB. Share a smaller copy.', 413);
   let form;
@@ -64,6 +78,7 @@ async function createLink(request, env) {
     if (bytes > LIMITS.maxBytes) throw new Refusal('The prototype is larger than 50 MB. Share a smaller copy.', 413);
   }
   const manifest = manifestOf(String(form.get('manifest') ?? ''), new Set(files.map((f) => f.path)));
+  if ((await store.liveBytes(env.DB, iso())) + bytes > LIMITS.maxTotalBytes) throw new Refusal(FULL, 507);
   const id = randomId();
   const ownerKey = randomId();
   try {
@@ -73,10 +88,12 @@ async function createLink(request, env) {
         env.FILES.put(`${id}/${path}`, await file.arrayBuffer(), { httpMetadata: { contentType: typeOf(path) } })));
     }
     const created = Date.now();
-    await store.createLink(env.DB, {
+    const kept = await store.createLink(env.DB, {
       id, ownerHash: await sha256(ownerKey), name: manifest.name, entry: manifest.entry, width: manifest.width,
       notes: manifest.notes, files: files.length, bytes, created: iso(created), expires: iso(created + LIMITS.days * DAY),
-    });
+    }, LIMITS.maxTotalBytes);
+    // Another upload took the room while this one was being stored.
+    if (!kept) throw new Refusal(FULL, 507);
   } catch (err) {
     await removeFiles(env, id).catch(() => {});
     throw err;
@@ -187,7 +204,7 @@ export default {
     try {
       res = await route(request, env);
     } catch (err) {
-      res = err instanceof Refusal ? refuse(err.message, err.status) : refuse('Something went wrong on the relay. Try again in a minute.', 500);
+      res = err instanceof Refusal ? refuse(err.message, err.status, err.headers) : refuse('Something went wrong on the relay. Try again in a minute.', 500);
       if (!(err instanceof Refusal)) console.error(err);
     }
     if (new URL(request.url).pathname.startsWith('/api/')) {
@@ -205,5 +222,6 @@ export default {
       await removeFiles(env, id);
       await store.deleteLink(env.DB, id);
     }
+    await store.pruneHits(env.DB, iso(Date.now() - DAY));
   },
 };
