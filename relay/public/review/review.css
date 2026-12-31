@@ -1,0 +1,222 @@
+/* The review page. Canon's app tokens, pins and note card, in plain CSS. */
+@font-face {
+  font-family: "Geist";
+  font-weight: 400;
+  src: url("/fonts/Geist-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  font-weight: 500;
+  src: url("/fonts/Geist-Medium.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  font-weight: 600;
+  src: url("/fonts/Geist-SemiBold.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --bg: #F3F4F5;
+  --ground: #FFFFFF;
+  --panel: #F7F8F9;
+  --raised: #EDEEF0;
+  --hover: #E4E6E9;
+  --press: #D5D7DA;
+  --pop: #FFFFFF;
+  --line: rgba(20, 22, 26, 0.08);
+  --line-strong: rgba(20, 22, 26, 0.16);
+  --text: #1A1918;
+  --soft: #5C6066;
+  --input-border: #85888D;
+  --focus: #1A1918;
+  --accent: #007FFF;
+  --pin: #0062CC;
+  --shadow-lg: rgba(26, 25, 24, 0.20);
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fs-meta: 13px; --fs-base: 15px; --fs-title: 20px;
+  --h-ctl: 36px; --h-ctl-lg: 44px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151413;
+    --ground: #1C1B19;
+    --panel: #211F1E;
+    --raised: #2A2927;
+    --hover: #34322F;
+    --press: #3E3C38;
+    --pop: #262522;
+    --line: rgba(237, 235, 230, 0.09);
+    --line-strong: rgba(237, 235, 230, 0.15);
+    --text: #EDEBE6;
+    --soft: #A29E96;
+    --input-border: #77736B;
+    --focus: #EDEBE6;
+    --accent: #3D9BFF;
+    --shadow-lg: rgba(0, 0, 0, 0.60);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+  font: 400 var(--fs-base)/22px var(--sans); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+::selection { background: var(--accent); color: #1A1918; }
+input, textarea { caret-color: var(--accent); }
+h1, h2, p { text-wrap: pretty; }
+h1, h2 { text-wrap: balance; font-weight: 500; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── The bar ── */
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: 56px; padding: 0 12px 0 16px; flex: none;
+}
+.title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.title h1 { margin: 0; font-size: var(--fs-base); line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: var(--raised); flex: none; }
+.mark .dot { width: 13px; height: 13px; border-radius: 50%; background: var(--accent); }
+.actions { display: flex; align-items: center; gap: 12px; }
+.count { color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; white-space: nowrap; }
+
+/* ── Buttons: pills for actions, one solid primary ── */
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: var(--h-ctl); padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--raised); color: var(--text); font-weight: 500; white-space: nowrap;
+  transition: transform 120ms var(--ease);
+}
+.pill:active { transform: scale(0.97); }
+.pill svg { flex: none; margin-top: -1px; }
+.pill.primary { background: var(--text); color: var(--bg); padding: 0 16px; }
+.pill.ghost { background: none; color: var(--soft); }
+.pill[disabled] { opacity: .6; cursor: default; }
+.add[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover { background: var(--hover); }
+  .pill.ghost:hover { background: var(--hover); color: var(--text); }
+  .pill.primary:hover, .add[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+}
+.icon-btn {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 9px;
+  background: none; color: var(--soft); padding: 0; transition: transform 120ms var(--ease);
+}
+.icon-btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .icon-btn:hover { background: var(--hover); color: var(--text); } }
+.link-btn { border: 0; background: none; padding: 0; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── The stage: the prototype on its white panel ── */
+.stage {
+  position: relative; flex: 1; min-height: 0; display: flex; justify-content: center;
+  margin: 0 8px 8px; border-radius: 11px; background: var(--ground); overflow: hidden;
+}
+.frame { position: relative; width: 100%; height: 100%; }
+.frame iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pins-page { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.placer { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.placer[hidden] { display: none; }
+
+.pin {
+  position: absolute; width: 26px; height: 26px; margin: -26px 0 0 0; padding: 0; border: 0;
+  border-radius: 50% 50% 50% 4px; background: var(--pin); color: #fff;
+  display: grid; place-items: center; font: 600 10.5px/1 var(--sans); letter-spacing: .02em;
+  box-shadow: 0 0 0 2px #fff, 0 3px 10px var(--shadow-lg); pointer-events: auto;
+  transform-origin: 0 100%; animation: pin-in 200ms var(--ease);
+}
+.pin.draft { pointer-events: none; font-size: 14px; }
+.pin.active { box-shadow: 0 0 0 2px var(--accent), 0 3px 10px var(--shadow-lg); }
+/* An element that is gone: shown where it was left, quieter, with a dashed edge so it does not rely on colour. */
+.pin.lost { opacity: .7; outline: 1.5px dashed var(--text); outline-offset: 1px; }
+@keyframes pin-in { from { opacity: 0; transform: scale(.6); } }
+
+/* ── The card ── */
+.card {
+  position: fixed; z-index: 10; width: 320px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto;
+  border-radius: 14px; padding: 8px 12px 12px; background: var(--pop);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px var(--shadow-lg);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.card[hidden] { display: none; }
+.card.in { animation: card-in 160ms var(--ease); }
+@keyframes card-in { from { opacity: 0; transform: translateY(4px); filter: blur(2px); } }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-right: -6px; }
+.card-head h2 { margin: 0; font-size: var(--fs-base); }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-meta); letter-spacing: 0; }
+.who b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.when { color: var(--soft); white-space: nowrap; }
+.avatar {
+  display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--pin); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: .02em; line-height: 1;
+}
+.said { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.on { margin: 0; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; overflow-wrap: anywhere; }
+.compose { display: flex; flex-direction: column; gap: 10px; }
+.compose .as { margin: 0; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; }
+.name-row { display: flex; flex-direction: column; gap: 6px; }
+.name-row[hidden] { display: none; }
+.label { font-size: var(--fs-meta); font-weight: 500; letter-spacing: 0; color: var(--soft); }
+.field {
+  width: 100%; min-height: var(--h-ctl); padding: 7px 12px; border: 0; border-radius: 9px; resize: vertical;
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--input-border); outline: none;
+}
+textarea.field { min-height: 76px; line-height: 20px; }
+.field:focus { box-shadow: inset 0 0 0 1px var(--focus), 0 0 0 1px var(--focus); }
+.field[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+.error { margin: 0; font-size: var(--fs-meta); letter-spacing: 0; }
+.error:empty { display: none; }
+.row { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ── Status line ── */
+.status {
+  position: fixed; left: 50%; bottom: 20px; z-index: 11; margin: 0; padding: 8px 14px; border-radius: 999px;
+  translate: -50% 0; background: var(--text); color: var(--bg); font-size: var(--fs-meta); letter-spacing: 0;
+  pointer-events: none; max-width: calc(100vw - 24px); text-align: center; transition: opacity 160ms var(--ease);
+}
+.status:empty { opacity: 0; }
+
+/* ── Ended ── */
+.ended-body { align-items: center; justify-content: center; }
+.ended { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: auto; max-width: 420px; padding: 24px; text-align: center; }
+.ended h1, .ended h2 { margin: 0; font-size: var(--fs-title); line-height: 28px; letter-spacing: -0.02em; }
+.ended p { margin: 0; color: var(--soft); }
+
+/* ── Phones: the action sits under the thumb and the card is a sheet ── */
+@media (max-width: 600px) {
+  .bar { height: 52px; }
+  .stage { margin: 0; border-radius: 0; }
+  .add {
+    position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 9; translate: -50% 0;
+    height: var(--h-ctl-lg); padding: 0 20px; box-shadow: 0 6px 20px var(--shadow-lg);
+  }
+  .status { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .card {
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 80vh;
+    border-radius: 14px 14px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .card.in { animation-name: sheet-in; animation-duration: 240ms; }
+  @keyframes sheet-in { from { transform: translateY(100%); } }
+}
+/* Touch: 44px targets. A pin keeps its size and grows its hit area. */
+@media (pointer: coarse) {
+  .pill, .field { min-height: var(--h-ctl-lg); }
+  .pill { height: auto; }
+  .icon-btn { width: 44px; height: 44px; }
+  .link-btn { min-height: 44px; }
+  .pin::after { content: ""; position: absolute; inset: -9px; }
+  .field { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin { animation-name: fade-in; }
+  .card.in { animation-name: fade-in; }
+  .pill, .icon-btn { transition: none; }
+  @keyframes fade-in { from { opacity: 0; } }
+}

@@ -204,8 +204,8 @@ async function touchBoard(boardId: string) {
   await touchProject(board.projectId);
 }
 
-export async function createProject(name = 'Untitled project'): Promise<Project> {
-  const project: Project = { id: uid(), name, createdAt: now(), updatedAt: now() };
+export async function createProject(name = 'Untitled project', extra: Pick<Project, 'sample'> = {}): Promise<Project> {
+  const project: Project = { id: uid(), name, createdAt: now(), updatedAt: now(), ...extra };
   await db.put('projects', project);
   set({ projects: [...state.projects, project] });
   return project;
@@ -829,6 +829,15 @@ export async function addNote(n: Omit<Note, 'id' | 'createdAt'>) {
   if (n.boardId) await touchBoard(n.boardId);
   return note;
 }
+/** Notes from a review link. Each id comes from its comment, so one already here is never added twice. */
+export async function takeNotes(notes: Note[]): Promise<Note[]> {
+  const fresh = notes.filter((n, i) => !state.notes.some((x) => x.id === n.id) && notes.findIndex((m) => m.id === n.id) === i);
+  if (!fresh.length) return [];
+  await db.putMany('notes', fresh);
+  const have = new Set(state.notes.map((n) => n.id));
+  set({ notes: [...state.notes, ...fresh.filter((n) => !have.has(n.id))] });
+  return fresh;
+}
 export async function reply(noteId: string, body: string) {
   const note = state.notes.find((n) => n.id === noteId);
   if (!note || !body.trim()) return;
@@ -867,7 +876,7 @@ function ringTotalLabel(html: string): string {
   return el ? labelFor(el) : 'Minutes outside today';
 }
 export async function createSampleProject() {
-  const project = await createProject('Fernwell');
+  const project = await createProject('Fernwell', { sample: true });
   const board = await createBoard(project.id, 'Explorations');
   let x = 0;
   const made: Frame[] = [];

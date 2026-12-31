@@ -12,7 +12,7 @@ export type Role = 'view' | 'comment' | 'edit';
 /** Legacy: sharing was removed. Only the shape is kept so old stored boards still type-check. */
 export interface Share { link: 'off' | Role; invites: { email: string; role: Role }[] }
 /** A project holds the prototype library and the boards that arrange it. */
-export interface Project { id: string; name: string; createdAt: number; updatedAt: number; /** Kept at the top of the sidebar's Projects list. Absent on older saved projects. */ pinned?: boolean }
+export interface Project { id: string; name: string; createdAt: number; updatedAt: number; /** Kept at the top of the sidebar's Projects list. Absent on older saved projects. */ pinned?: boolean; /** Made by createSampleProject. Only its prototypes can be shared for review (D-165). */ sample?: boolean }
 export interface Board { id: string; projectId: string; name: string; createdAt: number; updatedAt: number; arrangement: Arrangement; /** Legacy, no longer read or written. */ share?: Share }
 /** Where a prototype sits on one board. A prototype can sit on many boards, or none. */
 export interface Placement { id: string; boardId: string; frameId: string; x: number; y: number }
@@ -42,8 +42,15 @@ export interface Frame {
   /** These belong to the prototype across its versions, so every version of a stack carries the same values. */
   summary?: string; repo?: string; branch?: string; tool?: string;
   tags?: string[]; removedTags?: string[]; starred?: boolean; note?: string; archived?: boolean;
+  /** A review link made from this prototype: kept only here, the owner key included. */
+  review?: ReviewLink;
   x: number; y: number; w: number; h: number; rev: number; createdAt: number; updatedAt: number;
 }
+/**
+ * A review link, kept in this browser with the prototype. ownerKey is what ends the link on the relay.
+ * seen is the newest comment pulled; taken holds the ids already turned into notes, so a deleted one stays deleted.
+ */
+export interface ReviewLink { id: string; ownerKey: string; url: string; sharedAt: number; seen?: string; taken?: string[] }
 export type FrameMeta = Pick<Frame, 'summary' | 'repo' | 'branch' | 'tool' | 'tags' | 'removedTags' | 'starred' | 'note' | 'archived'>;
 /**
  * A note sits on a page of a prototype (frameId, page, fx across, py down in
@@ -60,7 +67,8 @@ export interface Note {
   anchor?: Anchor;
   /** Set only on a copy shown on a later version: the version the note was left on. Never saved. */
   carriedFrom?: string;
-  source?: 'canvas' | 'preview';
+  /** review: a comment from someone with a review link. */
+  source?: 'canvas' | 'preview' | 'review';
   said: string; meant?: string; participant?: string; createdAt: number; editedAt?: number;
 }
 /** A paired agent. The secret signs its requests and never leaves this store: not in backups, not in the Canon folder. */
