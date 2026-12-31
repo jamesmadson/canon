@@ -7,6 +7,7 @@ import { initials } from './lib/library';
 import { anchorAt, elementAtPage, pageRect, placeAnchor, readableDoc, type Anchor, type Spot } from './lib/anchor';
 import { placePopover } from './lib/place';
 import { isMulti } from './lib/pageview';
+import { PHONE, matches } from './lib/phone';
 import { html, Icon, ago, pageName } from './shared';
 
 /** Where a new thread will go, plus where on screen to open the composer. */
@@ -83,7 +84,25 @@ function usePopover(sx: number, sy: number, view: View | undefined, guess: View,
     return () => watch.disconnect();
   }, []);
   const v = view ?? { w: innerWidth, h: innerHeight };
-  return { ref, style: placePopover({ x: sx, y: sy, w: size.w, h: size.h, viewW: v.w, viewH: v.h, viewX: v.x, viewY: v.y, gap, lift }) };
+  // On a phone the card is a sheet along the bottom, placed by app.css, so it is given no position here.
+  const style = matches(PHONE) ? undefined : placePopover({ x: sx, y: sy, w: size.w, h: size.h, viewW: v.w, viewH: v.h, viewX: v.x, viewY: v.y, gap, lift });
+  return { ref, style };
+}
+
+/**
+ * A card that a tap opens can appear under the finger, and the tap's own click then lands on it.
+ * A click counts only when its press started inside the card, or when a key made it.
+ */
+function useOwnClicks() {
+  const pressed = useRef(false);
+  return {
+    onPointerDown: (e: Event) => { e.stopPropagation(); pressed.current = true; },
+    onClickCapture: (e: MouseEvent) => {
+      if (pressed.current || e.detail === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
 }
 
 /**
@@ -227,6 +246,7 @@ export function Composer({ at, view, onCancel, onSave }: { at: Draft; view?: Vie
   const [body, setBody] = useState('');
   const pop = usePopover(at.sx, at.sy, view, { w: 324, h: 150 }, 16, 20);
   const field = useRef<HTMLTextAreaElement>(null);
+  const own = useOwnClicks();
   useEffect(() => field.current?.focus({ preventScroll: true }), []);
   const me = store.myName();
   const submit = (e?: Event) => {
@@ -234,7 +254,7 @@ export function Composer({ at, view, onCancel, onSave }: { at: Draft; view?: Vie
     if (!body.trim()) return;
     onSave({ kind: 'comment', author: me || 'You', said: body.trim() });
   };
-  return html`<form ref=${pop.ref} class="composer" style=${pop.style} onSubmit=${submit} onPointerDown=${(e: Event) => e.stopPropagation()}>
+  return html`<form ref=${pop.ref} class="composer" style=${pop.style} onSubmit=${submit} ...${own}>
     ${at.anchor?.label && html`<p class="composer-on" title=${at.anchor.selector}>On ${at.anchor.label}</p>`}
     <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
       <${Avatar} name=${me || 'You'} />
@@ -322,6 +342,7 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
   const [editingFirst, setEditingFirst] = useState(false);
   useFoundChanges();
   const pop = usePopover(sx, sy, view, { w: 344, h: 260 }, 18, 24);
+  const own = useOwnClicks();
   const frame = store.getState().frames.find((f) => f.id === note.frameId);
   const me = store.myName() || 'You';
   const box = useRef<HTMLTextAreaElement>(null);
@@ -349,7 +370,7 @@ export function Thread({ note, sx, sy, view, onClose }: { note: Note; sx: number
     ...(authorOf(note) === me ? [{ label: 'Edit', onSelect: () => setEditingFirst(true) }] : []),
     { label: 'Delete', onSelect: () => { void remove(); } },
   ];
-  return html`<div ref=${pop.ref} class="thread" style=${pop.style} onPointerDown=${(e: Event) => e.stopPropagation()}>
+  return html`<div ref=${pop.ref} class="thread" style=${pop.style} ...${own}>
     <${Message} author=${authorOf(note)} at=${note.createdAt} editedAt=${note.editedAt} body=${note.said} mine=${authorOf(note) === me} onSave=${(b: string) => store.editNote(note.id, b)}
       editable=${false} editing=${editingFirst} onEditing=${setEditingFirst}
       head=${html`<div class="msg-head"><${MoreMenu} label="More actions for this note" items=${menu} /><button type="button" class="btn ghost" onClick=${toggle}>${note.resolved ? 'Reopen' : 'Resolve'}</button><button type="button" class="btn ghost icon" title="Close (Esc)" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button></div>`}

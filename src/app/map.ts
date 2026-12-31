@@ -10,6 +10,7 @@ import { type Camera, fitCamera, screenToWorld, zoomAt } from './lib/layout';
 import { iaLayout, splitNav } from './lib/bundle';
 import { Composer, PagePins, Pin, Thread, anchorIn, notePoint, sizeOf, stepOpen, type Draft } from './comments';
 import { typingIn } from './lib/viewer';
+import { PHONE, matches } from './lib/phone';
 import { html, Icon, useStore, frameSrc, previewUrl, pageName, SANDBOX, NoteItem } from './shared';
 
 /* ── Camera: pinch or Cmd/Ctrl + scroll zooms at the pointer, scroll pans ── */
@@ -78,7 +79,7 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
     const el = canvasRef.current;
     if (!el || !layout) return;
     const rects = (only ? [only] : pages).map((p) => ({ ...layout.positions[p], w: frame.w, h: frame.h }));
-    setCam(() => fitCamera(rects, { w: el.clientWidth, h: el.clientHeight }, only ? 120 : 80, MAP_TOP));
+    setCam(() => fitCamera(rects, { w: el.clientWidth, h: el.clientHeight }, matches(PHONE) ? 16 : only ? 120 : 80, MAP_TOP));
   };
   const zoomTo = (z: number) => {
     const el = canvasRef.current;

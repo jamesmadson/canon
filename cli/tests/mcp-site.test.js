@@ -231,3 +231,30 @@ describe('readBuildPage refusals', () => {
     expect(m.message).toBe('img/b.jpg changed while Canon was reading the build. Finish the build, then pass the folder again.');
   });
 });
+
+describe('readBuildPage with a site built under a base path', () => {
+  // Mutation: drop the base-path retry in visit(), and the files go missing.
+  it('finds files the page names under the base path, such as /canon/_astro/x.css', async () => {
+    const dir = write(scratch(), {
+      'app/index.html': '<link rel="stylesheet" href="/canon/_astro/x.css"><script type="module" src="/canon/_astro/m.js"></script><img src="/canon/img/a.png" alt="">',
+      '_astro/x.css': '.a { background: url(/canon/img/b.png) }',
+      '_astro/m.js': 'import "/canon/_astro/c.js";',
+      '_astro/c.js': 'export const c = 1;',
+      'img/a.png': 'a',
+      'img/b.png': 'b',
+    });
+    const r = await readBuildPage(dir, 'app/');
+    expect(r.ok).toBe(true);
+    expect(r.report.missing).toEqual([]);
+    expect(r.files.map((f) => f.path).sort()).toEqual(['_astro/c.js', '_astro/m.js', '_astro/x.css', 'app/index.html', 'img/a.png', 'img/b.png']);
+    expect(text(r, 'app/index.html')).toBe('<link rel="stylesheet" href="../_astro/x.css"><script type="module" src="../_astro/m.js"></script><img src="../img/a.png" alt="">');
+    expect(text(r, '_astro/x.css')).toBe('.a { background: url(../img/b.png) }');
+  });
+
+  it('still reports a file that is missing under any base path', async () => {
+    const dir = write(scratch(), { 'index.html': '<img src="/canon/img/none.png" alt="">' });
+    const r = await readBuildPage(dir, 'index.html');
+    expect(r.ok).toBe(true);
+    expect(r.report.missing).toEqual(['canon/img/none.png']);
+  });
+});

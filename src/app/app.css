@@ -526,14 +526,6 @@ input, textarea { caret-color: var(--accent); }
   box-shadow: 0 0 0 1px var(--line-strong), 0 12px 32px var(--shadow-lg);
 }
 
-.narrow { display: none; }
-.narrow h1 { margin: 0; font-size: var(--fs-title); font-weight: 400; line-height: 1.3; text-wrap: balance; }
-.narrow p { margin: 0; color: var(--soft); font-size: var(--fs-base); text-wrap: pretty; }
-.narrow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-@media (max-width: 759.98px) {
-  .shell { display: none; }
-  .narrow { display: flex; min-height: 100vh; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 24px 16px; background: var(--bg); }
-}
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; }
   .rail { display: none; }
@@ -1159,7 +1151,7 @@ button.link:hover { color: var(--text); }
 .rowmenu-pop button { white-space: nowrap; }
 .scard .rowmenu { position: absolute; top: 6px; right: 44px; }
 .lib-card .rowmenu { position: absolute; top: 10px; right: 10px; z-index: 2; }
-.scard .more, .lib-card .more { background: var(--ground); box-shadow: 0 0 0 1px var(--line-strong); color: var(--soft); opacity: 0; }
+.scard .more, .lib-card .more { background: var(--ground); color: var(--soft); opacity: 0; }
 .scard .more[aria-expanded="true"], .scard .more:focus-visible, .scard:focus-within .more,
 .lib-card .more[aria-expanded="true"], .lib-card .more:focus-visible, .lib-card:focus-within .more { opacity: 1; }
 .ni.drop { background: var(--raised); box-shadow: inset 0 0 0 2px var(--text); }
@@ -1371,4 +1363,75 @@ button.link:hover { color: var(--text); }
   .tb-mid { order: 3; flex: 1 0 100%; justify-content: center; flex-wrap: wrap; }
   .tb-mid .w { display: none; }
   .topbar .back { max-width: 140px; }
+}
+
+/* ── Phone width (D-152): browse, open a prototype, read and write notes ──── */
+@keyframes sheet-in { from { opacity: 0; transform: translateY(24px); } }
+.note-bar { display: flex; justify-content: center; flex: none; padding: 0 8px 8px; }
+.note-bar .btn[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+@media (max-width: 760px) {
+  .shell { height: 100dvh; }
+  .main { margin: 0; border-radius: 0; }
+
+  /* The note card is a sheet along the bottom, so all of it is on screen wherever the pin is. */
+  .composer, .thread, .focus-frame .composer, .focus-frame .thread {
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 60dvh; overflow: auto;
+    animation: sheet-in 200ms var(--ease);
+  }
+  .composer, .thread { z-index: 55; }
+  /* The sheet has the bottom, so a toast goes to the top. */
+  .toast { top: 8px; bottom: auto; width: max-content; max-width: calc(100vw - 16px); }
+
+  /* The prototype view: name on the first row, version and Brief on the second, widths below. */
+  .focus { padding: 0; }
+  .focus-panel { border-radius: 0; }
+  .focus .topbar { container-type: normal; padding: 8px; gap: 8px; }
+  .focus .topbar::after { content: ""; order: 3; flex: 0 0 100%; margin-top: -8px; }
+  .focus .tb-left, .focus .tb-right { display: contents; }
+  .focus .topbar .back { order: 1; flex: none; width: 44px; padding: 0; }
+  .focus .back-name { display: none; }
+  .focus .proto-name { order: 2; flex: 1 1 0; text-align: left; }
+  .focus .proto-page { order: 2; }
+  .focus .topbar .rowmenu { order: 2; }
+  .focus .vb-ver { order: 4; }
+  .focus .live-wrap { order: 4; }
+  .focus .tb-right > .bar-note { order: 4; margin-left: auto; }
+  .focus .tb-mid { order: 5; }
+  .focus .tb-mid .away { display: none; }
+  .focus .topbar .vpill-wrap .bar-pop, .focus .topbar .bar-note .bar-pop {
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-width: none; z-index: 55;
+  }
+  .focus-stage { padding: 4px 8px 8px; }
+  .link-bar { margin: 8px 8px 0; }
+  .view-note.view-note-text, .view-note.view-hints { margin-left: 12px; margin-right: 12px; }
+  .view-note.view-hints:empty { min-height: 0; }
+  /* Fit is the start, so the zoom button would only cover the page. The map keeps it: nothing else zooms there. */
+  .focus-stage:not(.map-stage) ~ .zoom-float { display: none; }
+  .map-board .inspector { left: 0; top: auto; width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--line); }
+}
+
+/* Fingers: every target is 44px, nothing waits for a hover, and no field is small enough for the phone to zoom to. */
+@media (pointer: coarse) {
+  :root { --h-ctl: 44px; --h-nav: 44px; --h-chip: 44px; }
+  input, textarea, select { font-size: 16px !important; }
+  .btn, .util { min-width: 44px; }
+  .seg button, .bar .seg button, .focus .topbar .seg button, .settings-dialog .seg button { height: 44px; min-width: 44px; }
+  .more, .st, .ibtn, .sh .ibtn { width: 44px; height: 44px; }
+  .tabs a, .crumb a, .msg-edit, .note-carried a, .quiet-link, .shead a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  .crumb input { min-height: 44px; }
+  .menu button, .menu a, .add-version button, .move-item, .versions-pop .vrow, .versions-pop .vstep .vrow, .page-links button, .store-tools button, .foot-links button { min-height: 44px; }
+  .toast-act { height: 44px; }
+  .search input { height: 100%; }
+  .lib-card .st, .lib-card .more, .lib-card .lib-check, .scard .more, .scard .st { opacity: 1; }
+  .lib-check { left: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; }
+  .lib-check input { width: 20px; height: 20px; }
+  .scard .rowmenu { right: 56px; }
+  /* A pin keeps its size and takes a 44px tap. */
+  .pin::after { content: ""; position: absolute; inset: -9px; }
+  .composer .hint, .msg-actions .hint { visibility: hidden; }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .composer, .thread { animation-name: pop-fade; }
 }
