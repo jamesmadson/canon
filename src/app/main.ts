@@ -52,17 +52,23 @@ addEventListener('beforeinstallprompt', (e) => {
 });
 addEventListener('appinstalled', () => setInstallPrompt(null));
 
+/** Resolves once the worker is active. Never rejects: without it the app still opens, it just cannot show dropped files. */
+async function startWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register(`${BASE}app-sw.js`, { scope: `${BASE}app/` });
+    await navigator.serviceWorker.ready;
+  } catch (err) {
+    console.warn('Canon: the prototype server did not start, so dropped files will not render.', err);
+  }
+}
+
 async function boot() {
   // The worker serves dropped prototypes out of IndexedDB. Frames need it
-  // active before they load, so the app waits for it rather than racing it.
-  if ('serviceWorker' in navigator) {
-    try {
-      await navigator.serviceWorker.register(`${BASE}app-sw.js`, { scope: `${BASE}app/` });
-      await navigator.serviceWorker.ready;
-    } catch (err) {
-      console.warn('Canon: the prototype server did not start, so dropped files will not render.', err);
-    }
-  }
+  // active before they load, so nothing draws until it is. It starts first and
+  // the library loads meanwhile: on a first visit, installing it takes as long
+  // as loading the library and the sample together.
+  const worker = startWorker();
   // Before the library is read, so no record in memory still holds a key.
   await moveOwnerKeys();
   await load();
@@ -79,6 +85,7 @@ async function boot() {
       toast('The sample project could not be loaded. Use Try the sample project on Home to try again.');
     }
   }
+  await worker;
   // A preview tab files comments straight into IndexedDB and says so here.
   watchOtherTabs();
   // Before render, so the first paint already shows it.

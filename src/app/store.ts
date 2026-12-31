@@ -46,9 +46,29 @@ export function subscribe(fn: () => void) {
   return () => listeners.delete(fn);
 }
 export const setVault = (vault: Vault) => set({ vault });
+/** Above zero while a batch is filling: state still changes at once, but the screen hears of it once, at the end. */
+let holding = 0;
 function set(patch: Partial<State>) {
   state = { ...state, ...patch };
-  listeners.forEach((fn) => fn());
+  if (!holding) listeners.forEach((fn) => fn());
+}
+/**
+ * Run several changes as one: their writes go to disk in one transaction, and
+ * the screen redraws once. If any of it fails, the state goes back as it was
+ * and nothing is written.
+ */
+async function together<T>(run: () => Promise<T>): Promise<T> {
+  const before = state;
+  holding++;
+  try {
+    return await db.batch(run);
+  } catch (err) {
+    state = before;
+    throw err;
+  } finally {
+    holding--;
+    if (!holding) listeners.forEach((fn) => fn());
+  }
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -877,6 +897,18 @@ function ringTotalLabel(html: string): string {
   return el ? labelFor(el) : 'Minutes outside today';
 }
 export async function createSampleProject() {
+  // Read the site's files first: the batch below must not wait on anything but its own writes.
+  const site = await prepare({
+    name: SAMPLE_SITE.name,
+    files: [
+      ...Object.entries(SAMPLE_SITE.files).map(([path, html]) => ({ path, blob: new Blob([html], { type: 'text/html' }) })),
+      { path: FLOWS_FILE, blob: new Blob([JSON.stringify(SAMPLE_SITE_FLOWS, null, 2)], { type: 'application/json' }) },
+    ],
+  });
+  // Dozens of small changes, written in one transaction and drawn once, so the first screen is not held up.
+  return together(() => fillSample(site));
+}
+async function fillSample(site: Prepared | null) {
   const project = await createProject('Fernwell', { sample: true });
   const board = await createBoard(project.id, 'Explorations');
   let x = 0;
@@ -886,13 +918,6 @@ export async function createSampleProject() {
     made.push(await addPrepared(project.id, p, { boardId: board.id, at: { x, y: 0 }, size: { w: s.w, h: s.h } }));
     x += s.w + 120;
   }
-  const site = await prepare({
-    name: SAMPLE_SITE.name,
-    files: [
-      ...Object.entries(SAMPLE_SITE.files).map(([path, html]) => ({ path, blob: new Blob([html], { type: 'text/html' }) })),
-      { path: FLOWS_FILE, blob: new Blob([JSON.stringify(SAMPLE_SITE_FLOWS, null, 2)], { type: 'application/json' }) },
-    ],
-  });
   if (site) {
     const f = await addPrepared(project.id, site, { boardId: board.id, at: { x: 0, y: 1000 } });
     const review = await createBoard(project.id, 'Site review');
