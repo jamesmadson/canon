@@ -18,7 +18,9 @@ import { prototypeItems } from './protomenu';
 import { reviewItems, watchReview } from './lib/review';
 import { askRename } from './rename';
 import { PageMap, START_CAMERA, type MapApi } from './map';
-import { chooseView, isMulti, takeStartPage, viewOf, type PageView } from './lib/pageview';
+import { chooseView, hasMap, isMulti, takeStartPage, viewOf, type PageView } from './lib/pageview';
+import { FlowMap, useFlows } from './flowmap';
+import { withState } from './lib/flows';
 import type { Camera } from './lib/layout';
 import { record } from './lib/tester';
 import { PHONE, TOUCH, matches } from './lib/phone';
@@ -89,6 +91,10 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const [localWidth, setLocalWidth] = useState<number | null>(frame.w);
   const [localId, setLocalId] = useState(frame.id);
   const [pg, setPg] = useState(page);
+  // The state of the step a flow map opened, a query or hash the prototype reads.
+  const [pgState, setPgState] = useState<string | undefined>(undefined);
+  // On a prototype with flows, the map can show its pages and links instead.
+  const [pagesMap, setPagesMap] = useState(false);
   const [manual, setManual] = useState<number | null>(null);
   const [room, setRoom] = useState(0);
   const [cam, setCam] = useState<Camera>(START_CAMERA);
@@ -118,17 +124,20 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
 
   const shown = useShown(here);
   const multi = isMulti(here);
-  const view: PageView = multi ? viewOf(here) : 'page';
+  const mapped = hasMap(here);
+  const view: PageView = mapped ? viewOf(here) : 'page';
+  const flows = useFlows(here);
+  const flowView = view === 'map' && flows.status === 'ok' && !pagesMap;
   const choose = (v: PageView) => { chooseView(here, v); fromMap.current = false; bump((n) => n + 1); };
-  if (multi && view === 'map' && startPage.current === undefined) startPage.current = takeStartPage(here.id) ?? '';
+  if (mapped && view === 'map' && startPage.current === undefined) startPage.current = takeStartPage(here.id) ?? '';
   // A page picked in the map opens in the page view, and Back from it returns to the map.
-  const pickPage = (p: string) => { setPg(p); chooseView(here, 'page'); fromMap.current = true; bump((n) => n + 1); };
+  const pickPage = (p: string, state?: string) => { setPg(p); setPgState(state); chooseView(here, 'page'); fromMap.current = true; bump((n) => n + 1); };
   const goBack = () => {
-    if (fromMap.current && multi && viewOf(here) === 'page') choose('map');
+    if (fromMap.current && mapped && viewOf(here) === 'page') choose('map');
     else onClose();
   };
-  const src = shown.show === 'live' ? shown.url : address && here.kind === 'url' ? joinPath(safeFrameUrl(here.url), address.path) : frameSrc(here, pg);
-  const newTab = here.kind === 'url' ? safeFrameUrl(here.url) : previewUrl(here, pg);
+  const src = shown.show === 'live' ? shown.url : address && here.kind === 'url' ? joinPath(safeFrameUrl(here.url), address.path) : withState(frameSrc(here, pg), pgState);
+  const newTab = here.kind === 'url' ? safeFrameUrl(here.url) : withState(previewUrl(here, pg), pgState);
   // The host list is checked here too, so links saved before a host joined it still get the notice.
   const known = shown.show === 'link' && here.kind === 'url' && (here.frameBlocked === true || (typeof here.url === 'string' && refusesFraming(here.url)));
 
@@ -149,6 +158,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   const hints = [
     !isCurrent && `This is ${versionTitle(n, total).toLowerCase()}, not the current version. Open the version list, below, to make it the current one.`,
     address && here.kind === 'url' && !isCurrent && isLocal(here.url ?? '') && `This is localhost, so it shows what is running now, not version ${n}.`,
+    view === 'map' && flows.status === 'error' && (flows.error.startsWith('canon-flows.json') ? flows.error : `canon-flows.json: ${flows.error}`),
   ].filter(Boolean);
   // The page is on screen, so there is something to pin a note on.
   const pinnable = view === 'page' && !known && shown.show !== 'off' && shown.show !== 'wait';
@@ -306,11 +316,11 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
         <${VersionPill} frame=${here} stack=${stack} onShow=${show} onAdd=${add} />
       </div>
       <div class="tb-mid">
-        ${multi && html`<div class="seg" role="group" aria-label="View">
+        ${mapped && html`<div class="seg" role="group" aria-label="View">
           <button type="button" aria-pressed=${view === 'page'} onClick=${() => choose('page')}>Page</button>
           <button type="button" aria-pressed=${view === 'map'} onClick=${() => choose('map')}>Map</button>
         </div>`}
-        ${multi && html`<select class=${`select${view === 'map' ? ' away' : ''}`} aria-label="Page" inert=${view === 'map'} value=${pg ?? here.entry} onChange=${(e: Event) => setPg((e.target as HTMLSelectElement).value)}>
+        ${multi && html`<select class=${`select${view === 'map' ? ' away' : ''}`} aria-label="Page" inert=${view === 'map'} value=${pg ?? here.entry} onChange=${(e: Event) => { setPgState(undefined); setPg((e.target as HTMLSelectElement).value); }}>
           ${(here.pages ?? []).map((p) => html`<option value=${p} selected=${p === (pg ?? here.entry)}>${pageName(p)}</option>`)}
         </select>`}
         <div class=${`seg${view === 'map' ? ' away' : ''}`} role="group" aria-label="Width" inert=${view === 'map'}>
@@ -327,7 +337,11 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     </div>
     <div class="focus-main">
     ${view === 'map'
-      ? html`<div class="focus-stage map-stage"><${PageMap} key=${here.id} frame=${here} cam=${cam} setCam=${(fn: (c: Camera) => Camera) => setCam(fn)} api=${map} startPage=${startPage.current || undefined} onPage=${pickPage} /></div>`
+      ? html`<div class="focus-stage map-stage">${flowView && flows.status === 'ok'
+        ? html`<${FlowMap} key=${here.id} frame=${here} file=${flows.file} cam=${cam} setCam=${(fn: (c: Camera) => Camera) => setCam(fn)} api=${map} fromPage=${startPage.current || pg || here.entry} fromState=${startPage.current ? undefined : pgState} onOpen=${pickPage} onPages=${() => setPagesMap(true)} />`
+        : flows.status === 'loading'
+          ? null
+          : html`<${PageMap} key=${here.id} frame=${here} cam=${cam} setCam=${(fn: (c: Camera) => Camera) => setCam(fn)} api=${map} startPage=${startPage.current || undefined} onPage=${(p: string) => pickPage(p)} onFlows=${flows.status === 'ok' ? () => setPagesMap(false) : undefined} />`}</div>`
       : html`${wayOut && html`<${LinkBar} />`}<div class="focus-stage" ref=${stage}>
       ${shown.show === 'off'
         ? html`<${ServerOff} url=${shown.url} />`
@@ -355,7 +369,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     ${touch && pinnable && html`<div class="note-bar">
       <button type="button" class="btn note-add" aria-pressed=${tool === 'comment'} onClick=${() => { setDraft(null); setOpenThread(null); setTool(tool === 'comment' ? 'select' : 'comment'); }}><${Icon} name=${tool === 'comment' ? 'x' : 'comment'} />${tool === 'comment' ? 'Cancel note' : 'Add note'}</button>
     </div>`}
-    ${zoomMenu}
+    ${!flowView && zoomMenu}
     </div>
     ${here.note && html`<p class="hint view-note view-note-text">${here.note}</p>`}
     <p class="hint view-note view-hints" role="status">${touch && tool === 'comment' && !draft ? 'Tap the prototype where the note goes.\u00a0' : ''}${hints.map((h, i) => html`${i ? ' ' : ''}${h}`)}</p>

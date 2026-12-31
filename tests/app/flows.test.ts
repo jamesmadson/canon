@@ -152,6 +152,8 @@ describe('reading a good file', () => {
     expect(findHere(file, 'index.html')).toEqual({ flow: 'today', step: 'ring' });
     expect(findHere(file, 'shop/index.html')).toEqual({ flow: 'checkout', step: 'pay' });
     expect(findHere(file, 'nope.html')).toBeNull();
+    expect(findHere(file, 'index.html', '#walk')).toEqual({ flow: 'today', step: 'walk' });
+    expect(findHere(file, 'index.html', '#other')).toEqual({ flow: 'today', step: 'ring' });
   });
 
   it('knows the way down to a flow and which flows hold a step', () => {

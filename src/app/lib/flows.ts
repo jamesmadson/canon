@@ -178,12 +178,17 @@ export function screenOf(file: FlowFile, step: FlowStep): { page: string; state?
   return s?.page ? { page: s.page, ...(s.state ? { state: s.state } : {}) } : { page: 'index.html' };
 }
 
-/** You are here: the first step, in file order, that shows this page. */
-export function findHere(file: FlowFile, page: string | undefined): Here | null {
+/**
+ * You are here: the first step, in file order, that shows this page. A step
+ * with the same state as well wins, so a step opened from the map is the one
+ * marked on the way back.
+ */
+export function findHere(file: FlowFile, page: string | undefined, state?: string): Here | null {
   if (!page) return null;
   const p = normalPage(page);
-  for (const f of file.flows) for (const s of f.steps) if (s.page === p) return { flow: f.id, step: s.id };
-  return null;
+  const all = file.flows.flatMap((f) => f.steps.map((s) => ({ f, s })));
+  const hit = all.find(({ s }) => s.page === p && (s.state ?? '') === (state ?? '')) ?? all.find(({ s }) => s.page === p);
+  return hit ? { flow: hit.f.id, step: hit.s.id } : null;
 }
 
 /** The flows to open, from a journey down, to reach this one. */
