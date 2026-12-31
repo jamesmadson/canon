@@ -20,6 +20,7 @@ import { PageMap, START_CAMERA, type MapApi } from './map';
 import { chooseView, isMulti, takeStartPage, viewOf, type PageView } from './lib/pageview';
 import type { Camera } from './lib/layout';
 import { record } from './lib/tester';
+import { PHONE, TOUCH, matches } from './lib/phone';
 import { framingTip, refusesFraming } from './lib/framing';
 import { LiveToggle, ServerOff, adoptTitle, useShown } from './live';
 import { addVersion, html, Icon, useStore, type Way, frameSrc, pageName, previewUrl, SANDBOX, SIZES } from './shared';
@@ -55,18 +56,18 @@ function insideMenu(target: EventTarget | null): boolean {
   return !!target.closest('[role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"]');
 }
 
-/** Whether the window is 1000px or narrower, where Share moves into More. */
-function useNarrow(): boolean {
-  const q = typeof matchMedia === 'function' ? matchMedia('(max-width: 1000px)') : null;
-  const [narrow, setNarrow] = useState(!!q?.matches);
+/** Whether a media query matches, kept current as the window changes. */
+function useMedia(query: string): boolean {
+  const q = typeof matchMedia === 'function' ? matchMedia(query) : null;
+  const [on, setOn] = useState(!!q?.matches);
   useEffect(() => {
     if (!q) return;
-    const on = () => setNarrow(q.matches);
-    q.addEventListener?.('change', on);
-    on();
-    return () => q.removeEventListener?.('change', on);
+    const change = () => setOn(!!q.matches);
+    q.addEventListener?.('change', change);
+    change();
+    return () => q.removeEventListener?.('change', change);
   }, []);
-  return narrow;
+  return on;
 }
 
 export function PrototypeView({ address, askUrl }: { address: FullAddress; askUrl?: () => Promise<string | null> }) {
@@ -134,7 +135,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   useEffect(() => {
     const el = stage.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => { setRoom(Math.max(0, el.clientWidth - 40)); setStageH(Math.max(0, el.clientHeight - 16)); };
+    const measure = () => { setRoom(Math.max(0, el.clientWidth - (matches(PHONE) ? 16 : 40))); setStageH(Math.max(0, el.clientHeight - 16)); };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
@@ -148,6 +149,8 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     !isCurrent && `This is ${versionTitle(n, total).toLowerCase()}, not the current version. Open the version list, below, to make it the current one.`,
     address && here.kind === 'url' && !isCurrent && isLocal(here.url ?? '') && `This is localhost, so it shows what is running now, not version ${n}.`,
   ].filter(Boolean);
+  // The page is on screen, so there is something to pin a note on.
+  const pinnable = view === 'page' && !known && shown.show !== 'off' && shown.show !== 'wait';
 
   // A new version of this prototype, shown as soon as it is added.
   const add = askUrl ? async (w: Way) => {
@@ -259,6 +262,8 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   pins.current = { tool, draft, openThread, step: stepNote };
   const place = (e: PointerEvent) => {
     if (e.button !== 0 || tool !== 'comment') return;
+    // A tap must not send mouse events after this, which would take focus from the new note's field.
+    e.preventDefault();
     const box = frameBox.current;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     // The layer does not scroll with the page, so a point on it is a point in the page plus how far the page is scrolled.
@@ -268,7 +273,10 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
     setDraft({ frameId: here.id, page: notePage, fx: pageW ? x / pageW : 0, py: y, anchor: anchorIn(box, x, y), sx: vx * z, sy: vy * z });
   };
 
-  const narrow = useNarrow();
+  // Share moves into More on a narrow window.
+  const narrow = useMedia('(max-width: 1000px)');
+  // With no C key to press, a button turns the note tool on.
+  const touch = useMedia(TOUCH);
   const projectName = store.getState().projects.find((p) => p.id === here.projectId)?.name ?? 'Projects';
   const moreItems: MenuItem[] = [
     ...(address && !address.board
@@ -339,10 +347,13 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
               ${thread && threadPoint && html`<${Thread} note=${thread} sx=${(threadPoint.x - scroll.x) * z} sy=${(Math.min(threadPoint.y, Math.max(pageH, scroll.h)) - scroll.y) * z} view=${stageView(stage.current, frameBox.current)} onClose=${() => setOpenThread(null)} />`}
             </div>`}
     </div>`}
+    ${touch && pinnable && html`<div class="note-bar">
+      <button type="button" class="btn note-add" aria-pressed=${tool === 'comment'} onClick=${() => { setDraft(null); setOpenThread(null); setTool(tool === 'comment' ? 'select' : 'comment'); }}><${Icon} name=${tool === 'comment' ? 'x' : 'comment'} />${tool === 'comment' ? 'Cancel note' : 'Add note'}</button>
+    </div>`}
     ${zoomMenu}
     </div>
     ${here.note && html`<p class="hint view-note view-note-text">${here.note}</p>`}
-    <p class="hint view-note view-hints" role="status">${hints.map((h, i) => html`${i ? ' ' : ''}${h}`)}</p>
+    <p class="hint view-note view-hints" role="status">${touch && tool === 'comment' && !draft ? 'Tap the prototype where the note goes.\u00a0' : ''}${hints.map((h, i) => html`${i ? ' ' : ''}${h}`)}</p>
     </div>
   </div>`;
 }

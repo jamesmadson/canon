@@ -15,6 +15,7 @@ import { currentOf, stackKey } from './lib/versions';
 import { ENTER_ADDRESS, OWN_ORIGIN_MESSAGE, checkPrototypeUrl } from './lib/resolve';
 import { nameFromUrl, rememberLinkName } from './lib/linkname';
 import { takeProjectNameAsk } from './lib/naming';
+import { TOUCH, matches } from './lib/phone';
 import { type Address, buildAddress } from './lib/address';
 import { currentAddress, openHash, replaceAddress } from './lib/nav';
 import { chooseView, setStartPage } from './lib/pageview';
@@ -354,7 +355,7 @@ function ProjectComments({ projectId }: { projectId: string }) {
       <div class="seg"><button aria-pressed=${show === 'open'} onClick=${() => setShow('open')}>Open</button><button aria-pressed=${show === 'resolved'} onClick=${() => setShow('resolved')}>Resolved</button></div>
       <span class="spacer"></span>
     </div>
-    ${notes.length === 0 && html`<div class="empty">${show === 'open' ? (s.boards.some((b) => b.projectId === projectId) ? 'Nothing open. Press C on a board and click anywhere.' : 'Nothing open yet.') : 'Nothing resolved yet.'}</div>`}
+    ${notes.length === 0 && html`<div class="empty">${show === 'open' ? (matches(TOUCH) ? 'Nothing open. Open a prototype and tap Add note.' : s.boards.some((b) => b.projectId === projectId) ? 'Nothing open. Press C on a board and click anywhere.' : 'Nothing open yet.') : 'Nothing resolved yet.'}</div>`}
     ${notes.map((n) => {
       const w = where(n);
       return html`<a class="comment-row" href=${w.href}>
@@ -370,24 +371,6 @@ function ProjectComments({ projectId }: { projectId: string }) {
 
 /* ── App ───────────────────────────────────────────────────────────────── */
 const SCOPES: Record<string, Scope> = { home: { kind: 'home' }, starred: { kind: 'starred' }, archive: { kind: 'archive' } };
-
-/** What a window under 760px shows in place of the app: one plain screen, no menu. */
-function NarrowScreen() {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(location.origin + location.pathname);
-      setCopied(true);
-    } catch { /* the button stays as it was */ }
-  };
-  return html`<div class="narrow">
-    <h1>Canon needs a wider\u00a0window</h1>
-    <p>Widen the window or open Canon on a laptop.</p>
-    <div class="narrow-actions">
-      <button type="button" class="btn primary" onClick=${copy}>${copied ? 'Copied' : 'Copy link for later'}</button>
-    </div>
-  </div>`;
-}
 
 export function App({ pairAtLoad = null }: { pairAtLoad?: PairLink | null }) {
   const s = useStore();
@@ -436,5 +419,5 @@ export function App({ pairAtLoad = null }: { pairAtLoad?: PairLink | null }) {
     <${SearchHost} cards=${cards} projects=${s.projects} notes=${s.notes} frames=${s.frames} projectName=${projectName} onPick=${open} />
     ${pair && html`<${PairDialog} pair=${pair} onClose=${() => setPair(null)} />`}
     ${s.toast && html`<div class="toast" role="status"><span>${s.toast}</span>${s.toastAction && html`<button type="button" class="toast-act" onClick=${() => { const run = s.toastAction!.run; store.dismissToast(); run(); }}>${s.toastAction.label}</button>`}</div>`}
-  </div><${NarrowScreen} /><//>`;
+  </div><//>`;
 }
