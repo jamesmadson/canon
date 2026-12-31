@@ -35,6 +35,41 @@ Cursor, in `.cursor/mcp.json`:
 2. Ask your agent to read the notes and fix them, for example “Read the notes on the pricing page and fix them.” It calls `canon_notes`, which names each element with a CSS selector.
 3. The fix comes back as the next version. Your note stays on the element it was about, marked as from the earlier version.
 
+## Flow maps
+
+A prototype can carry a map of its journeys. Write `canon-flows.json` at the top of the build (beside `index.html`, or at the build root for one page of a site) before passing the folder to `canon_add` or `canon_update`. Canon keeps the file with the copy and draws the prototype’s Map from it: each step a live preview of its screen, with its title and caption, and arrows with their labels.
+
+```json
+{
+  "flows": [
+    {
+      "id": "today",
+      "name": "Today",
+      "summary": "A morning check, from the ring to a walk.",
+      "steps": [
+        { "id": "ring", "title": "Today ring", "caption": "Minutes outside so far.", "page": "index.html" },
+        { "id": "walk", "title": "Start a walk", "caption": "One tap from the ring.", "page": "index.html", "state": "#walk" },
+        { "id": "setup", "title": "Set a goal", "flow": "onboarding" }
+      ],
+      "links": [{ "from": "ring", "to": "walk", "label": "Start a walk" }]
+    },
+    {
+      "id": "onboarding",
+      "name": "Goal setup",
+      "steps": [{ "id": "minutes", "title": "Pick minutes", "caption": "A daily goal, in minutes.", "page": "goal.html" }]
+    }
+  ]
+}
+```
+
+- `page` is a path inside the build. Every page named must be in the copy.
+- `state` is a query or hash added to the page, such as `?persona=sam` or `#walk`. The prototype has to read it and show that state on load. Canon only adds it to the address.
+- A step with `flow` instead of `page` opens that flow in place, as a sub-flow. A flow no step opens is a journey, at the top of the list. The first flow is the one shown first.
+- `links` draw the arrows, left to right from the first step. A link’s `label` is what the person does.
+- Keep ids short and stable, write titles and captions in sentence case, and update the file when screens or states change.
+
+A file that doesn’t parse, or that names a page the copy doesn’t have, shows the page map and one line saying what is wrong and where.
+
 ## Pairing
 
 The first time an agent uses a tool, it gets a link. Open it in the browser where Canon lives. Canon asks "Connect <agent name> to Canon?" and you choose Connect or Cancel. Each agent pairs on its own. You can disconnect one from the Agents list in Canon's sidebar. The pairings are kept in `~/.canon/mcp.json`.

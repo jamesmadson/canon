@@ -185,3 +185,15 @@ describe('withState', () => {
     expect(withState('/p/a/index.html?v=2', '?a=1#walk')).toBe('/p/a/index.html?v=2&a=1#walk');
   });
 });
+
+describe('the example agents copy', () => {
+  it('in the CLI README is a good file', async () => {
+    const { readFileSync } = await import('node:fs');
+    const md = readFileSync('cli/README.md', 'utf8');
+    const section = md.slice(md.indexOf('## Flow maps'));
+    const json = /```json\n([\s\S]*?)```/.exec(section)![1];
+    const r = parseFlows(json, ['index.html', 'goal.html']);
+    expect(r.ok ? 'ok' : r.error).toBe('ok');
+    expect(section).toMatch(/query or hash/);
+  });
+});

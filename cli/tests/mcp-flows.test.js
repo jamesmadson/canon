@@ -40,3 +40,15 @@ describe('the flow file travels with a stored copy', () => {
     expect(r.report.missing).toEqual([]);
   });
 });
+
+describe('the agent is told about the flow file', () => {
+  it('canon_add and canon_update name canon-flows.json, where it goes, and what state means', async () => {
+    const { TOOL_DEFS } = await import('../src/mcp/tools.js');
+    for (const name of ['canon_add', 'canon_update']) {
+      const d = TOOL_DEFS.find((t) => t.name === name).description;
+      expect(d, name).toContain('canon-flows.json');
+      expect(d, name).toMatch(/top of the build/);
+    }
+    expect(TOOL_DEFS.find((t) => t.name === 'canon_add').description).toMatch(/state.*query or hash/);
+  });
+});
