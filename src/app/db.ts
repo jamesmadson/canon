@@ -232,7 +232,49 @@ export async function get<T>(store: string, key: string): Promise<T | undefined>
   });
 }
 
-export const put = (store: string, value: unknown) => tracked(() => putRaw(store, value));
+/**
+ * Writes made inside batch() wait here and commit together in one
+ * transaction. Opening a transaction per write costs a round trip each, and
+ * the sample project makes dozens of them.
+ */
+type Op = { store: string; put?: unknown; del?: IDBValidKey | IDBKeyRange };
+let queued: Op[] | null = null;
+const queue = (ops: Op[]) => { queued!.push(...ops); return Promise.resolve(); };
+
+/**
+ * Run `fill`, holding every put, remove and replaceFiles it makes, then write
+ * them all in one transaction. All or nothing: if `fill` throws, nothing is
+ * written. `fill` must not wait on anything but these writes, so no other
+ * write can land in the batch by accident.
+ */
+export async function batch<T>(fill: () => Promise<T>): Promise<T> {
+  if (queued) return fill();
+  queued = [];
+  let ops: Op[];
+  let result: T;
+  try {
+    result = await fill();
+  } finally {
+    ops = queued;
+    queued = null;
+  }
+  if (ops.length) await tracked(() => commit(ops));
+  return result;
+}
+async function commit(ops: Op[]) {
+  const names = [...new Set(ops.map((o) => o.store))];
+  const db = await openDb();
+  const tx = db.transaction(names, 'readwrite');
+  for (const o of ops) {
+    const os = tx.objectStore(o.store);
+    if (o.del !== undefined) os.delete(o.del);
+    else os.put(o.put);
+  }
+  await done(tx);
+  names.forEach(wrote);
+}
+
+export const put = (store: string, value: unknown) => (queued ? queue([{ store, put: value }]) : tracked(() => putRaw(store, value)));
 async function putRaw(store: string, value: unknown) {
   const db = await openDb();
   const tx = db.transaction(store, 'readwrite');
@@ -241,7 +283,7 @@ async function putRaw(store: string, value: unknown) {
   wrote(store);
 }
 
-export const remove = (store: string, key: string) => tracked(() => removeRaw(store, key));
+export const remove = (store: string, key: string) => (queued ? queue([{ store, del: key }]) : tracked(() => removeRaw(store, key)));
 async function removeRaw(store: string, key: string) {
   const db = await openDb();
   const tx = db.transaction(store, 'readwrite');
@@ -251,7 +293,11 @@ async function removeRaw(store: string, key: string) {
 }
 
 /** Replace every file a frame owns in one transaction. */
-export const replaceFiles = (frameId: string, files: { path: string; blob: Blob; type: string }[]) => tracked(() => replaceFilesRaw(frameId, files));
+export const replaceFiles = (frameId: string, files: { path: string; blob: Blob; type: string }[]) =>
+  queued
+    // Every key a frame owns starts with "<frameId>/", so one key range clears them in order with the puts.
+    ? queue([{ store: 'files', del: IDBKeyRange.bound(`${frameId}/`, `${frameId}/\uffff`) }, ...files.map((f) => ({ store: 'files', put: { key: `${frameId}/${f.path}`, frameId, blob: f.blob, type: f.type } }))])
+    : tracked(() => replaceFilesRaw(frameId, files));
 async function replaceFilesRaw(frameId: string, files: { path: string; blob: Blob; type: string }[]) {
   const db = await openDb();
   const tx = db.transaction('files', 'readwrite');
@@ -278,7 +324,7 @@ export async function removeFrameDeep(frameId: string, noteIds: string[]) {
 }
 
 /** Write many records into one store in a single transaction. */
-export const putMany = (store: string, values: unknown[]) => tracked(() => putManyRaw(store, values));
+export const putMany = (store: string, values: unknown[]) => (queued ? queue(values.map((v) => ({ store, put: v }))) : tracked(() => putManyRaw(store, values)));
 async function putManyRaw(store: string, values: unknown[]) {
   if (!values.length) return;
   const db = await openDb();
