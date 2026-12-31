@@ -43,6 +43,8 @@ export interface Frame {
   stackId?: string; current?: boolean;
   /** These belong to the prototype across its versions, so every version of a stack carries the same values. */
   summary?: string; repo?: string; branch?: string; tool?: string;
+  /** The commit this one version was built from, and its branch then. Never carried to another version. */
+  commit?: string; commitBranch?: string;
   tags?: string[]; removedTags?: string[]; starred?: boolean; note?: string; archived?: boolean;
   /** A review link made from this prototype: kept only here, the owner key included. */
   review?: ReviewLink;
