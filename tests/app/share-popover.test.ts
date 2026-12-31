@@ -98,7 +98,7 @@ describe('the share popover', () => {
     expect(pop(box).getAttribute('role')).toBe('dialog');
     expect(share(box).getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(button(pop(box), 'Copy link for you'));
-    expect(pop(box).textContent).toContain('Opens this view in your Canon, on this Mac.');
+    expect(pop(box).textContent).toContain('Opens this view in your Canon, in this browser.');
     expect(writeText).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });

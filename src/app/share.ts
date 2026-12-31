@@ -184,7 +184,7 @@ export function SharePopover({ frame, viewLink, wrap, back, onClose }: Props) {
       if (to && !(wrap?.current ?? dialog.current)?.contains(to)) onClose();
     }}>
     <div class="share-row">
-      ${words('Link for you', 'Opens this view in your Canon, on this Mac.')}
+      ${words('Link for you', 'Opens this view in your Canon, in this browser.')}
       <div class="share-acts">${copyButton('view', viewLink)}</div>
       ${fallback('view', viewLink)}
     </div>
