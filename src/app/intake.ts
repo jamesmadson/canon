@@ -1,12 +1,15 @@
 import { unzip } from 'fflate';
 import { isZipName, mimeFor, nameFromFile, pickEntry, stripCommonRoot, titleFromHtml } from './lib/ingest';
 import { linkGraph, orderPages } from './lib/bundle';
+import { FLOWS_FILE } from './lib/flows';
 
 export interface RawFile { path: string; blob: Blob }
 export interface Group { name: string; files: RawFile[]; handle?: FileSystemDirectoryHandle }
 export interface Prepared { name: string; entry: string; files: { path: string; blob: Blob; type: string }[]; handle?: FileSystemDirectoryHandle; pages?: string[]; links?: [string, string][];
   /** The entry page's text, kept so a drop can be tagged from it. */
-  html?: string }
+  html?: string;
+  /** Whether the build has canon-flows.json at its top. */
+  flows?: boolean }
 
 function unzipBlob(blob: Blob): Promise<RawFile[]> {
   return blob.arrayBuffer().then(
@@ -132,5 +135,6 @@ export async function prepare(group: Group, entryHint?: string): Promise<Prepare
   const pagePaths = htmlFiles.map((f) => f.path);
   const links = linkGraph(pagePaths, texts);
   const pages = orderPages(pagePaths, entry, links);
-  return { name: titleFromHtml(html) ?? group.name, entry, files, handle: group.handle, pages, links, html };
+  const flows = files.some((f) => f.path === FLOWS_FILE);
+  return { name: titleFromHtml(html) ?? group.name, entry, files, handle: group.handle, pages, links, html, flows };
 }

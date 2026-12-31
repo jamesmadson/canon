@@ -23,6 +23,8 @@ export interface Frame {
   entry?: string; url?: string; fileCount?: number; handleId?: string;
   /** Every HTML page in a multi-page prototype, entry first, and the links between them. */
   pages?: string[]; links?: [string, string][];
+  /** Set when the stored copy has canon-flows.json at its top, so its map draws the journeys the file names. */
+  flows?: boolean;
   /**
    * A link that can't show inside Canon (a work sign-in, a site that refuses
    * framing) can show a screenshot instead. cover is its file name in this

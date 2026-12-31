@@ -589,6 +589,7 @@ input, textarea { caret-color: var(--accent); }
 .page-links button:hover { background: var(--hover); }
 .page-links .mono { font-size: var(--fs-meta); letter-spacing: 0; }
 .pin.from-preview { background: var(--pin); color: #fff; }
+.flow-arrows .link.down { opacity: .7; }
 .links .link.nav { opacity: .22; stroke-dasharray: none; }
 .links .link.nav.hot { opacity: .9; }
 
@@ -773,6 +774,153 @@ button.link:hover { color: var(--text); }
   outline: 1px dashed var(--input-border); outline-offset: -1px;
 }
 .drop-hint b { color: var(--text); font-weight: 500; }
+
+/* ── Flow map: journeys from canon-flows.json ─────────────────────────── */
+.flow-board { flex: 1; min-width: 0; display: flex; position: relative; }
+.flow-side {
+  width: 248px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 10px 10px;
+  background: var(--ground); border-right: 1px solid var(--line); overflow: auto;
+}
+.flow-side .side-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; min-height: 32px; }
+.flow-side h2 { margin: 0; font-size: var(--fs-base); line-height: var(--lh-base); letter-spacing: var(--ls-text); font-weight: 500; }
+.flow-side .side-close { display: none; }
+.flow-tree ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.flow-tree ul ul { margin: 2px 0 0 14px; padding-left: 8px; box-shadow: inset 1px 0 0 var(--line-strong); }
+.flow-tree button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--h-nav); padding: 0 10px; border: 0; border-radius: var(--r-md);
+  background: none; color: var(--soft); font: inherit; font-size: var(--fs-meta); letter-spacing: 0; text-align: left;
+  transition: transform 120ms var(--ease);
+}
+.flow-tree button:active { transform: scale(0.97); }
+.flow-tree button[aria-current="page"] { background: var(--hover); color: var(--text); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .flow-tree button:hover { background: var(--hover); color: var(--text); } }
+.flow-tree .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.here-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.flow-side .side-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+.flow-side .side-foot .btn { width: 100%; justify-content: flex-start; padding: 0 10px; border-radius: var(--r-md); font-size: var(--fs-meta); letter-spacing: 0; }
+
+.flow-canvas {
+  flex: 1; min-width: 0;
+  /* Dots in the ink at a tenth, so they read the same on light and dark. Size and position follow the camera. */
+  --flow-dot: color-mix(in srgb, var(--text) 10%, transparent);
+  background-image: radial-gradient(circle, var(--flow-dot) 1px, transparent 1.4px);
+}
+/* Nothing moves on first paint: a canvas fades in only when the person moved to it. */
+.flow-in { position: absolute; left: 0; top: 0; transition: opacity 200ms var(--ease); }
+.flow-in.enter { animation: pop-fade 280ms var(--ease) both; }
+.flow-in.leaving { opacity: 0; }
+/* Drilling in: everything but the stack being opened fades while the camera flies into it. */
+.flow-in > * { transition: opacity 200ms var(--ease); }
+.flow-in.diving > :not(.dive) { opacity: 0; }
+/* A stack spreading out: its cards travel from the stack to their places, and back when it folds. */
+@keyframes unstack { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.92); } }
+@keyframes restack { to { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.92); } }
+@keyframes fade-out { to { opacity: 0; } }
+.flow-card.unstack { animation: unstack 360ms var(--ease) both; }
+.flow-card.restack { animation: restack 280ms var(--ease) forwards; pointer-events: none; }
+.flow-arrows .link.band-in, .arrow-label.band-in { animation: pop-fade 360ms var(--ease) both; }
+.flow-arrows .link.band-out, .arrow-label.band-out { animation: fade-out 200ms var(--ease) forwards; }
+.view-fade { animation: pop-fade 200ms var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  .flow-card.unstack { animation-name: pop-fade; }
+  .flow-card.restack { animation-name: fade-out; }
+}
+
+.flow-head { position: absolute; left: 24px; top: 18px; max-width: min(560px, calc(100% - 420px)); pointer-events: none; z-index: 4; }
+.flow-head button { pointer-events: auto; }
+.flow-head h2 { margin: 0; font-size: var(--fs-title); line-height: 28px; letter-spacing: var(--ls-title); font-weight: 500; text-wrap: balance; }
+.flow-head p { margin: 2px 0 0; color: var(--soft); text-wrap: pretty; }
+.flow-head .flow-menu { display: none; }
+.flow-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 6px -6px; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; }
+.flow-crumbs .crumb-btn { height: 28px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--soft); font: inherit; }
+@media (hover: hover) and (pointer: fine) { .flow-crumbs .crumb-btn:hover { background: var(--hover); color: var(--text); } }
+.flow-crumbs .crumb-now { padding: 0 6px; color: var(--text); }
+.flow-crumbs .crumb-sep { color: var(--faint); }
+
+.flow-tools {
+  position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px;
+  background: color-mix(in srgb, var(--pop) 92%, transparent); backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 12px 32px var(--shadow-lg);
+}
+.focus .flow-tools .btn { height: var(--h-ctl); padding: 0 12px; border-radius: var(--r-md); background: none; color: var(--soft); font-size: var(--fs-meta); letter-spacing: 0; }
+.focus .flow-tools .btn.icon { width: var(--h-ctl); padding: 0; }
+.focus .flow-tools .btn.pct { min-width: 56px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .focus .flow-tools .btn:not([disabled]):hover { background: var(--hover); color: var(--text); } }
+.flow-tools .sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 4px; }
+
+.flow-card { isolation: isolate; }
+.flow-card .card-hit {
+  position: absolute; inset: 0; z-index: 6; padding: 0; border: 0; background: none; cursor: pointer;
+  border-radius: calc(10px * var(--inv));
+}
+.flow-card .card-hit:focus-visible { outline: calc(2px * var(--inv)) solid var(--focus); outline-offset: calc(4px * var(--inv)); }
+@media (hover: hover) and (pointer: fine) {
+  .flow-card:not(.here):hover .frame-body { box-shadow: 0 0 0 calc(1.5px * var(--inv)) var(--soft), 0 calc(10px * var(--inv)) calc(40px * var(--inv)) var(--shadow-lg); }
+}
+.flow-card.stack::before, .flow-card.stack::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: calc(10px * var(--inv)); background: var(--pop);
+  box-shadow: 0 0 0 calc(1px * var(--inv)) var(--line-strong), 0 calc(6px * var(--inv)) calc(20px * var(--inv)) var(--shadow);
+}
+/* The sheets behind fan up and to the right, clear of the title under the card. */
+.flow-card.stack::before { transform: translate(calc(16px * var(--inv)), calc(-16px * var(--inv))); }
+.flow-card.stack::after { transform: translate(calc(8px * var(--inv)), calc(-8px * var(--inv))); }
+.here-tab {
+  position: absolute; left: 0; bottom: 100%; transform-origin: 0 100%; transform: translateY(calc(-8px * var(--inv))) scale(var(--inv));
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-md) var(--r-md) var(--r-md) 2px;
+  background: var(--pin); color: #fff; font-size: var(--fs-meta); font-weight: 500; letter-spacing: 0; white-space: nowrap;
+}
+.step-text {
+  position: absolute; left: 0; top: 100%; transform-origin: 0 0; transform: scale(var(--inv));
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-top: 12px; pointer-events: none;
+}
+.step-title { color: var(--text); font-weight: 600; letter-spacing: var(--ls-text); text-wrap: balance; }
+.step-caption {
+  color: var(--soft); font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; text-wrap: pretty;
+}
+.sub-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-top: 6px; padding: 0 9px; border: 0; border-radius: 999px;
+  background: var(--raised); color: var(--soft); font: inherit; font-size: var(--fs-meta); letter-spacing: 0; white-space: nowrap;
+  pointer-events: auto; cursor: pointer; transition: transform 120ms var(--ease);
+}
+.sub-chip:active { transform: scale(0.97); }
+.sub-chip[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .sub-chip:hover { background: var(--hover); color: var(--text); } }
+@media (pointer: coarse) { .sub-chip::after { content: ""; position: absolute; inset: -10px -4px; } }
+.arrow-label {
+  position: absolute; z-index: 3; transform: translate(-50%, -50%) scale(var(--inv)); padding: 2px 9px; border-radius: var(--r-md);
+  background: var(--ground); color: var(--soft); box-shadow: 0 0 0 1px var(--line-strong);
+  font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: 0; white-space: nowrap; pointer-events: none;
+}
+.row-label {
+  position: absolute; transform-origin: 0 100%; transform: translateY(calc(-100% - 52px * var(--inv))) scale(var(--inv));
+  height: 32px; padding: 0 10px; margin-left: -10px; border: 0; border-radius: var(--r-md); background: none; color: var(--text);
+  font: inherit; font-size: var(--fs-name); font-weight: 500; letter-spacing: var(--ls-text); white-space: nowrap; cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .row-label:hover { background: var(--hover); } }
+/* Cards too small to read keep their titles, and the chip that spreads or folds a stack. */
+.flow-in.small .step-caption { display: none; }
+.flow-in.small .step-title { font-size: var(--fs-meta); line-height: var(--lh-meta); }
+
+@media (max-width: 760px) {
+  .flow-side {
+    position: absolute; left: 8px; right: 8px; top: 8px; bottom: 8px; z-index: 20; width: auto;
+    display: none; border: 0; border-radius: var(--r-lg); background: var(--pop);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 16px 40px var(--shadow-lg);
+  }
+  .flow-side.open { display: flex; animation: pop-fade 200ms var(--ease); }
+  .flow-side .side-close { display: inline-flex; }
+  .flow-head { left: 12px; right: 12px; top: 10px; max-width: none; padding-right: 104px; min-height: 44px; }
+  .flow-head .flow-menu { display: inline-flex; position: absolute; right: 0; top: 0; padding: 0 14px; font-size: var(--fs-meta); letter-spacing: 0; }
+  .flow-head h2 { font-size: var(--fs-name); line-height: var(--lh-base); }
+  .flow-head p { font-size: var(--fs-meta); line-height: var(--lh-meta); }
+  .flow-crumbs { margin-bottom: 2px; }
+  /* The heading already names the open flow. */
+  .flow-crumbs .crumb-now, .flow-crumbs .crumb-sep:has(+ .crumb-now) { display: none; }
+  .flow-tools { top: auto; bottom: 12px; right: 50%; transform: translateX(50%); }
+  /* The toolbar fits a phone's width: Where am I and Expand all keep their names but show only their icons. */
+  .flow-tools .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .focus .flow-tools .btn.where, .focus .flow-tools .btn.all { width: var(--h-ctl); padding: 0; justify-content: center; }
+}
 
 /* ── Home screen ───────────────────────────────────────────────────────────
    A rail, and a white panel with a 48px header, rows of 40px and project rows

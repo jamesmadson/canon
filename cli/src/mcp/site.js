@@ -18,6 +18,8 @@ import { BUILD_LIMITS, readCollected } from './folder.js';
 
 /** The crawl stops here, so a build that links to itself endlessly cannot hang it. */
 export const CRAWL_LIMITS = { maxRefs: 5000, maxParsedBytes: 64 * 1024 * 1024, maxFileBytes: 4 * 1024 * 1024 };
+/** Mirror of FLOWS_FILE in src/app/lib/flows.ts: the map of a prototype's journeys, at the top of its build. */
+export const FLOWS_FILE = 'canon-flows.json';
 
 const refuse = (message) => ({ ok: false, message });
 const extOf = (path) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
@@ -323,6 +325,9 @@ export async function readBuildPage(folder, page, limits = BUILD_LIMITS, crawl =
     return refuse(`There is no page at ${page} in ${folder}. Check that the build has it, and pass its path inside the build, such as lab/home-d/ or prototypes/thesis-home/index.html.`);
   }
   if (!['html', 'htm'].includes(extOf(entry.path))) return refuse(`page ${page} is not an HTML page. Pass the path of the page, such as lab/home-d/.`);
+  // The flow file at the build root travels with the page, so its map comes too. Nothing links to it, and it is not read here.
+  const flows = await lookup(FLOWS_FILE);
+  if (flows.path === FLOWS_FILE) kept.set(flows.path, flows);
 
   /**
    * A site built under a base path, such as /canon/, names its files from that

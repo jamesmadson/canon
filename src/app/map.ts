@@ -47,9 +47,11 @@ interface MapProps {
   startPage?: string;
   /** Show this page in the page view. */
   onPage: (page: string) => void;
+  /** Set when the prototype has a good flow file: back to the flow map. */
+  onFlows?: () => void;
 }
 
-export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps) {
+export function PageMap({ frame, cam, setCam, api, startPage, onPage, onFlows }: MapProps) {
   const s = useStore();
   const frameId = frame.id;
   const board = store.boardsHolding(frameId)[0];
@@ -259,6 +261,8 @@ export function PageMap({ frame, cam, setCam, api, startPage, onPage }: MapProps
             <button type="button" aria-pressed=${!showNav} onClick=${() => setShowNav(false)} title="Links that move someone through the prototype">Flow</button>
             <button type="button" aria-pressed=${showNav} onClick=${() => setShowNav(true)} title=${`${navigation.length} links that most pages share, like a top nav`}>+ Nav links · ${navigation.length}</button>
           </div>`}
+          ${onFlows && html`<span class="sep"></span>
+          <button type="button" class="btn" onClick=${onFlows} title="The journeys in canon-flows.json">Flows</button>`}
         </div>
       </div>
       ${selected && html`<${PageInspector} frame=${frame} page=${selected} onFocus=${() => onPage(selected)} onPick=${(p: string) => { setSelected(p); fit(p); }} onComment=${() => setTool('comment')} onOpenThread=${(n: Note) => setOpenThread(n.id)} />`}
