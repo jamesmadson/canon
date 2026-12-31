@@ -15,6 +15,7 @@ import { FRAME_BLOCKED, clampZoom, fitZoom, neighbour, typingIn, versionTitle } 
 import { BriefButton, VersionPill } from './bar';
 import { MoreMenu, ZoomMenu, type MenuItem } from './menu';
 import { prototypeItems } from './protomenu';
+import { reviewItems, watchReview } from './lib/review';
 import { askRename } from './rename';
 import { PageMap, START_CAMERA, type MapApi } from './map';
 import { chooseView, isMulti, takeStartPage, viewOf, type PageView } from './lib/pageview';
@@ -231,6 +232,9 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
   // How far the page is scrolled inside its frame. Notes stay in the page's own pixels; the pin layer shifts by this.
   const scroll = usePageScroll(() => frameBox.current, [here.id, view, shown.show, known, src]);
   useEffect(() => { setTool('select'); setDraft(null); setOpenThread(null); }, [here.id, notePage, view]);
+  // Comments left on this prototype's review link come in as notes while it is open.
+  const reviewId = here.review?.id;
+  useEffect(() => (reviewId ? watchReview(here.id) : undefined), [here.id, reviewId]);
   // A link can open a note's thread, also when the view is already on that prototype. Declared after the reset above, so it wins.
   const linked = address?.note ?? null;
   const opened = useRef<{ id: string | null; seen: boolean }>({ id: null, seen: false });
@@ -284,6 +288,7 @@ export function Focus({ frame, page, onClose, address, askUrl }: { frame: Frame;
       : []),
     ...(known ? [] : [{ kind: 'link', icon: 'open', label: 'Open in new tab', href: newTab, newTab: true, onSelect: () => record('open_new_tab') } as MenuItem]),
     ...(narrow && address ? [{ label: 'Share', icon: 'link', onSelect: () => void copy() } as MenuItem] : []),
+    ...reviewItems(here),
     ...prototypeItems(here, { rename: true }),
   ];
   const zoomMenu = html`<${ZoomMenu} className="zoom-float" ...${view === 'map'
