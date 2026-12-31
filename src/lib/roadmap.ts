@@ -28,7 +28,7 @@ export const ROADMAP: RoadmapColumn[] = [
         text: 'Hosted Canon: share a project with a link, and comments from people who don’t have Canon',
         link: { label: 'Join the waitlist' },
       },
-      { text: 'Browse projects, open prototypes and leave notes from your phone' },
+      { text: 'Add a prototype from a git repository: paste its localhost address, or pick the repository and choose from its prototype branches' },
       { text: 'Keep your library in a folder you choose' },
       { text: 'Canon as a downloadable Mac app' },
     ],
